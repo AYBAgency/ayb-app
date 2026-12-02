@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { Link, useParams } from 'react-router-dom';
+import { Link, useNavigate, useParams } from 'react-router-dom';
 import { useStore } from '../store';
 import { tradeById } from '../data/trades';
 import { DEVICES, KIND_LABEL } from '../devices/registry';
@@ -19,7 +19,7 @@ export function Werf() {
   const [loaded, setLoaded] = useState({ wide: false, close: false });
   const [area, setArea] = useState<'binnen' | 'buiten' | 'tuin'>(trade.id === 'tuin' ? 'tuin' : 'binnen');
   const [method, setMethod] = useState(account.deviceId);
-  const [note, setNote] = useState('');
+  const nav = useNavigate();
 
   const lat = customer?.lat;
   const lon = customer?.lon;
@@ -113,10 +113,9 @@ export function Werf() {
               ))}
             </div>
           </div>
-          <button className="btn primary" onClick={() => setNote('Meten komt in de volgende bouwstap.')}>
-            Begin met meten
+          <button className="btn primary" onClick={() => { if (method !== account.deviceId && !methods.find((m) => m.id === method)?.off) useStore.getState().updateAccount({ deviceId: method }); nav(`/klant/${customer.id}/meten?waar=${area}`); }}>
+            {customer.survey ? 'Verder meten' : 'Begin met meten'}
           </button>
-          {note && <span className="muted" style={{ fontSize: 13 }}>{note}</span>}
         </div>
       </div>
     </>

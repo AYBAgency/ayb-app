@@ -152,3 +152,15 @@ export async function pairBluetoothLaser(): Promise<KnownLaser> {
   void watchKnownBluetooth();
   return laser;
 }
+
+/** Laat een scherm weten wanneer er een nieuwe lasermeting binnenkomt. */
+export function onLaserReading(cb: (m: Measurement) => void): () => void {
+  return useLaser.subscribe((s, prev) => {
+    if (s.last && s.last.at !== prev.last?.at) cb(s.last);
+  });
+}
+
+/** Meting van de testlaser (simulatie) in de app laten binnenkomen zoals een echte. */
+export function pushReading(m: Measurement, name = 'Testlaser') {
+  useLaser.getState().recognized({ name, brand: name, adapterId: m.source }, m);
+}

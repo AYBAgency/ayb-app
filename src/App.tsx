@@ -8,6 +8,7 @@ import { Instellingen } from './screens/Instellingen';
 import { Account } from './screens/Account';
 import { Placeholder } from './screens/Placeholder';
 import { Werf } from './screens/Werf';
+import { Meten } from './screens/Meten';
 
 export default function App() {
   const account = useStore((s) => s.account);
@@ -19,6 +20,7 @@ export default function App() {
           <Route index element={<Start />} />
           <Route path="klanten" element={<Klanten />} />
           <Route path="klant/:id" element={<Werf />} />
+          <Route path="klant/:id/meten" element={<Meten />} />
           <Route path="offertes" element={<Placeholder group="Werk" title="Offertes" text="Hier komen uw offertes: live berekend met de prijzen van uw leverancier en uw eigen percentages, en ter plaatse getekend door de klant." />} />
           <Route path="maquettes" element={<Placeholder group="Ontwerp" title="3D-maquettes" text="Hier komen de 3D-modellen van daken en ruimtes die u gemeten hebt." />} />
           <Route path="leveranciers" element={<Placeholder group="Bedrijf" title="Leveranciers" text="Hier koppelt u uw leveranciers en laadt u hun prijslijst in (Excel of CSV)." />} />
