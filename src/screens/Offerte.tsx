@@ -2,7 +2,8 @@ import { useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { useStore, euro } from '../store';
 import { tradeById } from '../data/trades';
-import { buildLines, totals } from '../lib/quote';
+import { buildLines, totals, type QuoteLine } from '../lib/quote';
+import type { Account, Customer } from '../store';
 import { fmtM } from '../lib/survey';
 import { SignaturePad } from '../components/SignaturePad';
 
@@ -48,10 +49,12 @@ export function Offerte() {
           <span className="eyebrow" style={{ color: 'var(--ok)' }}>Getekend op {new Date(quote.signedAt!).toLocaleString('nl-BE', { dateStyle: 'long', timeStyle: 'short' })}</span>
           <div className="grid3">
             <div><b>Voorschotfactuur</b><div className="muted">{account.deposit}% = {euro(t.deposit)} incl. btw</div></div>
-            <div><b>Bestelling leverancier</b><div className="muted">{lines.filter((l) => l.material > 0).length} materiaallijnen klaar om te bestellen</div></div>
+            <div><b>Bestelling leverancier</b>
+              <div style={{ display: 'grid', gap: 6, marginTop: 6 }}>{orders(account, customer, lines).map((o) => (
+                <a key={o.key} className="btn small" href={o.href}>Mail bestelling{o.name ? ` aan ${o.name}` : ''} ({o.count})</a>))}</div></div>
             <div><b>Planning</b><div className="muted">Na bevestiging van de levertijd</div></div>
           </div>
-          <span className="muted" style={{ fontSize: 12 }}>Automatisch versturen van de voorschotfactuur en de bestelling volgt in een volgende stap.</span>
+          <span className="muted" style={{ fontSize: 12 }}>De bestelling opent in uw mailprogramma, klaar om te versturen. De voorschotfactuur via uw boekhoudprogramma volgt in een volgende stap.</span>
         </div>
       )}
 
@@ -115,7 +118,7 @@ export function Offerte() {
               ? <><img src={quote.signature} alt="Handtekening" className="sig-img" /><div>{quote.signerName} · {new Date(quote.signedAt!).toLocaleDateString('nl-BE')}</div></>
               : <div className="sig-line" />}
           </div>
-          <div className="sheet-small">Prijzen zijn voorbeeldprijzen tot de prijslijst van uw leverancier gekoppeld is.</div>
+          {lines.some((l) => l.example) && <div className="sheet-small no-print">Let op: sommige prijzen zijn nog voorbeeldprijzen. Koppel ze bij Leveranciers.</div>}
         </footer>
       </article>
 
@@ -139,4 +142,22 @@ export function Offerte() {
       )}
     </>
   );
+}
+
+/** Bestelling per leverancier als e-mail, klaar in het mailprogramma. */
+function orders(account: Account, customer: Customer, lines: QuoteLine[]) {
+  const mat = lines.filter((l) => (l.purchase ?? 0) > 0);
+  const bySupplier = new Map<string, QuoteLine[]>();
+  for (const l of mat) { const k = l.supplierId ?? ''; bySupplier.set(k, [...(bySupplier.get(k) ?? []), l]); }
+  return [...bySupplier.entries()].map(([sid, ls]) => {
+    const s = account.suppliers?.find((x) => x.id === sid);
+    const subject = `Bestelling ${account.company} – werf ${customer.address}, ${customer.city} (offerte ${customer.quote!.nr})`;
+    const body = [
+      `Beste${s ? ` ${s.name}` : ''},`, '', 'Graag bestel ik het volgende:', '',
+      ...ls.map((l) => `- ${l.unit === 'stuk' ? l.qty : l.qty.toFixed(2).replace('.', ',')} ${l.unit}  ${l.label}${l.articleCode ? `  (art. ${l.articleCode})` : ''}`),
+      '', `Leveradres: ${customer.address}, ${customer.postcode} ${customer.city}`, 'Graag een bevestiging met de levertermijn.', '',
+      'Met vriendelijke groeten,', account.name, account.company, account.phone ?? '',
+    ].join('\n');
+    return { key: sid || 'geen', name: s?.name, count: ls.length, href: `mailto:${s?.email ?? ''}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}` };
+  });
 }
