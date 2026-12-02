@@ -5,6 +5,7 @@ import type { Survey } from './lib/survey';
 import type { Quote } from './lib/quote';
 import type { Supplier, PriceLink } from './lib/suppliers';
 import type { Invoice } from './lib/invoice';
+import type { CalcInput } from './lib/premies';
 
 export type Country = 'BE' | 'NL';
 
@@ -54,6 +55,8 @@ export interface Customer {
   email?: string;
   phone?: string;
   invoices?: Invoice[];
+  calc?: CalcInput; // premie, besparing en lening
+  premieStep?: number; // 0 dossier klaar, 1 klant bevestigt, 2 ingediend, 3 uitbetaald
   createdAt: number;
   status: 'nieuw' | 'gemeten' | 'offerte' | 'getekend';
 }

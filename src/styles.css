@@ -322,3 +322,14 @@ h1 em { text-transform: uppercase; }
 .steps3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; } @media (max-width: 760px) { .steps3 { grid-template-columns: 1fr; } }
 .note-sheet { display: grid; gap: 4px; padding: 12px 14px; background: #F1ECE0; border-left: 3px solid #8A6A2E; }
 .settings > .lbl { margin: 10px 0 -6px; }
+.extras { display: grid; gap: 14px; } .extras .card { display: grid; gap: 12px; }
+.input.sm { min-height: 40px; width: auto; padding: 0 10px; }
+.egrid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; } @media (max-width: 640px) { .egrid { grid-template-columns: 1fr 1fr; } }
+.egrid b { display: block; font: 500 32px/1.1 var(--display); color: var(--ok); } .egrid.gold b { color: var(--ink); }
+.egrid span { font-size: 10px; letter-spacing: .2em; text-transform: uppercase; color: var(--muted); }
+.rr.prem { grid-template-columns: 1.2fr 1.3fr .7fr 2.4fr; }
+@media (max-width: 760px) { .rr.prem { grid-template-columns: 1fr auto; } .rr.prem .prstep { grid-column: 1 / -1; } }
+.prstep { display: flex; flex-wrap: wrap; gap: 6px; list-style: none; padding: 0; margin: 0; }
+.prstep button { background: none; border: 1px solid var(--line); border-radius: 999px; padding: 5px 10px; font-size: 12px; color: var(--muted); cursor: pointer; }
+.prstep li.done button { border-color: var(--accent); color: var(--ink); background: var(--accent-soft); }
+.prstep button:disabled { cursor: default; }

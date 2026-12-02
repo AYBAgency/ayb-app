@@ -13,7 +13,8 @@ const NAV: { group: string; items: Item[] }[] = [
     { to: '/klanten', label: 'Klanten', icon: Icon.klanten },
     { to: '/offertes', label: 'Offertes', icon: Icon.offertes, count: 'open' },
   ] },
-  { group: 'Geld', items: [{ to: '/betalingen', label: 'Betalingen', icon: Icon.euro, count: 'late' }] },
+  { group: 'Geld', items: [{ to: '/betalingen', label: 'Betalingen', icon: Icon.euro, count: 'late' },
+    { to: '/premies', label: 'Premies', icon: Icon.premie }] },
   { group: 'Ontwerp', items: [{ to: '/maquettes', label: '3D-maquettes', icon: Icon.maquette }] },
   { group: 'Bedrijf', items: [
     { to: '/leveranciers', label: 'Leveranciers', icon: Icon.leveranciers },

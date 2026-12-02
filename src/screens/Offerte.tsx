@@ -6,6 +6,8 @@ import { buildLines, totals, type QuoteLine } from '../lib/quote';
 import type { Account, Customer } from '../store';
 import { fmtM } from '../lib/survey';
 import { SignaturePad } from '../components/SignaturePad';
+import { QuoteExtras } from '../components/QuoteExtras';
+import { calcDefaults, premie } from '../lib/premies';
 import { depositInvoice, finalInvoice, invoiceMail, KIND_LABEL } from '../lib/invoice';
 
 export function Offerte() {
@@ -26,6 +28,7 @@ export function Offerte() {
   const signed = !!quote.signedAt;
   const lines = signed ? quote.lines : buildLines(account, customer);
   const t = totals(lines, quote.vat, account.deposit);
+  const prem = premie(account.trade, customer, lines, calcDefaults(customer)).total;
   const vatOptions = customer.country === 'BE' ? [6, 21] : [21, 9];
 
   const sign = () => {
@@ -125,6 +128,8 @@ export function Offerte() {
           </div>
           <div className="grand"><span>Totaal incl. btw</span><b>{euro(t.incl)}</b></div>
           <div><span>Voorschot bij akkoord ({account.deposit}%)</span><b>{euro(t.deposit)}</b></div>
+          {prem > 0 && <div><span>Geschatte premie (vraagt u zelf aan)</span><b>− {euro(prem)}</b></div>}
+          {prem > 0 && <div><span>Kost na premie</span><b>{euro(Math.max(0, t.incl - prem))}</b></div>}
         </div>
         {customer.country === 'BE' && quote.vat === 6 && <p className="sheet-small">6% btw: renovatie van een woning ouder dan 10 jaar, privégebruik. De klant bevestigt dit met zijn handtekening.</p>}
 
@@ -138,6 +143,7 @@ export function Offerte() {
           {lines.some((l) => l.example) && <div className="sheet-small no-print">Let op: sommige prijzen zijn nog voorbeeldprijzen. Koppel ze bij Leveranciers.</div>}
         </footer>
       </article>
+      <QuoteExtras account={account} customer={customer} lines={lines} incl={t.incl} />
 
       {signing && (
         <div className="modal" onClick={(e) => e.target === e.currentTarget && setSigning(false)}>
