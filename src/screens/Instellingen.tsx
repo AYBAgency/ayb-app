@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useStore, euro, type Account } from '../store';
 import { tradeById } from '../data/trades';
@@ -14,7 +14,8 @@ export function Instellingen() {
   const [saved, setSaved] = useState(false);
   const [devices, setDevices] = useState(false);
   const flash = () => { setSaved(true); setTimeout(() => setSaved(false), 1400); };
-  const set = (p: Partial<Account>) => { update(p); flash(); };
+  const set = (p: Partial<Account>) => { update({ ...p, pricesSetAt: account.pricesSetAt ?? Date.now() }); flash(); };
+  useEffect(() => { if (!account.pricesSetAt) update({ pricesSetAt: Date.now() }); }, []); // eslint-disable-line react-hooks/exhaustive-deps
   const num = (k: 'hourly' | 'marginMaterial' | 'marginLabour' | 'deposit' | 'travel' | 'paymentDays') =>
     (e: React.ChangeEvent<HTMLInputElement>) => set({ [k]: +e.target.value });
   const txt = (k: 'company' | 'vat' | 'street' | 'postcode' | 'city' | 'iban' | 'email' | 'phone' | 'service') =>

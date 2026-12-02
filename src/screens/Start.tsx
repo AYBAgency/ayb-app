@@ -34,6 +34,14 @@ export function Start() {
         <div className="kpi"><b>{customers.filter((c) => c.survey).length}</b><span>3D-maquettes</span><small>bij elke opmeting</small></div>
       </div>
 
+      {!account.pricesSetAt && (
+        <div className="note" style={{ gap: 8 }}>
+          <b>Uw arbeidsprijzen en percentages staan op gangbare waarden voor {tradeById(account.trade)?.name.toLowerCase()}.</b>
+          <span className="muted">Uurloon {euro0(account.hourly)}, {account.marginMaterial}% op materiaal, {account.deposit}% voorschot. Kloppen die niet, pas ze dan één keer aan bij Instellingen.</span>
+          <Link to="/instellingen" className="btn small" style={{ justifySelf: 'start' }}>Prijzen nakijken</Link>
+        </div>
+      )}
+
       {noPrices && (
         <div className="note" style={{ gap: 8 }}>
           <b>Eén keer instellen: laat uw offertes rekenen met de prijzen van uw leverancier.</b>
