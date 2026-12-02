@@ -1,0 +1,74 @@
+import { create } from 'zustand';
+import { persist } from 'zustand/middleware';
+import type { LabourMode, LabourRate, TradeId } from './data/trades';
+
+export type Country = 'BE' | 'NL';
+
+export interface Account {
+  name: string;
+  company: string;
+  vat: string;
+  email: string;
+  phone: string;
+  country: Country;
+  trade: TradeId;
+  service: string;
+  labourMode: LabourMode;
+  hourly: number;
+  rates: LabourRate[];
+  marginMaterial: number; // % op leveranciersprijs
+  marginLabour: number; // % extra op arbeid
+  deposit: number; // % voorschotfactuur na handtekening
+  travel: number; // vaste verplaatsingskost
+  deviceId: string;
+  createdAt: number;
+}
+
+export interface Customer {
+  id: string;
+  name: string;
+  address: string;
+  postcode: string;
+  city: string;
+  country: Country;
+  createdAt: number;
+  status: 'nieuw' | 'gemeten' | 'offerte' | 'getekend';
+}
+
+interface State {
+  account: Account | null;
+  customers: Customer[];
+  setAccount: (a: Account) => void;
+  updateAccount: (p: Partial<Account>) => void;
+  addCustomer: (c: Omit<Customer, 'id' | 'createdAt' | 'status'>) => Customer;
+  reset: () => void;
+}
+
+export const useStore = create<State>()(
+  persist(
+    (set) => ({
+      account: null,
+      customers: [],
+      setAccount: (account) => set({ account }),
+      updateAccount: (p) => set((s) => (s.account ? { account: { ...s.account, ...p } } : s)),
+      addCustomer: (c) => {
+        const customer: Customer = { ...c, id: crypto.randomUUID(), createdAt: Date.now(), status: 'nieuw' };
+        set((s) => ({ customers: [customer, ...s.customers] }));
+        return customer;
+      },
+      reset: () => set({ account: null, customers: [] }),
+    }),
+    {
+      name: 'ayb-app',
+      // Opslag kan ontbreken (privévenster); de app moet dan gewoon blijven werken.
+      storage: {
+        getItem: (k) => { try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : null; } catch { return null; } },
+        setItem: (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch { /* geen opslag */ } },
+        removeItem: (k) => { try { localStorage.removeItem(k); } catch { /* geen opslag */ } },
+      },
+    },
+  ),
+);
+
+export const euro = (n: number) =>
+  new Intl.NumberFormat('nl-BE', { style: 'currency', currency: 'EUR', maximumFractionDigits: n % 1 ? 2 : 0 }).format(n);

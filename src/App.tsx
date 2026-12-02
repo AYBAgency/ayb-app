@@ -1,0 +1,30 @@
+import { HashRouter, Route, Routes, Navigate } from 'react-router-dom';
+import { useStore } from './store';
+import { Onboarding } from './screens/Onboarding';
+import { Shell } from './components/Shell';
+import { Start } from './screens/Start';
+import { Klanten } from './screens/Klanten';
+import { Instellingen } from './screens/Instellingen';
+import { Account } from './screens/Account';
+import { Placeholder } from './screens/Placeholder';
+
+export default function App() {
+  const account = useStore((s) => s.account);
+  if (!account) return <Onboarding />;
+  return (
+    <HashRouter>
+      <Routes>
+        <Route element={<Shell />}>
+          <Route index element={<Start />} />
+          <Route path="klanten" element={<Klanten />} />
+          <Route path="offertes" element={<Placeholder group="Werk" title="Offertes" text="Hier komen uw offertes: live berekend met de prijzen van uw leverancier en uw eigen percentages, en ter plaatse getekend door de klant." />} />
+          <Route path="maquettes" element={<Placeholder group="Ontwerp" title="3D-maquettes" text="Hier komen de 3D-modellen van daken en ruimtes die u gemeten hebt." />} />
+          <Route path="leveranciers" element={<Placeholder group="Bedrijf" title="Leveranciers" text="Hier koppelt u uw leveranciers en laadt u hun prijslijst in (Excel of CSV)." />} />
+          <Route path="instellingen" element={<Instellingen />} />
+          <Route path="account" element={<Account />} />
+          <Route path="*" element={<Navigate to="/" />} />
+        </Route>
+      </Routes>
+    </HashRouter>
+  );
+}

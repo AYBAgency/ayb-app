@@ -1,0 +1,12 @@
+const P = (d: string) => () => (
+  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="square"><path d={d} /></svg>
+);
+export const Icon = {
+  start: P('M3 11l9-7 9 7v9h-6v-6H9v6H3z'),
+  klanten: P('M9 11a4 4 0 100-8 4 4 0 000 8zM2 21c0-4 3-6 7-6s7 2 7 6M17 11a3 3 0 100-6M22 21c0-3-2-5-5-5'),
+  offertes: P('M6 2h9l5 5v15H6zM14 2v6h6M9 13h8M9 17h8'),
+  maquette: P('M12 2l9 5v10l-9 5-9-5V7zM12 12l9-5M12 12v10M12 12L3 7'),
+  leveranciers: P('M2 7h12v10H2zM14 10h4l4 4v3h-8M6 20a2 2 0 100-4 2 2 0 000 4zM18 20a2 2 0 100-4 2 2 0 000 4z'),
+  instellingen: P('M12 15a3 3 0 100-6 3 3 0 000 6zM19 12l2-1-2-4-2 1-2-2V4h-4v2L9 8 7 7 5 11l2 1v0l-2 1 2 4 2-1 2 2v2h4v-2l2-2 2 1 2-4z'),
+  account: P('M12 12a5 5 0 100-10 5 5 0 000 10zM3 22c0-5 4-8 9-8s9 3 9 8'),
+};

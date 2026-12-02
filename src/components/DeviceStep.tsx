@@ -1,0 +1,63 @@
+import { useState } from 'react';
+import { DEVICES, KIND_LABEL } from '../devices/registry';
+import type { Measurement } from '../devices/types';
+import type { Trade } from '../data/trades';
+
+/** Lijst van meettoestellen + testmeting. Gebruikt bij aanmelden en bij Instellingen. */
+export function DeviceStep({ trade, value, onChange }: { trade: Trade; value: string; onChange: (id: string) => void }) {
+  const [state, setState] = useState<'idle' | 'connecting' | 'connected' | 'measuring'>('idle');
+  const [last, setLast] = useState<Measurement | null>(null);
+  const [err, setErr] = useState('');
+  const list = DEVICES.filter((d) => trade.devices.includes(d.kind));
+  const sel = DEVICES.find((d) => d.id === value);
+
+  const pick = (id: string) => { onChange(id); setState('idle'); setLast(null); setErr(''); };
+  const connect = async () => {
+    if (!sel) return;
+    setErr(''); setState('connecting');
+    try { await sel.connect(); setState('connected'); } catch (e) { setErr((e as Error).message); setState('idle'); }
+  };
+  const measure = async () => {
+    if (!sel?.measure) return;
+    setState('measuring');
+    try { setLast(await sel.measure()); } catch (e) { setErr((e as Error).message); }
+    setState('connected');
+  };
+
+  return (
+    <div style={{ display: 'grid', gap: 18 }}>
+      <div className="grid2">
+        {list.map((d) => (
+          <button key={d.id} className={'choice' + (value === d.id ? ' on' : '')} disabled={d.status === 'binnenkort'} onClick={() => pick(d.id)}>
+            <div className="row" style={{ justifyContent: 'space-between' }}>
+              <span className="tag">{KIND_LABEL[d.kind]}</span>
+              {d.status === 'binnenkort' ? <span className="tag">Binnenkort</span>
+                : d.status === 'simulatie' ? <span className="tag gold">Test</span> : <span className="tag ok">Klaar</span>}
+            </div>
+            <h3>{d.brand !== 'AYB' ? `${d.brand} ${d.model}` : d.model}</h3>
+            <span className="muted" style={{ fontSize: 14 }}>{d.explain}</span>
+            <span className="mono muted" style={{ fontSize: 12 }}>{d.accuracy} · {d.connection}</span>
+          </button>
+        ))}
+      </div>
+
+      {sel?.measure && (
+        <div className="card row" style={{ justifyContent: 'space-between', flexWrap: 'wrap', gap: 18 }}>
+          <div style={{ display: 'grid', gap: 4 }}>
+            <span className="eyebrow">Verbinding testen</span>
+            <span className="muted">
+              {state === 'idle' && 'Zet uw laser aan en druk op verbinden.'}
+              {state === 'connecting' && 'Zoeken naar uw laser…'}
+              {(state === 'connected' || state === 'measuring') && (last ? 'Gemeten. Uw laser werkt met AYB.' : 'Verbonden. Druk op meten.')}
+            </span>
+            {err && <span style={{ color: 'var(--warn)' }}>{err}</span>}
+          </div>
+          {last && <div className="measure">{last.distance.toFixed(3).replace('.', ',')} m</div>}
+          {state === 'idle' || state === 'connecting'
+            ? <button className="btn" disabled={state === 'connecting'} onClick={connect}>{state === 'connecting' ? 'Verbinden…' : 'Verbinden'}</button>
+            : <button className="btn primary" disabled={state === 'measuring'} onClick={measure}>{state === 'measuring' ? 'Meten…' : 'Meten'}</button>}
+        </div>
+      )}
+    </div>
+  );
+}
