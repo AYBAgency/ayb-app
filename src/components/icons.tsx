@@ -8,5 +8,7 @@ export const Icon = {
   maquette: P('M12 2l9 5v10l-9 5-9-5V7zM12 12l9-5M12 12v10M12 12L3 7'),
   leveranciers: P('M2 7h12v10H2zM14 10h4l4 4v3h-8M6 20a2 2 0 100-4 2 2 0 000 4zM18 20a2 2 0 100-4 2 2 0 000 4z'),
   instellingen: P('M12 15a3 3 0 100-6 3 3 0 000 6zM19 12l2-1-2-4-2 1-2-2V4h-4v2L9 8 7 7 5 11l2 1v0l-2 1 2 4 2-1 2 2v2h4v-2l2-2 2 1 2-4z'),
+  dashboard: P('M3 3v18h18M7 17v-5M12 17V8M17 17v-8'),
+  nieuw: P('M12 5v14M5 12h14'),
   account: P('M12 12a5 5 0 100-10 5 5 0 000 10zM3 22c0-5 4-8 9-8s9 3 9 8'),
 };
