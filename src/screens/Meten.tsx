@@ -34,7 +34,11 @@ export function Meten() {
           <h1>{customer.address}</h1>
           <span className="muted">{customer.postcode} {customer.city}</span>
         </div>
-        <Link className="btn small" to={`/klant/${customer.id}`}>Luchtfoto</Link>
+        <div className="row" style={{ gap: 8 }}>
+          <Link className="btn small" to={`/klant/${customer.id}`}>Luchtfoto</Link>
+          {customer.survey && (customer.survey.rooms.some((r) => r.walls.length) || customer.survey.roof.length > 0) &&
+            <Link className="btn small primary" to={`/klant/${customer.id}/wensen`}>Wensen van de klant</Link>}
+        </div>
       </div>
       {trade.module === '3d-dak'
         ? <DakMeten survey={survey} save={save} />

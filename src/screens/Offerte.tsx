@@ -1,0 +1,142 @@
+import { useState } from 'react';
+import { Link, useParams } from 'react-router-dom';
+import { useStore, euro } from '../store';
+import { tradeById } from '../data/trades';
+import { buildLines, totals } from '../lib/quote';
+import { fmtM } from '../lib/survey';
+import { SignaturePad } from '../components/SignaturePad';
+
+export function Offerte() {
+  const { id } = useParams();
+  const account = useStore((s) => s.account)!;
+  const customer = useStore((s) => s.customers.find((c) => c.id === id));
+  const update = useStore((s) => s.updateCustomer);
+  const [signing, setSigning] = useState(false);
+  const [sig, setSig] = useState<string | null>(null);
+  const [signer, setSigner] = useState('');
+  const [agree, setAgree] = useState(false);
+  if (!customer?.quote) return <div className="empty">Nog geen offerte. <Link to={`/klant/${id}/wensen`}>Wensen kiezen</Link></div>;
+
+  const quote = customer.quote;
+  const signed = !!quote.signedAt;
+  const lines = signed ? quote.lines : buildLines(account, customer);
+  const t = totals(lines, quote.vat, account.deposit);
+  const vatOptions = customer.country === 'BE' ? [6, 21] : [21, 9];
+
+  const sign = () => {
+    if (!sig || !signer.trim() || !agree) return;
+    update(customer.id, { status: 'getekend', quote: { ...quote, lines, signedAt: Date.now(), signerName: signer.trim(), signature: sig } });
+    setSigning(false);
+  };
+
+  return (
+    <>
+      <div className="row no-print" style={{ justifyContent: 'space-between', flexWrap: 'wrap' }}>
+        <div>
+          <div className="eyebrow">Offerte {quote.nr}</div>
+          <h1>{customer.name}</h1>
+        </div>
+        <div className="row" style={{ gap: 8, flexWrap: 'wrap' }}>
+          {!signed && <Link className="btn small" to={`/klant/${customer.id}/wensen`}>Wensen aanpassen</Link>}
+          <button className="btn small" onClick={() => window.print()}>Afdrukken / PDF</button>
+          {!signed && <button className="btn small primary" disabled={!lines.length} onClick={() => setSigning(true)}>Laten tekenen</button>}
+        </div>
+      </div>
+
+      {signed && (
+        <div className="card no-print" style={{ borderColor: 'var(--ok)', display: 'grid', gap: 12 }}>
+          <span className="eyebrow" style={{ color: 'var(--ok)' }}>Getekend op {new Date(quote.signedAt!).toLocaleString('nl-BE', { dateStyle: 'long', timeStyle: 'short' })}</span>
+          <div className="grid3">
+            <div><b>Voorschotfactuur</b><div className="muted">{account.deposit}% = {euro(t.deposit)} incl. btw</div></div>
+            <div><b>Bestelling leverancier</b><div className="muted">{lines.filter((l) => l.material > 0).length} materiaallijnen klaar om te bestellen</div></div>
+            <div><b>Planning</b><div className="muted">Na bevestiging van de levertijd</div></div>
+          </div>
+          <span className="muted" style={{ fontSize: 12 }}>Automatisch versturen van de voorschotfactuur en de bestelling volgt in een volgende stap.</span>
+        </div>
+      )}
+
+      <article className="sheet">
+        <header>
+          <div>
+            <div className="sheet-logo">{account.company}</div>
+            <div>{account.name}{account.phone && ` · ${account.phone}`}</div>
+            {account.email && <div>{account.email}</div>}
+            {account.vat && <div>{account.vat}</div>}
+          </div>
+          <div style={{ textAlign: 'right' }}>
+            <div className="sheet-title">Offerte</div>
+            <div>Nr. {quote.nr}</div>
+            <div>{new Date(quote.createdAt).toLocaleDateString('nl-BE', { dateStyle: 'long' })}</div>
+            <div>Geldig 30 dagen</div>
+          </div>
+        </header>
+        <section className="sheet-to">
+          <div className="sheet-label">Voor</div>
+          <b>{customer.name}</b>
+          <div>{customer.address}</div>
+          <div>{customer.postcode} {customer.city}</div>
+        </section>
+        <p className="sheet-intro">{account.service || tradeById(account.trade)?.serviceExample}</p>
+
+        <table>
+          <thead><tr><th>Omschrijving</th><th className="n">Aantal</th><th className="n">Materiaal</th><th className="n">Arbeid</th><th className="n">Totaal</th></tr></thead>
+          <tbody>
+            {lines.map((l) => (
+              <tr key={l.id}>
+                <td><span className="sheet-label">{l.group}</span><br />{l.label}</td>
+                <td className="n">{l.unit === 'forfait' ? 'forfait' : `${l.unit === 'stuk' ? l.qty : fmtM(l.qty)} ${l.unit === 'forfait' ? '' : l.unit}`}</td>
+                <td className="n">{l.material ? euro(l.material) : '—'}</td>
+                <td className="n">{l.labour ? euro(l.labour) : '—'}</td>
+                <td className="n"><b>{euro(l.qty * (l.material + l.labour))}</b></td>
+              </tr>
+            ))}
+            {!lines.length && <tr><td colSpan={5} className="muted">Nog geen keuzes gemaakt.</td></tr>}
+          </tbody>
+        </table>
+
+        <div className="sheet-totals">
+          <div><span>Totaal excl. btw</span><b>{euro(t.excl)}</b></div>
+          <div>
+            <span>Btw {signed ? `${quote.vat}%` : (
+              <select className="vat no-print-inline" value={quote.vat} onChange={(e) => update(customer.id, { quote: { ...quote, vat: +e.target.value } })}>
+                {vatOptions.map((v) => <option key={v} value={v}>{v}%</option>)}
+              </select>
+            )}</span><b>{euro(t.btw)}</b>
+          </div>
+          <div className="grand"><span>Totaal incl. btw</span><b>{euro(t.incl)}</b></div>
+          <div><span>Voorschot bij akkoord ({account.deposit}%)</span><b>{euro(t.deposit)}</b></div>
+        </div>
+        {customer.country === 'BE' && quote.vat === 6 && <p className="sheet-small">6% btw: renovatie van een woning ouder dan 10 jaar, privégebruik. De klant bevestigt dit met zijn handtekening.</p>}
+
+        <footer>
+          <div>
+            <div className="sheet-label">Akkoord klant</div>
+            {signed
+              ? <><img src={quote.signature} alt="Handtekening" className="sig-img" /><div>{quote.signerName} · {new Date(quote.signedAt!).toLocaleDateString('nl-BE')}</div></>
+              : <div className="sig-line" />}
+          </div>
+          <div className="sheet-small">Prijzen zijn voorbeeldprijzen tot de prijslijst van uw leverancier gekoppeld is.</div>
+        </footer>
+      </article>
+
+      {signing && (
+        <div className="modal" onClick={(e) => e.target === e.currentTarget && setSigning(false)}>
+          <div className="modal-box">
+            <div className="eyebrow">Offerte {quote.nr} · {euro(t.incl)} incl. btw</div>
+            <h2>Handtekening voor akkoord</h2>
+            <SignaturePad onChange={setSig} />
+            <input className="input" placeholder="Naam van de klant" value={signer} onChange={(e) => setSigner(e.target.value)} />
+            <label className="row" style={{ gap: 10, alignItems: 'flex-start', fontSize: 14 }}>
+              <input type="checkbox" checked={agree} onChange={(e) => setAgree(e.target.checked)} style={{ width: 22, height: 22, accentColor: 'var(--accent)' }} />
+              <span>Ik ga akkoord met deze offerte en de algemene voorwaarden, en met een voorschot van {account.deposit}% ({euro(t.deposit)}).</span>
+            </label>
+            <div className="row" style={{ justifyContent: 'flex-end', gap: 8 }}>
+              <button className="btn" onClick={() => setSigning(false)}>Annuleren</button>
+              <button className="btn primary" disabled={!sig || !signer.trim() || !agree} onClick={sign}>Ondertekenen</button>
+            </div>
+          </div>
+        </div>
+      )}
+    </>
+  );
+}
