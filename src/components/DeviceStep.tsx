@@ -10,6 +10,7 @@ export function DeviceStep({ trade, value, onChange }: { trade: Trade; value: st
   const [err, setErr] = useState('');
   const list = DEVICES.filter((d) => trade.devices.includes(d.kind));
   const sel = DEVICES.find((d) => d.id === value);
+  const kb = value === 'bt-keyboard';
 
   const pick = (id: string) => { onChange(id); setState('idle'); setLast(null); setErr(''); };
   const connect = async () => {
@@ -46,16 +47,17 @@ export function DeviceStep({ trade, value, onChange }: { trade: Trade; value: st
           <div style={{ display: 'grid', gap: 4 }}>
             <span className="eyebrow">Verbinding testen</span>
             <span className="muted">
-              {state === 'idle' && 'Zet uw laser aan en druk op verbinden.'}
+              {state === 'idle' && (kb ? 'Koppel uw laser via Bluetooth met deze tablet en zet hem in toetsenbordmodus.' : 'Zet uw laser aan en druk op verbinden.')}
               {state === 'connecting' && 'Zoeken naar uw laser…'}
-              {(state === 'connected' || state === 'measuring') && (last ? 'Gemeten. Uw laser werkt met AYB.' : 'Verbonden. Druk op meten.')}
+              {state === 'measuring' && kb && 'Druk nu op de meetknop van uw laser…'}
+              {(state === 'connected' || (state === 'measuring' && !kb)) && (last ? 'Gemeten. Uw laser werkt met AYB.' : 'Verbonden. Druk op meten.')}
             </span>
             {err && <span style={{ color: 'var(--warn)' }}>{err}</span>}
           </div>
           {last && <div className="measure">{last.distance.toFixed(3).replace('.', ',')} m</div>}
           {state === 'idle' || state === 'connecting'
             ? <button className="btn" disabled={state === 'connecting'} onClick={connect}>{state === 'connecting' ? 'Verbinden…' : 'Verbinden'}</button>
-            : <button className="btn primary" disabled={state === 'measuring'} onClick={measure}>{state === 'measuring' ? 'Meten…' : 'Meten'}</button>}
+            : <button className="btn primary" disabled={state === 'measuring'} onClick={measure}>{state === 'measuring' ? (kb ? 'Wachten op laser…' : 'Meten…') : 'Meten'}</button>}
         </div>
       )}
     </div>

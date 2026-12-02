@@ -27,7 +27,6 @@ export function Onboarding() {
     setHourly(tr.hourly);
     setRates(tr.rates.map((r) => ({ ...r })));
     setForm((f) => ({ ...f, service: f.service || tr.serviceExample }));
-    setDeviceId(tr.module === '3d-dak' ? 'sim-laser' : 'sim-laser');
   };
   const f = (k: keyof typeof form) => (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => setForm({ ...form, [k]: e.target.value });
 
@@ -136,7 +135,7 @@ export function Onboarding() {
         {step === 3 && t && (
           <>
             <div><div className="eyebrow">Stap 4 van 4</div><h1>Met welk toestel meet u?</h1>
-              <p className="muted">AYB werkt met verschillende merken. Hebt u nog geen toestel? Kies de testlaser of zelf ingeven: u kan later altijd een toestel toevoegen.</p></div>
+              <p className="muted">Elke laser met Bluetooth werkt met AYB. Hebt u nog geen toestel? Kies de testlaser of zelf ingeven: u kan later altijd een toestel toevoegen.</p></div>
             <DeviceStep trade={t} value={deviceId} onChange={setDeviceId} />
           </>
         )}
