@@ -315,3 +315,10 @@ h1 em { text-transform: uppercase; }
 @media (max-width: 760px) { .rr > .tag { grid-column: 2; } .panel { padding: 18px 14px; } }
 .chip.pill { background: none; color: var(--ink); cursor: pointer; border-radius: 999px; padding: 8px 14px; font-size: 14px; }
 .chip.pill.on { background: var(--ink); color: var(--bg); border-color: var(--ink); }
+.inv-ok { color: var(--ok); border-color: currentColor; } .inv-wait { color: var(--ink); } .inv-late { color: #86b2e8; border-color: currentColor; } .inv-bad { color: #dc8b7f; border-color: currentColor; }
+.rr.pay { grid-template-columns: 1.3fr 1.4fr .8fr auto 1.4fr; } .rr.hot { border-color: var(--accent); }
+@media (max-width: 760px) { .rr.pay { grid-template-columns: 1fr auto; } .rr.pay > .row { grid-column: 1 / -1; justify-content: flex-start !important; } .rr.pay > .tag { grid-column: auto; } }
+.btn.ghost.gold { color: var(--accent); text-decoration: none; text-transform: uppercase; letter-spacing: .2em; font-size: 10px; }
+.steps3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; } @media (max-width: 760px) { .steps3 { grid-template-columns: 1fr; } }
+.note-sheet { display: grid; gap: 4px; padding: 12px 14px; background: #F1ECE0; border-left: 3px solid #8A6A2E; }
+.settings > .lbl { margin: 10px 0 -6px; }

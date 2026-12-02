@@ -5,7 +5,7 @@ import { useStore } from '../store';
 import { tradeById } from '../data/trades';
 import { LaserStatus } from './LaserStatus';
 
-type Item = { to: string; label: string; icon: () => React.JSX.Element; count?: 'open' };
+type Item = { to: string; label: string; icon: () => React.JSX.Element; count?: 'open' | 'late' };
 const NAV: { group: string; items: Item[] }[] = [
   { group: 'Werk', items: [
     { to: '/', label: 'Start', icon: Icon.start },
@@ -13,6 +13,7 @@ const NAV: { group: string; items: Item[] }[] = [
     { to: '/klanten', label: 'Klanten', icon: Icon.klanten },
     { to: '/offertes', label: 'Offertes', icon: Icon.offertes, count: 'open' },
   ] },
+  { group: 'Geld', items: [{ to: '/betalingen', label: 'Betalingen', icon: Icon.euro, count: 'late' }] },
   { group: 'Ontwerp', items: [{ to: '/maquettes', label: '3D-maquettes', icon: Icon.maquette }] },
   { group: 'Bedrijf', items: [
     { to: '/leveranciers', label: 'Leveranciers', icon: Icon.leveranciers },
@@ -35,6 +36,7 @@ function useOnline() {
 export function Shell() {
   const account = useStore((s) => s.account)!;
   const open = useStore((s) => s.customers.filter((c) => c.quote && !c.quote.signedAt).length);
+  const late = useStore((s) => s.customers.flatMap((c) => c.invoices ?? []).filter((i) => !i.paidAt && i.due < Date.now()).length);
   const online = useOnline();
   const all = NAV.flatMap((g) => g.items);
   return (
@@ -46,7 +48,8 @@ export function Shell() {
               <h6>{g.group}</h6>
               {g.items.map((n) => (
                 <NavLink key={n.to} to={n.to} end={n.to === '/'}><n.icon /><span>{n.label}</span>
-                  {n.count === 'open' && open > 0 && <em className="cnt">{open}</em>}</NavLink>
+                  {n.count === 'open' && open > 0 && <em className="cnt">{open}</em>}
+                  {n.count === 'late' && late > 0 && <em className="cnt">{late}</em>}</NavLink>
               ))}
             </div>
           ))}

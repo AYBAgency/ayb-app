@@ -6,16 +6,20 @@ import { buildLines, totals, type QuoteLine } from '../lib/quote';
 import type { Account, Customer } from '../store';
 import { fmtM } from '../lib/survey';
 import { SignaturePad } from '../components/SignaturePad';
+import { depositInvoice, finalInvoice, invoiceMail, KIND_LABEL } from '../lib/invoice';
 
 export function Offerte() {
   const { id } = useParams();
   const account = useStore((s) => s.account)!;
   const customer = useStore((s) => s.customers.find((c) => c.id === id));
   const update = useStore((s) => s.updateCustomer);
+  const customers = useStore((s) => s.customers);
   const [signing, setSigning] = useState(false);
   const [sig, setSig] = useState<string | null>(null);
   const [signer, setSigner] = useState('');
   const [agree, setAgree] = useState(false);
+  const [mail, setMail] = useState(customer?.email ?? '');
+  const [gsm, setGsm] = useState(customer?.phone ?? '');
   if (!customer?.quote) return <div className="empty">Nog geen offerte. <Link to={`/klant/${id}/wensen`}>Wensen kiezen</Link></div>;
 
   const quote = customer.quote;
@@ -26,7 +30,10 @@ export function Offerte() {
 
   const sign = () => {
     if (!sig || !signer.trim() || !agree) return;
-    update(customer.id, { status: 'getekend', quote: { ...quote, lines, signedAt: Date.now(), signerName: signer.trim(), signature: sig } });
+    const signedC = { ...customer, email: mail.trim(), phone: gsm.trim(), quote: { ...quote, lines, signedAt: Date.now(), signerName: signer.trim(), signature: sig } };
+    // voorschotfactuur wordt meteen aangemaakt
+    const inv = account.deposit > 0 ? [depositInvoice(account, customers, signedC)] : [];
+    update(customer.id, { ...signedC, status: 'getekend', invoices: [...(customer.invoices ?? []), ...inv] });
     setSigning(false);
   };
 
@@ -48,13 +55,23 @@ export function Offerte() {
         <div className="card no-print" style={{ borderColor: 'var(--ok)', display: 'grid', gap: 12 }}>
           <span className="eyebrow" style={{ color: 'var(--ok)' }}>Getekend op {new Date(quote.signedAt!).toLocaleString('nl-BE', { dateStyle: 'long', timeStyle: 'short' })}</span>
           <div className="grid3">
-            <div><b>Voorschotfactuur</b><div className="muted">{account.deposit}% = {euro(t.deposit)} incl. btw</div></div>
+            <div><b>Facturen</b>
+              <div style={{ display: 'grid', gap: 6, marginTop: 6 }}>
+                {(customer.invoices ?? []).map((i) => (
+                  <Link key={i.nr} className="btn small" to={`/factuur/${customer.id}/${i.nr}`}>{KIND_LABEL[i.kind]} {i.nr} · {euro(i.incl)}</Link>))}
+                {!(customer.invoices ?? []).some((i) => i.kind === 'eind') && (
+                  <button className="btn small primary" onClick={() => {
+                    const inv = finalInvoice(account, customers, customer);
+                    update(customer.id, { invoices: [...(customer.invoices ?? []), inv] });
+                  }}>Werf is af: eindfactuur maken</button>)}
+              </div></div>
             <div><b>Bestelling leverancier</b>
               <div style={{ display: 'grid', gap: 6, marginTop: 6 }}>{orders(account, customer, lines).map((o) => (
                 <a key={o.key} className="btn small" href={o.href}>Mail bestelling{o.name ? ` aan ${o.name}` : ''} ({o.count})</a>))}</div></div>
-            <div><b>Planning</b><div className="muted">Na bevestiging van de levertijd</div></div>
+            <div><b>Klant</b><div className="muted">{customer.email || 'geen e-mail'}{customer.phone ? ` · ${customer.phone}` : ''}</div>
+              {(customer.invoices ?? [])[0] && <a className="btn small" style={{ marginTop: 6 }} href={invoiceMail(account, customer, customer.invoices![0])}>Voorschotfactuur mailen</a>}</div>
           </div>
-          <span className="muted" style={{ fontSize: 12 }}>De bestelling opent in uw mailprogramma, klaar om te versturen. De voorschotfactuur via uw boekhoudprogramma volgt in een volgende stap.</span>
+          <span className="muted" style={{ fontSize: 12 }}>Mails openen in uw mailprogramma, klaar om te versturen. Een factuur printen of als PDF bewaren doet u op de factuur zelf.</span>
         </div>
       )}
 
@@ -129,6 +146,10 @@ export function Offerte() {
             <h2>Handtekening voor akkoord</h2>
             <SignaturePad onChange={setSig} />
             <input className="input" placeholder="Naam van de klant" value={signer} onChange={(e) => setSigner(e.target.value)} />
+            <div className="grid2">
+              <input className="input" type="email" placeholder="E-mail klant (voor de factuur)" value={mail} onChange={(e) => setMail(e.target.value)} />
+              <input className="input" type="tel" placeholder="Gsm klant (voor de startdatum)" value={gsm} onChange={(e) => setGsm(e.target.value)} />
+            </div>
             <label className="row" style={{ gap: 10, alignItems: 'flex-start', fontSize: 14 }}>
               <input type="checkbox" checked={agree} onChange={(e) => setAgree(e.target.checked)} style={{ width: 22, height: 22, accentColor: 'var(--accent)' }} />
               <span>Ik ga akkoord met deze offerte en de algemene voorwaarden, en met een voorschot van {account.deposit}% ({euro(t.deposit)}).</span>
