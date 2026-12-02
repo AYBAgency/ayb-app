@@ -149,3 +149,15 @@ h1, h2, h3, .stats b { font-variant-numeric: lining-nums; }
 .werf-panel { display: grid; gap: 20px; background: var(--paper); border: 1px solid var(--line); padding: 20px; }
 .list a { color: inherit; text-decoration: none; }
 .list a:hover { background: var(--soft); }
+
+/* Laserstatus */
+.laser-status { display: flex; align-items: center; gap: 10px; padding: 10px 12px; border: 1px solid var(--line); font-size: 13px; }
+.laser-status > div { display: grid; }
+.laser-status b { font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.laser-status span { color: var(--muted); font-size: 12px; }
+.laser-status i { width: 9px; height: 9px; border-radius: 50%; flex: none; background: var(--muted); animation: pulse 1.6s infinite; }
+.laser-status.herkend { border-color: var(--ok); }
+.laser-status.herkend i { background: var(--ok); animation: none; box-shadow: 0 0 0 4px rgba(127,199,154,.18); }
+@keyframes pulse { 50% { opacity: .25; } }
+.mobile-status { display: none; }
+@media (max-width: 860px) { .mobile-status { display: block; position: sticky; top: 0; z-index: 9; background: var(--bg); padding: 8px 0; } }

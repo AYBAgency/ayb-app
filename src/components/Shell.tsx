@@ -2,6 +2,7 @@ import { NavLink, Outlet } from 'react-router-dom';
 import { Icon } from './icons';
 import { useStore } from '../store';
 import { tradeById } from '../data/trades';
+import { LaserStatus } from './LaserStatus';
 
 const NAV = [
   { group: 'Werk', items: [
@@ -35,15 +36,18 @@ export function Shell() {
             </div>
           ))}
         </nav>
-        <div className="me">
+        <div style={{ marginTop: 'auto', display: 'grid', gap: 10 }}>
+        <LaserStatus />
+        <div className="me" style={{ marginTop: 0 }}>
           <div className="avatar">{account.name.trim().charAt(0).toUpperCase()}</div>
           <div style={{ minWidth: 0 }}>
             <div style={{ fontWeight: 600, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{account.company}</div>
             <div className="muted" style={{ fontSize: 12 }}>{tradeById(account.trade)?.name}</div>
           </div>
         </div>
+        </div>
       </aside>
-      <div className="page"><Outlet /></div>
+      <div className="page"><div className="mobile-status"><LaserStatus compact /></div><Outlet /></div>
       <nav className="tabbar">
         {all.filter((n) => TABS.includes(n.to)).map((n) => (
           <NavLink key={n.to} to={n.to} end={n.to === '/'}><n.icon />{n.label === '3D-maquettes' ? '3D' : n.label}</NavLink>
