@@ -3,6 +3,7 @@ import { useStore } from '../store';
 import { CATALOG, BASIS_UNIT } from '../data/catalog';
 import { quantities, defaultVat, nextQuoteNr } from '../lib/quote';
 import { fmtM } from '../lib/survey';
+import { Viewer3D } from '../components/Viewer3D';
 
 /** Aan tafel met de klant: stijl, kleur en details kiezen. Nog geen prijs. */
 export function Wensen() {
@@ -40,6 +41,16 @@ export function Wensen() {
 
       {relevant.length === 0 && (
         <div className="empty">Er is nog niets gemeten. <Link to={`/klant/${customer.id}/meten`}>Eerst meten</Link></div>
+      )}
+
+      {relevant.length > 0 && (
+        <section className="wish">
+          <div className="row" style={{ justifyContent: 'space-between', flexWrap: 'wrap' }}>
+            <div><div className="eyebrow">3D-maquette</div><h2>Zo wordt het</h2></div>
+            <span className="tag">past zich aan bij elke keuze</span>
+          </div>
+          <Viewer3D account={account} customer={customer} height={340} />
+        </section>
       )}
 
       {groups.map((g) => {

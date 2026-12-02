@@ -6,7 +6,6 @@ import { Start } from './screens/Start';
 import { Klanten } from './screens/Klanten';
 import { Instellingen } from './screens/Instellingen';
 import { Account } from './screens/Account';
-import { Placeholder } from './screens/Placeholder';
 import { Werf } from './screens/Werf';
 import { Meten } from './screens/Meten';
 import { Wensen } from './screens/Wensen';
@@ -20,6 +19,7 @@ import { Factuur } from './screens/Factuur';
 import { Premies } from './screens/Premies';
 import { Planning } from './screens/Planning';
 import { Nazorg } from './screens/Nazorg';
+import { Maquettes, Maquette } from './screens/Maquettes';
 
 export default function App() {
   const account = useStore((s) => s.account);
@@ -42,7 +42,8 @@ export default function App() {
           <Route path="planning" element={<Planning />} />
           <Route path="nazorg" element={<Nazorg />} />
           <Route path="factuur/:id/:nr" element={<Factuur />} />
-          <Route path="maquettes" element={<Placeholder group="Ontwerp" title="3D-maquettes" text="Hier komen de 3D-modellen van daken en ruimtes die u gemeten hebt." />} />
+          <Route path="maquettes" element={<Maquettes />} />
+          <Route path="maquette/:id" element={<Maquette />} />
           <Route path="leveranciers" element={<Leveranciers />} />
           <Route path="instellingen" element={<Instellingen />} />
           <Route path="account" element={<Account />} />
