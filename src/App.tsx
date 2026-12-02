@@ -13,6 +13,8 @@ import { Wensen } from './screens/Wensen';
 import { Offerte } from './screens/Offerte';
 import { Offertes } from './screens/Offertes';
 import { Leveranciers } from './screens/Leveranciers';
+import { NieuweKlus } from './screens/NieuweKlus';
+import { Dashboard } from './screens/Dashboard';
 
 export default function App() {
   const account = useStore((s) => s.account);
@@ -22,6 +24,8 @@ export default function App() {
       <Routes>
         <Route element={<Shell />}>
           <Route index element={<Start />} />
+          <Route path="nieuw" element={<NieuweKlus />} />
+          <Route path="dashboard" element={<Dashboard />} />
           <Route path="klanten" element={<Klanten />} />
           <Route path="klant/:id" element={<Werf />} />
           <Route path="klant/:id/meten" element={<Meten />} />
