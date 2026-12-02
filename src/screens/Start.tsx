@@ -4,6 +4,8 @@ import { useStore, type Country } from '../store';
 import { suggestAddress, split, type AddressHit } from '../lib/address';
 import { tradeById } from '../data/trades';
 import { deviceById } from '../devices/registry';
+import { euro } from '../store';
+import { totals } from '../lib/quote';
 
 export function Start() {
   const account = useStore((s) => s.account)!;
@@ -36,6 +38,12 @@ export function Start() {
     nav(`/klant/${c.id}`);
   };
 
+  const quoted = customers.filter((c) => c.quote);
+  const openQ = quoted.filter((c) => !c.quote!.signedAt).length;
+  const signedQ = quoted.filter((c) => c.quote!.signedAt);
+  const month = new Date(); month.setDate(1); month.setHours(0, 0, 0, 0);
+  const revenue = signedQ.filter((c) => c.quote!.signedAt! >= month.getTime())
+    .reduce((a, c) => a + totals(c.quote!.lines, c.quote!.vat, account.deposit).excl, 0);
   const hour = new Date().getHours();
   const hello = hour < 12 ? 'Goeiemorgen' : hour < 18 ? 'Goeiemiddag' : 'Goeienavond';
 
@@ -72,9 +80,9 @@ export function Start() {
 
       <div className="stats">
         <div><span className="muted">Klanten</span><b>{customers.length}</b></div>
-        <div><span className="muted">Open offertes</span><b>0</b></div>
-        <div><span className="muted">Getekend</span><b>0</b></div>
-        <div><span className="muted">Omzet deze maand</span><b>€ 0</b></div>
+        <div><span className="muted">Open offertes</span><b>{openQ}</b></div>
+        <div><span className="muted">Getekend</span><b>{signedQ.length}</b></div>
+        <div><span className="muted">Omzet deze maand</span><b>{euro(revenue)}</b></div>
       </div>
 
       <section style={{ display: 'grid', gap: 14 }}>

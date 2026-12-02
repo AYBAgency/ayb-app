@@ -179,3 +179,50 @@ h1, h2, h3, .stats b { font-variant-numeric: lining-nums; }
 .x:hover { color: var(--ink); border-color: var(--accent); }
 select.input { appearance: none; }
 @media (max-width: 640px) { .stats b { font-size: 22px; } }
+
+/* Wensen */
+.wish { display: grid; gap: 14px; padding-bottom: 8px; border-bottom: 1px solid var(--line); }
+.wish h2 { font-size: 24px; }
+.wish-opts { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 10px; }
+.wish-opts .choice { gap: 4px; padding: 14px; }
+.swatch { display: block; height: 44px; margin: -14px -14px 8px; border-bottom: 1px solid var(--line); }
+.sticky-bar { position: sticky; bottom: 0; display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap;
+  padding: 14px 18px; background: var(--soft2); border: 1px solid var(--line2); z-index: 5; }
+@media (max-width: 860px) { .sticky-bar { bottom: 72px; } }
+
+/* Offerte als echt document */
+.sheet { background: #FBFAF6; color: #121A2A; padding: clamp(20px, 4vw, 48px); display: grid; gap: 24px; font-size: 14px; box-shadow: 0 20px 60px rgba(0,0,0,.4); }
+.sheet header { display: flex; justify-content: space-between; gap: 20px; flex-wrap: wrap; padding-bottom: 20px; border-bottom: 2px solid #8A6A2E; }
+.sheet-logo { font: 600 26px/1.1 var(--display); margin-bottom: 6px; }
+.sheet-title { font: 600 30px/1 var(--display); color: #8A6A2E; margin-bottom: 6px; }
+.sheet-label { font: 500 10px/1.4 var(--mono); letter-spacing: .14em; text-transform: uppercase; color: #8A6A2E; }
+.sheet-to { display: grid; gap: 2px; }
+.sheet-intro { margin: 0; color: #4a5263; }
+.sheet table { width: 100%; border-collapse: collapse; }
+.sheet th { text-align: left; font: 500 10px var(--mono); letter-spacing: .12em; text-transform: uppercase; color: #5b6170; padding: 8px 6px; border-bottom: 1px solid #ddd8cc; }
+.sheet td { padding: 10px 6px; border-bottom: 1px solid #ece7dc; vertical-align: top; }
+.sheet .n { text-align: right; white-space: nowrap; }
+.sheet-totals { justify-self: end; width: min(100%, 360px); display: grid; }
+.sheet-totals > div { display: flex; justify-content: space-between; gap: 12px; padding: 7px 0; border-bottom: 1px solid #ece7dc; }
+.sheet-totals .grand { font-size: 18px; border-bottom: 2px solid #121A2A; }
+.sheet-totals .grand b { font-family: var(--display); font-size: 24px; font-variant-numeric: lining-nums; }
+.sheet-small { font-size: 11px; color: #5b6170; margin: 0; }
+.sheet footer { display: flex; justify-content: space-between; align-items: flex-end; gap: 20px; flex-wrap: wrap; padding-top: 12px; }
+.sig-line { width: 240px; height: 60px; border-bottom: 1px solid #121A2A; }
+.sig-img { height: 70px; display: block; }
+select.vat { background: transparent; border: 1px solid #ddd8cc; color: inherit; padding: 2px 4px; margin-left: 6px; }
+@media (max-width: 640px) { .sheet th:nth-child(3), .sheet td:nth-child(3), .sheet th:nth-child(4), .sheet td:nth-child(4) { display: none; } }
+
+/* Handtekening */
+.modal { position: fixed; inset: 0; background: rgba(4,6,10,.75); display: grid; place-items: center; z-index: 60; padding: 16px; }
+.modal-box { background: var(--paper); border: 1px solid var(--line2); padding: 24px; width: min(720px, 100%); display: grid; gap: 16px; }
+.sigpad { position: relative; background: #FBFAF6; height: 240px; touch-action: none; }
+.sigpad canvas { width: 100%; height: 100%; display: block; cursor: crosshair; }
+.sig-hint { position: absolute; inset: 0; display: grid; place-items: center; color: #9aa0ab; pointer-events: none; }
+.sigpad .btn { position: absolute; top: 8px; right: 8px; color: #121A2A; border-color: #ccc; }
+
+@media print {
+  .side, .tabbar, .no-print, .mobile-status, .toast { display: none !important; }
+  .shell { display: block; } .page { padding: 0; }
+  body { background: #fff; } .sheet { box-shadow: none; }
+}
