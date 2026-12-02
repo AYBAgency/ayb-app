@@ -37,8 +37,14 @@ export interface Account {
   iban?: string;
   paymentDays?: number; // betaaltermijn
   reminderDays?: [number, number, number]; // herinnering 1, 2 en aanmaning, in dagen te laat
+  crews?: Crew[];
+  leadDays?: number; // werkdagen tussen handtekening en start (levertijd)
+  aftercareMonths?: number; // nazorg: na hoeveel maanden bellen
   createdAt: number;
 }
+
+export interface Crew { id: string; name: string; members: string }
+export interface Job { start: number; days: number; crewId: string; smsAt?: number; doneAt?: number }
 
 export interface Customer {
   id: string;
@@ -56,6 +62,8 @@ export interface Customer {
   phone?: string;
   invoices?: Invoice[];
   calc?: CalcInput; // premie, besparing en lening
+  job?: Job; // planning van de werf
+  callAt?: number; // nazorg: wanneer bellen voor onderhoud
   premieStep?: number; // 0 dossier klaar, 1 klant bevestigt, 2 ingediend, 3 uitbetaald
   createdAt: number;
   status: 'nieuw' | 'gemeten' | 'offerte' | 'getekend';
