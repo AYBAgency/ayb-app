@@ -1,5 +1,6 @@
 import { CATALOG, BASIS_UNIT, type Basis } from '../data/catalog';
 import type { Account, Customer } from '../store';
+import { purchasePrice } from './suppliers';
 import { emptySurvey, faceArea, floorArea, perimeter, wallArea, type Survey } from './survey';
 
 export interface QuoteLine {
@@ -10,6 +11,10 @@ export interface QuoteLine {
   unit: string;
   material: number; // verkoopprijs materiaal per eenheid (incl. marge)
   labour: number; // verkoopprijs arbeid per eenheid
+  purchase?: number; // aankoopprijs materiaal per eenheid (voor de bestelling)
+  example?: boolean; // voorbeeldprijs, nog niet van de leverancier
+  supplierId?: string;
+  articleCode?: string;
 }
 
 export interface Quote {
@@ -59,9 +64,11 @@ export function buildLines(account: Account, customer: Customer): QuoteLine[] {
     if (account.labourMode === 'uur') labour = (opt.hours ?? 0) * account.hourly;
     else if (opt.labour) labour = account.rates.find((r) => r.id === opt.labour)?.price ?? 0;
     const label = opt.sub ? `${opt.label} · ${opt.sub}` : opt.label;
+    const pp = purchasePrice(g.id, opt, account.priceLinks, account.suppliers);
+    const buy = { purchase: pp.price, example: pp.example, supplierId: pp.supplier?.id, articleCode: pp.article?.code };
     if (opt.labourBasis && opt.labourBasis !== g.basis) {
       // materiaal per m², plaatsing per stuk: twee aparte lijnen
-      lines.push({ id: g.id, group: g.title, label, qty, unit: BASIS_UNIT[g.basis], material: r2(opt.price * mm), labour: 0 });
+      lines.push({ id: g.id, group: g.title, label, qty, unit: BASIS_UNIT[g.basis], material: r2(pp.price * mm), labour: 0, ...buy });
       const lq = r2(q[opt.labourBasis]);
       const rate = account.rates.find((r) => r.id === opt.labour);
       if (lq > 0 && labour > 0) lines.push({ id: g.id + '-plaatsing', group: g.title, label: rate?.label ?? 'Plaatsing', qty: lq, unit: BASIS_UNIT[opt.labourBasis], material: 0, labour: r2(labour * ml) });
@@ -70,7 +77,7 @@ export function buildLines(account: Account, customer: Customer): QuoteLine[] {
     lines.push({
       id: g.id, group: g.title, label,
       qty, unit: BASIS_UNIT[g.basis],
-      material: r2(opt.price * mm), labour: r2(labour * ml),
+      material: r2(pp.price * mm), labour: r2(labour * ml), ...(pp.price > 0 ? buy : {}),
     });
   }
   if (lines.length && account.travel > 0) {

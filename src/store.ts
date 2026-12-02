@@ -3,6 +3,7 @@ import { persist } from 'zustand/middleware';
 import type { LabourMode, LabourRate, TradeId } from './data/trades';
 import type { Survey } from './lib/survey';
 import type { Quote } from './lib/quote';
+import type { Supplier, PriceLink } from './lib/suppliers';
 
 export type Country = 'BE' | 'NL';
 
@@ -23,6 +24,8 @@ export interface Account {
   deposit: number; // % voorschotfactuur na handtekening
   travel: number; // vaste verplaatsingskost
   deviceId: string;
+  suppliers?: Supplier[];
+  priceLinks?: Record<string, PriceLink>;
   createdAt: number;
 }
 

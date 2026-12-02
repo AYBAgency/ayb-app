@@ -226,3 +226,5 @@ select.vat { background: transparent; border: 1px solid #ddd8cc; color: inherit;
   .shell { display: block; } .page { padding: 0; }
   body { background: #fff; } .sheet { box-shadow: none; }
 }
+.list.prices > * { align-items: start; }
+.list.prices .choice { display: flex; justify-content: space-between; gap: 10px; text-align: left; }

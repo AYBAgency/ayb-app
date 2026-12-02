@@ -12,6 +12,7 @@ import { Meten } from './screens/Meten';
 import { Wensen } from './screens/Wensen';
 import { Offerte } from './screens/Offerte';
 import { Offertes } from './screens/Offertes';
+import { Leveranciers } from './screens/Leveranciers';
 
 export default function App() {
   const account = useStore((s) => s.account);
@@ -28,7 +29,7 @@ export default function App() {
           <Route path="klant/:id/offerte" element={<Offerte />} />
           <Route path="offertes" element={<Offertes />} />
           <Route path="maquettes" element={<Placeholder group="Ontwerp" title="3D-maquettes" text="Hier komen de 3D-modellen van daken en ruimtes die u gemeten hebt." />} />
-          <Route path="leveranciers" element={<Placeholder group="Bedrijf" title="Leveranciers" text="Hier koppelt u uw leveranciers en laadt u hun prijslijst in (Excel of CSV)." />} />
+          <Route path="leveranciers" element={<Leveranciers />} />
           <Route path="instellingen" element={<Instellingen />} />
           <Route path="account" element={<Account />} />
           <Route path="*" element={<Navigate to="/" />} />
