@@ -2,6 +2,7 @@ import type { Account, Customer } from '../store';
 import { euro } from '../store';
 import { totals, type QuoteLine } from './quote';
 import { extrasExcl } from './werf';
+import { dateL, langOf, translator } from './i18n';
 
 export type InvoiceKind = 'voorschot' | 'eind';
 export interface Invoice {
@@ -15,6 +16,7 @@ export interface Invoice {
   paidAt?: number;
   reminders: number[]; // tijdstippen van verstuurde herinneringen (max 3)
   sentAt?: number;
+  exportedAt?: number; // naar de boekhouding gestuurd
 }
 
 const DAY = 86400000;
@@ -73,21 +75,21 @@ export function invoiceState(account: Account, inv: Invoice, now = Date.now()): 
   return { label, cls: sent >= 3 ? 'bad' : 'late', daysLate: late, next };
 }
 
-const fmt = (t: number) => new Date(t).toLocaleDateString('nl-BE', { dateStyle: 'long' });
-
-/** E-mail met de factuur (of een herinnering), klaar in het mailprogramma. */
+/** E-mail met de factuur (of een herinnering) in de taal van de klant, klaar in het mailprogramma. */
 export function invoiceMail(account: Account, c: Customer, inv: Invoice, step?: number): string {
-  const what = KIND_LABEL[inv.kind].toLowerCase();
-  const pay = [`Bedrag: ${euro(inv.incl)} incl. btw`, `Te betalen voor: ${fmt(inv.due)}`,
-    account.iban ? `Rekening: ${account.iban}` : '', `Mededeling: ${account.country === 'BE' ? ogm(inv.nr) : inv.nr}`].filter(Boolean);
-  const intro = step == null
-    ? [`Hierbij de ${what} ${inv.nr} voor de werken aan ${c.address}, ${c.city}.`]
-    : step === 0 ? [`Wellicht is het u ontgaan: de ${what} ${inv.nr} staat nog open. Mogen we u vriendelijk vragen ze te betalen?`]
-    : step === 1 ? [`Onze ${what} ${inv.nr} is nog niet betaald. Is er een probleem? Bel ons gerust${account.phone ? ` op ${account.phone}` : ''}.`]
-    : [`Ondanks onze herinneringen is de ${what} ${inv.nr} nog niet betaald. Wij vragen u het bedrag binnen 14 dagen te betalen. Daarna kunnen kosten en interesten aangerekend worden.`];
-  const subject = step == null ? `${KIND_LABEL[inv.kind]} ${inv.nr} – ${account.company}`
-    : `${step === 2 ? 'Aanmaning' : 'Herinnering'}: ${KIND_LABEL[inv.kind].toLowerCase()} ${inv.nr}`;
-  const body = [`Beste ${c.name},`, '', ...intro, '', ...pay, '', 'Met vriendelijke groeten,', account.name, account.company, account.phone ?? ''].join('\n');
+  const L = langOf(account, c), T = translator(L);
+  const fmt = (t: number) => dateL(L, t);
+  const w = T(inv.kind === 'voorschot' ? 'voorschotfactuur' : 'eindfactuur');
+  const v = { w, nr: inv.nr };
+  const pay = [T('Bedrag: {b} incl. btw', { b: euro(inv.incl) }), T('Te betalen voor: {d}', { d: fmt(inv.due) }),
+    account.iban ? T('Rekening: {i}', { i: account.iban }) : '', T('Mededeling: {m}', { m: account.country === 'BE' ? ogm(inv.nr) : inv.nr })].filter(Boolean);
+  const intro = step == null ? T('Hierbij de {w} {nr} voor de werken aan {a}.', { ...v, a: `${c.address}, ${c.city}` })
+    : step === 0 ? T('Wellicht is het u ontgaan: de {w} {nr} staat nog open. Mogen we u vriendelijk vragen ze te betalen?', v)
+    : step === 1 ? T('Onze {w} {nr} is nog niet betaald. Is er een probleem? Bel ons gerust{p}.', { ...v, p: account.phone ? T(' op {p}', { p: account.phone }) : '' })
+    : T('Ondanks onze herinneringen is de {w} {nr} nog niet betaald. Wij vragen u het bedrag binnen 14 dagen te betalen. Daarna kunnen kosten en interesten aangerekend worden.', v);
+  const kind = T(KIND_LABEL[inv.kind]);
+  const subject = step == null ? `${kind} ${inv.nr} – ${account.company}` : `${T(step === 2 ? 'Aanmaning' : 'Herinnering')}: ${w} ${inv.nr}`;
+  const body = [T('Beste {n},', { n: c.name }), '', intro, '', ...pay, '', T('Met vriendelijke groeten,'), account.name, account.company, account.phone ?? ''].join('\n');
   return `mailto:${c.email ?? ''}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`;
 }
 

@@ -1,6 +1,7 @@
 import type { Account, Customer } from '../store';
 import { euro } from '../store';
 import { buildLines } from './quote';
+import { langOf, translator } from './i18n';
 
 /** Meerwerk: extra werk tijdens de werf, apart getekend door de klant. */
 export interface Extra {
@@ -84,14 +85,15 @@ export function changeCost(account: Account, c: Customer, wishes: Record<string,
   return r2(after - before);
 }
 
-/** Mail met de meerwerkbon, klaar in het mailprogramma. */
+/** Mail met de meerwerkbon in de taal van de klant, klaar in het mailprogramma. */
 export function extraMail(account: Account, c: Customer, e: Extra) {
-  const subject = `Meerwerk ${e.signedAt ? 'getekend' : 'ter goedkeuring'}: ${e.label} – ${account.company}`;
-  const body = [`Beste ${c.name},`, '',
-    e.signedAt ? `Bedankt voor uw akkoord. Dit meerwerk komt op de eindfactuur:` : `Tijdens de werken aan ${c.address} kwam dit extra werk naar boven:`, '',
-    `- ${e.label}: ${e.qty} ${e.unit} x ${euro(e.price)} = ${euro(extraTotal(e))} excl. btw`, e.note ? `  ${e.note}` : '', '',
-    e.signedAt ? '' : 'U kunt het goedkeuren in uw klantenpagina, of laat het ons weten.',
-    'Met vriendelijke groeten,', account.name, account.company, account.phone ?? ''].filter((x, i, a) => x !== '' || a[i - 1] !== '').join('\n');
+  const T = translator(langOf(account, c));
+  const subject = `${T(e.signedAt ? 'Meerwerk getekend' : 'Meerwerk ter goedkeuring')}: ${e.label} – ${account.company}`;
+  const body = [T('Beste {n},', { n: c.name }), '',
+    e.signedAt ? T('Bedankt voor uw akkoord. Dit meerwerk komt op de eindfactuur:') : T('Tijdens de werken aan {a} kwam dit extra werk naar boven:', { a: c.address }), '',
+    `- ${e.label}: ${e.qty} ${e.unit} x ${euro(e.price)} = ${euro(extraTotal(e))} ${T('excl. btw')}`, ...(e.note ? [`  ${e.note}`] : []), '',
+    ...(e.signedAt ? [] : [T('U kunt het goedkeuren in uw klantenpagina, of laat het ons weten.'), '']),
+    T('Met vriendelijke groeten,'), account.name, account.company, account.phone ?? ''].join('\n');
   return `mailto:${c.email ?? ''}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`;
 }
 

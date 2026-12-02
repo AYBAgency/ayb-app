@@ -24,6 +24,7 @@ import { Meerwerk } from './screens/Meerwerk';
 import { Uren } from './screens/Uren';
 import { Ploeg } from './screens/Ploeg';
 import { Portaal } from './screens/Portaal';
+import { Boekhouding } from './screens/Boekhouding';
 
 export default function App() {
   const account = useStore((s) => s.account);
@@ -46,6 +47,7 @@ export default function App() {
           <Route path="offertes" element={<Offertes />} />
           <Route path="betalingen" element={<Betalingen />} />
           <Route path="premies" element={<Premies />} />
+          <Route path="boekhouding" element={<Boekhouding />} />
           <Route path="planning" element={<Planning />} />
           <Route path="nazorg" element={<Nazorg />} />
           <Route path="meerwerk" element={<Meerwerk />} />

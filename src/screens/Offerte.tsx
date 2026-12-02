@@ -7,6 +7,7 @@ import type { Account, Customer } from '../store';
 import { fmtM } from '../lib/survey';
 import { SignaturePad } from '../components/SignaturePad';
 import { QuoteExtras } from '../components/QuoteExtras';
+import { dateL, LANGS, langOf, term, translator, unit, type Lang } from '../lib/i18n';
 import { calcDefaults, premie } from '../lib/premies';
 import { signQuote, finalInvoice, invoiceMail, KIND_LABEL } from '../lib/invoice';
 
@@ -30,6 +31,7 @@ export function Offerte() {
   const t = totals(lines, quote.vat, account.deposit);
   const prem = premie(account.trade, customer, lines, calcDefaults(customer)).total;
   const vatOptions = customer.country === 'BE' ? [6, 21] : [21, 9];
+  const L = langOf(account, customer), T = translator(L);
 
   const sign = () => {
     if (!sig || !signer.trim() || !agree) return;
@@ -46,6 +48,9 @@ export function Offerte() {
           <h1>{customer.name}</h1>
         </div>
         <div className="row" style={{ gap: 8, flexWrap: 'wrap' }}>
+          <select className="input sm" value={L} onChange={(e) => update(customer.id, { lang: e.target.value as Lang })} title="Taal van de offerte">
+            {(Object.keys(LANGS) as Lang[]).map((l) => <option key={l} value={l}>{LANGS[l]}</option>)}
+          </select>
           {!signed && <Link className="btn small" to={`/klant/${customer.id}/wensen`}>Wensen aanpassen</Link>}
           <button className="btn small" onClick={() => window.print()}>Afdrukken / PDF</button>
           {!signed && <button className="btn small primary" disabled={!lines.length} onClick={() => setSigning(true)}>Laten tekenen</button>}
@@ -89,14 +94,14 @@ export function Offerte() {
             {account.vat && <div>{account.vat}</div>}
           </div>
           <div style={{ textAlign: 'right' }}>
-            <div className="sheet-title">Offerte</div>
-            <div>Nr. {quote.nr}</div>
-            <div>{new Date(quote.createdAt).toLocaleDateString('nl-BE', { dateStyle: 'long' })}</div>
-            <div>Geldig 30 dagen</div>
+            <div className="sheet-title">{T('Offerte')}</div>
+            <div>{T('Nr.')} {quote.nr}</div>
+            <div>{dateL(L, quote.createdAt)}</div>
+            <div>{T('Geldig 30 dagen')}</div>
           </div>
         </header>
         <section className="sheet-to">
-          <div className="sheet-label">Voor</div>
+          <div className="sheet-label">{T('Voor')}</div>
           <b>{customer.name}</b>
           <div>{customer.address}</div>
           <div>{customer.postcode} {customer.city}</div>
@@ -104,12 +109,12 @@ export function Offerte() {
         <p className="sheet-intro">{account.service || tradeById(account.trade)?.serviceExample}</p>
 
         <table>
-          <thead><tr><th>Omschrijving</th><th className="n">Aantal</th><th className="n">Materiaal</th><th className="n">Arbeid</th><th className="n">Totaal</th></tr></thead>
+          <thead><tr><th>{T('Omschrijving')}</th><th className="n">{T('Aantal')}</th><th className="n">{T('Materiaal')}</th><th className="n">{T('Arbeid')}</th><th className="n">{T('Totaal')}</th></tr></thead>
           <tbody>
             {lines.map((l) => (
               <tr key={l.id}>
-                <td><span className="sheet-label">{l.group}</span><br />{l.label}</td>
-                <td className="n">{l.unit === 'forfait' ? 'forfait' : `${l.unit === 'stuk' ? l.qty : fmtM(l.qty)} ${l.unit === 'forfait' ? '' : l.unit}`}</td>
+                <td><span className="sheet-label">{term(L, l.group)}</span><br />{term(L, l.label)}</td>
+                <td className="n">{l.unit === 'forfait' ? unit(L, 'forfait') : `${l.unit === 'stuk' ? l.qty : fmtM(l.qty)} ${unit(L, l.unit)}`}</td>
                 <td className="n">{l.material ? euro(l.material) : '—'}</td>
                 <td className="n">{l.labour ? euro(l.labour) : '—'}</td>
                 <td className="n"><b>{euro(l.qty * (l.material + l.labour))}</b></td>
@@ -120,24 +125,24 @@ export function Offerte() {
         </table>
 
         <div className="sheet-totals">
-          <div><span>Totaal excl. btw</span><b>{euro(t.excl)}</b></div>
+          <div><span>{T('Totaal excl. btw')}</span><b>{euro(t.excl)}</b></div>
           <div>
-            <span>Btw {signed ? `${quote.vat}%` : (
+            <span>{T('Btw')} {signed ? `${quote.vat}%` : (
               <select className="vat no-print-inline" value={quote.vat} onChange={(e) => update(customer.id, { quote: { ...quote, vat: +e.target.value } })}>
                 {vatOptions.map((v) => <option key={v} value={v}>{v}%</option>)}
               </select>
             )}</span><b>{euro(t.btw)}</b>
           </div>
-          <div className="grand"><span>Totaal incl. btw</span><b>{euro(t.incl)}</b></div>
-          <div><span>Voorschot bij akkoord ({account.deposit}%)</span><b>{euro(t.deposit)}</b></div>
-          {prem > 0 && <div><span>Geschatte premie (vraagt u zelf aan)</span><b>− {euro(prem)}</b></div>}
-          {prem > 0 && <div><span>Kost na premie</span><b>{euro(Math.max(0, t.incl - prem))}</b></div>}
+          <div className="grand"><span>{T('Totaal incl. btw')}</span><b>{euro(t.incl)}</b></div>
+          <div><span>{T('Voorschot bij akkoord ({p}%)', { p: account.deposit })}</span><b>{euro(t.deposit)}</b></div>
+          {prem > 0 && <div><span>{T('Geschatte premie (vraagt u zelf aan)')}</span><b>− {euro(prem)}</b></div>}
+          {prem > 0 && <div><span>{T('Kost na premie')}</span><b>{euro(Math.max(0, t.incl - prem))}</b></div>}
         </div>
-        {customer.country === 'BE' && quote.vat === 6 && <p className="sheet-small">6% btw: renovatie van een woning ouder dan 10 jaar, privégebruik. De klant bevestigt dit met zijn handtekening.</p>}
+        {customer.country === 'BE' && quote.vat === 6 && <p className="sheet-small">{T('6% btw: renovatie van een woning ouder dan 10 jaar, privégebruik. De klant bevestigt dit met zijn handtekening.')}</p>}
 
         <footer>
           <div>
-            <div className="sheet-label">Akkoord klant</div>
+            <div className="sheet-label">{T('Akkoord klant')}</div>
             {signed
               ? <><img src={quote.signature} alt="Handtekening" className="sig-img" /><div>{quote.signerName} · {new Date(quote.signedAt!).toLocaleDateString('nl-BE')}</div></>
               : <div className="sig-line" />}
@@ -151,7 +156,7 @@ export function Offerte() {
         <div className="modal" onClick={(e) => e.target === e.currentTarget && setSigning(false)}>
           <div className="modal-box">
             <div className="eyebrow">Offerte {quote.nr} · {euro(t.incl)} incl. btw</div>
-            <h2>Handtekening voor akkoord</h2>
+            <h2>{T('Handtekening voor akkoord')}</h2>
             <SignaturePad onChange={setSig} />
             <input className="input" placeholder="Naam van de klant" value={signer} onChange={(e) => setSigner(e.target.value)} />
             <div className="grid2">
@@ -160,7 +165,7 @@ export function Offerte() {
             </div>
             <label className="row" style={{ gap: 10, alignItems: 'flex-start', fontSize: 14 }}>
               <input type="checkbox" checked={agree} onChange={(e) => setAgree(e.target.checked)} style={{ width: 22, height: 22, accentColor: 'var(--accent)' }} />
-              <span>Ik ga akkoord met deze offerte en de algemene voorwaarden, en met een voorschot van {account.deposit}% ({euro(t.deposit)}).</span>
+              <span>{T('Ik ga akkoord met deze offerte en de algemene voorwaarden, en met een voorschot van {p}% ({b}).', { p: account.deposit, b: euro(t.deposit) })}</span>
             </label>
             <div className="row" style={{ justifyContent: 'flex-end', gap: 8 }}>
               <button className="btn" onClick={() => setSigning(false)}>Annuleren</button>

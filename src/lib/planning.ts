@@ -1,4 +1,5 @@
 import type { Account, Crew, Customer, Job } from '../store';
+import { langOf, LOCALE, translator } from './i18n';
 
 export const DAY = 86400000;
 export const crewsOf = (a: Account): Crew[] => (a.crews?.length ? a.crews : [{ id: 'p1', name: 'Ploeg 1', members: a.name }]);
@@ -29,9 +30,10 @@ export function firstFree(a: Account, customers: Customer[], crewId: string, day
   return start;
 }
 
-const fmt = (t: number) => new Date(t).toLocaleDateString('nl-BE', { weekday: 'long', day: 'numeric', month: 'long' });
 export function smsLink(a: Account, c: Customer, j: Job) {
-  const body = `Beste ${c.name}, ${a.company} start op ${fmt(j.start)} met de werken aan ${c.address}. We komen ${j.days === 1 ? '1 werkdag' : `${j.days} werkdagen`}. Vragen? Bel ${a.phone || 'ons'}. Groeten, ${a.name}`;
+  const L = langOf(a, c), T = translator(L);
+  const d = new Date(j.start).toLocaleDateString(LOCALE[L], { weekday: 'long', day: 'numeric', month: 'long' });
+  const body = T('Beste {n}, {c} start op {d} met de werken aan {a}. We komen {w}. Vragen? Bel {p}. Groeten, {s}', { n: c.name, c: a.company, d, a: c.address, w: j.days === 1 ? T('1 werkdag') : T('{n} werkdagen', { n: j.days }), p: a.phone || T('ons'), s: a.name });
   return `sms:${c.phone ?? ''}?&body=${encodeURIComponent(body)}`;
 }
 
