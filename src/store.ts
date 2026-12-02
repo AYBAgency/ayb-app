@@ -4,6 +4,7 @@ import type { LabourMode, LabourRate, TradeId } from './data/trades';
 import type { Survey } from './lib/survey';
 import type { Quote } from './lib/quote';
 import type { Supplier, PriceLink } from './lib/suppliers';
+import type { Invoice } from './lib/invoice';
 
 export type Country = 'BE' | 'NL';
 
@@ -28,6 +29,13 @@ export interface Account {
   priceLinks?: Record<string, PriceLink>;
   inboxCode?: string; // eigen AYB-mailadres voor prijslijsten
   inboxCheckedAt?: number;
+  // facturatie
+  street?: string;
+  postcode?: string;
+  city?: string;
+  iban?: string;
+  paymentDays?: number; // betaaltermijn
+  reminderDays?: [number, number, number]; // herinnering 1, 2 en aanmaning, in dagen te laat
   createdAt: number;
 }
 
@@ -43,6 +51,9 @@ export interface Customer {
   survey?: Survey;
   wishes?: Record<string, string>;
   quote?: Quote;
+  email?: string;
+  phone?: string;
+  invoices?: Invoice[];
   createdAt: number;
   status: 'nieuw' | 'gemeten' | 'offerte' | 'getekend';
 }

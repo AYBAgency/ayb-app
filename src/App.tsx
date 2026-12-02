@@ -15,6 +15,8 @@ import { Offertes } from './screens/Offertes';
 import { Leveranciers } from './screens/Leveranciers';
 import { NieuweKlus } from './screens/NieuweKlus';
 import { Dashboard } from './screens/Dashboard';
+import { Betalingen } from './screens/Betalingen';
+import { Factuur } from './screens/Factuur';
 
 export default function App() {
   const account = useStore((s) => s.account);
@@ -32,6 +34,8 @@ export default function App() {
           <Route path="klant/:id/wensen" element={<Wensen />} />
           <Route path="klant/:id/offerte" element={<Offerte />} />
           <Route path="offertes" element={<Offertes />} />
+          <Route path="betalingen" element={<Betalingen />} />
+          <Route path="factuur/:id/:nr" element={<Factuur />} />
           <Route path="maquettes" element={<Placeholder group="Ontwerp" title="3D-maquettes" text="Hier komen de 3D-modellen van daken en ruimtes die u gemeten hebt." />} />
           <Route path="leveranciers" element={<Leveranciers />} />
           <Route path="instellingen" element={<Instellingen />} />
