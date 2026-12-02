@@ -4,8 +4,9 @@ import { Icon } from './icons';
 import { useStore } from '../store';
 import { tradeById } from '../data/trades';
 import { LaserStatus } from './LaserStatus';
+import { ViewAs } from './ViewAs';
 
-type Item = { to: string; label: string; icon: () => React.JSX.Element; count?: 'open' | 'late' | 'plan' | 'call' };
+type Item = { to: string; label: string; icon: () => React.JSX.Element; count?: 'open' | 'late' | 'plan' | 'call' | 'extra' | 'rep' };
 const NAV: { group: string; items: Item[] }[] = [
   { group: 'Werk', items: [
     { to: '/', label: 'Start', icon: Icon.start },
@@ -13,6 +14,8 @@ const NAV: { group: string; items: Item[] }[] = [
     { to: '/klanten', label: 'Klanten', icon: Icon.klanten },
     { to: '/offertes', label: 'Offertes', icon: Icon.offertes, count: 'open' },
     { to: '/planning', label: 'Planning', icon: Icon.planning, count: 'plan' },
+    { to: '/meerwerk', label: 'Meerwerk', icon: Icon.meerwerk, count: 'extra' },
+    { to: '/uren', label: 'Uren en winst', icon: Icon.uren, count: 'rep' },
   ] },
   { group: 'Geld', items: [{ to: '/betalingen', label: 'Betalingen', icon: Icon.euro, count: 'late' },
     { to: '/premies', label: 'Premies', icon: Icon.premie }] },
@@ -42,6 +45,8 @@ export function Shell() {
   const late = useStore((s) => s.customers.flatMap((c) => c.invoices ?? []).filter((i) => !i.paidAt && i.due < Date.now()).length);
   const plan = useStore((s) => s.customers.filter((c) => c.quote?.signedAt && !c.job).length);
   const call = useStore((s) => s.customers.filter((c) => c.callAt && c.callAt <= Date.now() + 7 * 86400000).length);
+  const extra = useStore((s) => s.customers.reduce((a, c) => a + (c.changes ?? []).filter((x) => !x.extraId && !x.declinedAt).length + (c.reports ?? []).filter((r) => r.kind === 'meerwerk' && !r.doneAt).length, 0));
+  const rep = useStore((s) => s.customers.reduce((a, c) => a + (c.reports ?? []).filter((r) => !r.doneAt).length, 0));
   const online = useOnline();
   const all = NAV.flatMap((g) => g.items);
   return (
@@ -56,7 +61,9 @@ export function Shell() {
                   {n.count === 'open' && open > 0 && <em className="cnt">{open}</em>}
                   {n.count === 'late' && late > 0 && <em className="cnt">{late}</em>}
                   {n.count === 'plan' && plan > 0 && <em className="cnt">{plan}</em>}
-                  {n.count === 'call' && call > 0 && <em className="cnt">{call}</em>}</NavLink>
+                  {n.count === 'call' && call > 0 && <em className="cnt">{call}</em>}
+                  {n.count === 'extra' && extra > 0 && <em className="cnt">{extra}</em>}
+                  {n.count === 'rep' && rep > 0 && <em className="cnt">{rep}</em>}</NavLink>
               ))}
             </div>
           ))}
@@ -69,6 +76,7 @@ export function Shell() {
         <header className="topbar">
           <div className="brand">A Y B</div>
           <div className="topbar-r">
+            <ViewAs />
             <span className={'net' + (online ? '' : ' off')}><i />{online ? 'Online' : 'Offline'}</span>
             <span className="who">{account.company} · <b>{tradeById(account.trade)?.name}</b></span>
           </div>

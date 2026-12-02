@@ -80,6 +80,7 @@ export function Instellingen() {
       <div className="lbl">Planning en opvolging</div>
       <div className="grid3">
         <label className="field"><span>Levertijd: werkdagen na de handtekening</span><input className="input mono" type="number" min={0} value={account.leadDays ?? 10} onChange={(e) => set({ leadDays: +e.target.value })} /></label>
+        <label className="field"><span>Loonkost per uur (€, voor uren en winst)</span><input className="input mono" type="number" min={0} value={account.costHour ?? 42} onChange={(e) => set({ costHour: +e.target.value })} /></label>
         <label className="field"><span>Nazorg: bellen na (maanden)</span><input className="input mono" type="number" min={1} value={account.aftercareMonths ?? 12} onChange={(e) => set({ aftercareMonths: +e.target.value })} /></label>
       </div>
       <div className="lbl">Ploegen</div>
