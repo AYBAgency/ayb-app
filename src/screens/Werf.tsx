@@ -1,0 +1,124 @@
+import { useEffect, useMemo, useState } from 'react';
+import { Link, useParams } from 'react-router-dom';
+import { useStore } from '../store';
+import { tradeById } from '../data/trades';
+import { DEVICES, KIND_LABEL } from '../devices/registry';
+import { geocode, aerialUrl, aerialSource } from '../lib/geo';
+
+type Phase = 'zoeken' | 'inzoomen' | 'klaar' | 'niet-gevonden';
+const WIDE = 600; // m op de grond
+const CLOSE = 80;
+
+export function Werf() {
+  const { id } = useParams();
+  const account = useStore((s) => s.account)!;
+  const customer = useStore((s) => s.customers.find((c) => c.id === id));
+  const updateCustomer = useStore((s) => s.updateCustomer);
+  const trade = tradeById(account.trade)!;
+  const [phase, setPhase] = useState<Phase>('zoeken');
+  const [loaded, setLoaded] = useState({ wide: false, close: false });
+  const [area, setArea] = useState<'binnen' | 'buiten' | 'tuin'>(trade.id === 'tuin' ? 'tuin' : 'binnen');
+  const [method, setMethod] = useState(account.deviceId);
+  const [note, setNote] = useState('');
+
+  const lat = customer?.lat;
+  const lon = customer?.lon;
+  const pos = useMemo(() => (lat != null && lon != null ? { lat, lon } : null), [lat, lon]);
+
+  useEffect(() => {
+    if (!customer || pos) return;
+    let stop = false;
+    geocode(`${customer.address}, ${customer.postcode} ${customer.city}`, customer.country).then((p) => {
+      if (stop) return;
+      if (p) updateCustomer(customer.id, p); else setPhase('niet-gevonden');
+    });
+    return () => { stop = true; };
+  }, [customer, pos, updateCustomer]);
+
+
+  useEffect(() => {
+    if (!pos || !loaded.wide) return;
+    setPhase((p) => (p === 'zoeken' ? 'inzoomen' : p));
+    const t = setTimeout(() => setPhase('klaar'), 1900);
+    return () => clearTimeout(t);
+  }, [pos, loaded.wide]);
+
+  if (!customer) return <div className="empty">Klant niet gevonden. <Link to="/klanten">Terug naar klanten</Link></div>;
+
+  const methods = [
+    ...(trade.module === '3d-dak' ? [{ id: 'online-3d', label: 'Online 3D-data', sub: 'Dak uit de officiële hoogtekaart, zonder ladder', tag: 'Binnenkort', off: true }] : []),
+    ...DEVICES.filter((d) => trade.devices.includes(d.kind)).map((d) => ({
+      id: d.id,
+      label: d.brand !== 'AYB' ? `${d.brand} ${d.model}` : d.model,
+      sub: `${KIND_LABEL[d.kind]} · ${d.accuracy}`,
+      tag: d.status === 'binnenkort' ? 'Binnenkort' : d.status === 'simulatie' ? 'Test' : 'Klaar',
+      off: d.status === 'binnenkort',
+    })),
+  ];
+
+  const zoom = phase === 'inzoomen' || phase === 'klaar' ? WIDE / CLOSE : 1;
+
+  return (
+    <>
+      <div className="row" style={{ justifyContent: 'space-between', flexWrap: 'wrap' }}>
+        <div>
+          <div className="eyebrow">{customer.name}</div>
+          <h1>{customer.address}</h1>
+          <span className="muted">{customer.postcode} {customer.city} · {customer.country === 'BE' ? 'België' : 'Nederland'}</span>
+        </div>
+        <Link className="btn small" to="/klanten">Alle klanten</Link>
+      </div>
+
+      <div className="werf">
+        <div className="aerial">
+          {pos && (
+            <>
+              <img className="wide" src={aerialUrl(pos, customer.country, WIDE, 768)} alt="" onLoad={() => setLoaded((l) => ({ ...l, wide: true }))}
+                onError={() => setPhase('niet-gevonden')} style={{ transform: `scale(${zoom})`, opacity: phase === 'klaar' && loaded.close ? 0 : 1 }} />
+              <img className="close" src={aerialUrl(pos, customer.country, CLOSE, 1024)} alt="Luchtfoto"
+                onLoad={() => setLoaded((l) => ({ ...l, close: true }))} style={{ opacity: phase === 'klaar' && loaded.close ? 1 : 0 }} />
+            </>
+          )}
+          {(phase === 'zoeken' || (pos && !loaded.wide && phase !== 'niet-gevonden')) && (
+            <div className="aerial-msg"><div className="globe-mini" /><span>Adres zoeken op de kaart…</span></div>
+          )}
+          {phase === 'niet-gevonden' && (
+            <div className="aerial-msg"><span>Geen luchtfoto gevonden voor dit adres.</span>
+              <span className="muted" style={{ fontSize: 13 }}>Voorlopig werkt dit voor Vlaanderen en Nederland. Wallonië en Brussel volgen. U kan wel gewoon meten.</span></div>
+          )}
+          {phase === 'klaar' && (
+            <>
+              <div className="pin" />
+              <div className="north">N</div>
+              <div className="scale"><i style={{ width: `${(10 / CLOSE) * 100}cqw` }} /><span>10 m</span></div>
+              <div className="credit">{aerialSource(customer.country)}</div>
+            </>
+          )}
+        </div>
+
+        <div className="werf-panel">
+          {trade.module === 'plattegrond' && (
+            <div className="field"><span>Wat meet u?</span>
+              <div className="seg">{(['binnen', 'buiten', 'tuin'] as const).map((a) => (
+                <button key={a} className={area === a ? 'on' : ''} onClick={() => setArea(a)}>{a[0].toUpperCase() + a.slice(1)}</button>))}
+              </div></div>
+          )}
+          <div className="field"><span>Hoe meet u {trade.module === '3d-dak' ? 'het dak' : 'deze ruimte'}?</span>
+            <div style={{ display: 'grid', gap: 8 }}>
+              {methods.map((m) => (
+                <button key={m.id} disabled={m.off} className={'choice' + (method === m.id ? ' on' : '')} onClick={() => setMethod(m.id)} style={{ padding: 14 }}>
+                  <div className="row" style={{ justifyContent: 'space-between' }}><b>{m.label}</b><span className={'tag' + (m.tag === 'Test' ? ' gold' : m.tag === 'Klaar' ? ' ok' : '')}>{m.tag}</span></div>
+                  <span className="muted" style={{ fontSize: 13 }}>{m.sub}</span>
+                </button>
+              ))}
+            </div>
+          </div>
+          <button className="btn primary" onClick={() => setNote('Meten komt in de volgende bouwstap.')}>
+            Begin met meten
+          </button>
+          {note && <span className="muted" style={{ fontSize: 13 }}>{note}</span>}
+        </div>
+      </div>
+    </>
+  );
+}
