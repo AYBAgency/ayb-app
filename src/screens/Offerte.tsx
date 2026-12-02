@@ -8,7 +8,7 @@ import { fmtM } from '../lib/survey';
 import { SignaturePad } from '../components/SignaturePad';
 import { QuoteExtras } from '../components/QuoteExtras';
 import { calcDefaults, premie } from '../lib/premies';
-import { depositInvoice, finalInvoice, invoiceMail, KIND_LABEL } from '../lib/invoice';
+import { signQuote, finalInvoice, invoiceMail, KIND_LABEL } from '../lib/invoice';
 
 export function Offerte() {
   const { id } = useParams();
@@ -33,10 +33,8 @@ export function Offerte() {
 
   const sign = () => {
     if (!sig || !signer.trim() || !agree) return;
-    const signedC = { ...customer, email: mail.trim(), phone: gsm.trim(), quote: { ...quote, lines, signedAt: Date.now(), signerName: signer.trim(), signature: sig } };
     // voorschotfactuur wordt meteen aangemaakt
-    const inv = account.deposit > 0 ? [depositInvoice(account, customers, signedC)] : [];
-    update(customer.id, { ...signedC, status: 'getekend', invoices: [...(customer.invoices ?? []), ...inv] });
+    update(customer.id, signQuote(account, customers, customer, lines, signer.trim(), sig, { email: mail.trim(), phone: gsm.trim() }));
     setSigning(false);
   };
 
@@ -72,7 +70,11 @@ export function Offerte() {
               <div style={{ display: 'grid', gap: 6, marginTop: 6 }}>{orders(account, customer, lines).map((o) => (
                 <a key={o.key} className="btn small" href={o.href}>Mail bestelling{o.name ? ` aan ${o.name}` : ''} ({o.count})</a>))}</div></div>
             <div><b>Klant</b><div className="muted">{customer.email || 'geen e-mail'}{customer.phone ? ` · ${customer.phone}` : ''}</div>
-              {(customer.invoices ?? [])[0] && <a className="btn small" style={{ marginTop: 6 }} href={invoiceMail(account, customer, customer.invoices![0])}>Voorschotfactuur mailen</a>}</div>
+              {(customer.invoices ?? [])[0] && <a className="btn small" style={{ marginTop: 6 }} href={invoiceMail(account, customer, customer.invoices![0])}>Voorschotfactuur mailen</a>}
+              <div className="row" style={{ gap: 6, marginTop: 6, flexWrap: 'wrap' }}>
+                <Link className="btn small" to={`/meerwerk?klant=${customer.id}`}>Meerwerk{(customer.extras ?? []).length ? ` (${customer.extras!.length})` : ''}</Link>
+                <Link className="btn small" to={`/portaal/${customer.id}`}>Klantenpagina</Link>
+              </div></div>
           </div>
           <span className="muted" style={{ fontSize: 12 }}>Mails openen in uw mailprogramma, klaar om te versturen. Een factuur printen of als PDF bewaren doet u op de factuur zelf.</span>
         </div>

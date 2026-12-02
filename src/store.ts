@@ -6,6 +6,8 @@ import type { Quote } from './lib/quote';
 import type { Supplier, PriceLink } from './lib/suppliers';
 import type { Invoice } from './lib/invoice';
 import type { CalcInput } from './lib/premies';
+import type { Extra, Shift, Report, Change } from './lib/werf';
+import type { Lang } from './lib/i18n';
 
 export type Country = 'BE' | 'NL';
 
@@ -40,6 +42,10 @@ export interface Account {
   crews?: Crew[];
   leadDays?: number; // werkdagen tussen handtekening en start (levertijd)
   aftercareMonths?: number; // nazorg: na hoeveel maanden bellen
+  lang?: Lang; // standaardtaal voor klanten
+  accounting?: string; // boekhoudprogramma
+  accountantEmail?: string;
+  costHour?: number; // loonkost per uur (voor uren en winst)
   createdAt: number;
 }
 
@@ -64,6 +70,12 @@ export interface Customer {
   calc?: CalcInput; // premie, besparing en lening
   job?: Job; // planning van de werf
   callAt?: number; // nazorg: wanneer bellen voor onderhoud
+  lang?: Lang; // taal van de klant
+  notify?: 'alles' | 'belangrijk' | 'sms'; // wat de klant wil ontvangen
+  extras?: Extra[]; // meerwerk
+  shifts?: Shift[]; // gewerkte uren
+  reports?: Report[]; // meldingen van de ploeg
+  changes?: Change[]; // aanpassingen gevraagd door de klant
   premieStep?: number; // 0 dossier klaar, 1 klant bevestigt, 2 ingediend, 3 uitbetaald
   createdAt: number;
   status: 'nieuw' | 'gemeten' | 'offerte' | 'getekend';

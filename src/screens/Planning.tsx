@@ -6,6 +6,7 @@ import { WeatherCard, useWeather } from '../components/WeatherCard';
 import { finalInvoice } from '../lib/invoice';
 import { tradeById } from '../data/trades';
 import { fmtDate } from '../lib/stats';
+import { Reports } from '../components/Reports';
 
 const WD = ['zo', 'ma', 'di', 'wo', 'do', 'vr', 'za'];
 const toInput = (t: number) => { const d = new Date(t); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
@@ -45,6 +46,8 @@ export function Planning() {
       </div>
 
       {next && <WeatherCard lat={next.lat} lon={next.lon} place={`${next.address}, ${next.city}`} roof={roof} />}
+
+      <Reports only={['vertraging', 'materiaal', 'probleem']} />
 
       {todo.length > 0 && (
         <div>

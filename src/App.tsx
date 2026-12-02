@@ -20,6 +20,10 @@ import { Premies } from './screens/Premies';
 import { Planning } from './screens/Planning';
 import { Nazorg } from './screens/Nazorg';
 import { Maquettes, Maquette } from './screens/Maquettes';
+import { Meerwerk } from './screens/Meerwerk';
+import { Uren } from './screens/Uren';
+import { Ploeg } from './screens/Ploeg';
+import { Portaal } from './screens/Portaal';
 
 export default function App() {
   const account = useStore((s) => s.account);
@@ -27,6 +31,9 @@ export default function App() {
   return (
     <HashRouter>
       <Routes>
+        <Route path="ploeg" element={<Ploeg />} />
+        <Route path="portaal" element={<Portaal />} />
+        <Route path="portaal/:id" element={<Portaal />} />
         <Route element={<Shell />}>
           <Route index element={<Start />} />
           <Route path="nieuw" element={<NieuweKlus />} />
@@ -41,6 +48,8 @@ export default function App() {
           <Route path="premies" element={<Premies />} />
           <Route path="planning" element={<Planning />} />
           <Route path="nazorg" element={<Nazorg />} />
+          <Route path="meerwerk" element={<Meerwerk />} />
+          <Route path="uren" element={<Uren />} />
           <Route path="factuur/:id/:nr" element={<Factuur />} />
           <Route path="maquettes" element={<Maquettes />} />
           <Route path="maquette/:id" element={<Maquette />} />

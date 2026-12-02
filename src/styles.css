@@ -363,3 +363,52 @@ h1 em { text-transform: uppercase; }
 .mq-img img { width: 100%; height: 100%; object-fit: cover; display: block; }
 .mq-body { padding: 12px 14px; display: grid; gap: 2px; }
 .mq-body small { color: var(--muted); font-size: 12px; }
+
+/* meerwerk, uren en meldingen */
+:root { --bad: #dc8b7f; }
+.kpi b.neg { color: var(--bad); }
+.rr.req { grid-template-columns: 1.1fr 2fr .9fr auto; }
+.rr.rep { grid-template-columns: auto 1fr auto; }
+.uren > .rr { width: 100%; background: none; font: inherit; text-align: left; cursor: pointer; }
+.ubar { height: 8px; background: var(--line); border-radius: 4px; overflow: hidden; margin: 4px 0; }
+.ubar i { display: block; height: 100%; background: var(--ok); border-radius: 4px; }
+.tbl { width: 100%; border-collapse: collapse; font-size: 14px; } .tbl th { text-align: left; font-size: 11px; letter-spacing: .1em; text-transform: uppercase; color: var(--muted); font-weight: 500; padding: 6px 8px; }
+.tbl td { padding: 8px; border-top: 1px solid var(--line); } .tbl .n { text-align: right; font-variant-numeric: tabular-nums; }
+.rk-probleem { color: var(--bad); border-color: currentColor; } .rk-vertraging { color: var(--warn); border-color: currentColor; } .rk-materiaal { color: #86b2e8; border-color: currentColor; } .rk-meerwerk { color: var(--accent); border-color: currentColor; } .rk-info { color: var(--muted); }
+@media (max-width: 760px) { .rr.req, .rr.rep { grid-template-columns: 1fr; } .rr.req > .row, .rr.rep > .row { justify-content: flex-start !important; } .tbl { font-size: 12px; } }
+
+/* bekijk als + ploeg- en klantenpagina */
+.viewas { display: inline-flex; align-items: center; border: 1px solid var(--line2); font-size: 11px; letter-spacing: .14em; text-transform: uppercase; }
+.viewas span { padding: 6px 10px; color: var(--muted); }
+.viewas a { padding: 6px 10px; color: var(--muted); text-decoration: none; font-weight: 600; border-left: 1px solid var(--line2); }
+.viewas a.on { background: var(--accent); color: var(--accent-ink); }
+.portal { min-height: 100vh; }
+.portal-top { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; padding: 18px clamp(16px, 4vw, 40px); border-bottom: 1px solid var(--line); }
+.portal-top .brand small { font-size: 11px; letter-spacing: .2em; color: var(--accent); margin-left: 8px; text-transform: uppercase; }
+.portal-main { max-width: 860px; margin: 0 auto; padding: 28px 16px 80px; display: grid; gap: 22px; }
+.portal .sig-img { background: #fff; padding: 4px; }
+.site h2 { font-size: 26px; }
+.todo { list-style: none; padding: 0; margin: 0; display: grid; } .todo li { display: grid; gap: 2px; padding: 10px 0; border-bottom: 1px solid var(--line); } .todo li:last-child { border: 0; }
+.todo .muted { font-size: 13px; }
+.clock { display: flex; justify-content: space-between; align-items: center; gap: 16px; flex-wrap: wrap; border: 1px solid var(--accent); padding: 20px; background: linear-gradient(var(--accent-soft), var(--accent-soft)), var(--paper); }
+.clock-time { display: grid; } .clock-time b { font: 500 54px/1 var(--display); color: var(--accent); font-variant-numeric: lining-nums; } .clock-time span { color: var(--muted); font-size: 14px; margin-top: 4px; }
+.clock-btns { display: flex; gap: 10px; flex-wrap: wrap; }
+.btn.big { padding: 18px 28px; font-size: 15px; min-width: 150px; }
+.speak .row { flex-wrap: wrap; } .speak .input { flex: 1; min-width: 200px; }
+.btn.mic.on { border-color: var(--bad); color: var(--bad); animation: pulse 1.2s infinite; }
+@keyframes pulse { 50% { opacity: .55; } }
+.wk-hours { display: grid; grid-template-columns: repeat(7, 1fr); border: 1px solid var(--line); }
+.wk-hours > div { display: grid; gap: 4px; padding: 10px; text-align: center; border-left: 1px solid var(--line); } .wk-hours > div:first-child { border: 0; }
+.wk-hours span { font-size: 11px; letter-spacing: .12em; text-transform: uppercase; color: var(--muted); } .wk-hours .on b, .wk-hours .tot b { color: var(--accent); }
+.ptabs { display: flex; gap: 4px; flex-wrap: wrap; border-bottom: 1px solid var(--line); }
+.ptabs button { background: none; border: 0; border-bottom: 2px solid transparent; color: var(--muted); padding: 10px 14px; cursor: pointer; font: 600 12px/1 inherit; letter-spacing: .14em; text-transform: uppercase; display: inline-flex; gap: 6px; align-items: center; }
+.ptabs button.on { color: var(--ink); border-color: var(--accent); }
+.ptot { display: grid; gap: 6px; justify-self: end; min-width: min(320px, 100%); } .ptot > div { display: flex; justify-content: space-between; gap: 20px; } .ptot .grand { font-size: 18px; color: var(--accent); border-top: 1px solid var(--line); padding-top: 6px; }
+.ptl { list-style: none; margin: 0; padding: 0; display: grid; }
+.ptl li { display: grid; grid-template-columns: 22px 1fr; gap: 12px; padding: 0 0 18px; position: relative; }
+.ptl li::before { content: ''; position: absolute; left: 7px; top: 18px; bottom: 0; width: 1px; background: var(--line2); } .ptl li:last-child::before { display: none; }
+.ptl li i { width: 15px; height: 15px; border-radius: 50%; border: 1px solid var(--line2); margin-top: 3px; background: var(--paper); }
+.ptl li.done i { background: var(--ok); border-color: var(--ok); } .ptl li.now i { border-color: var(--accent); box-shadow: 0 0 0 4px var(--accent-soft); }
+.ptl li div { display: grid; gap: 2px; } .ptl small { color: var(--muted); } .ptl li:not(.done):not(.now) b { color: var(--muted); font-weight: 500; }
+@media (max-width: 760px) { .wk-hours { grid-template-columns: repeat(4, 1fr); } .wk-hours > div:nth-child(5) { border-left: 0; } .clock-time b { font-size: 42px; } .btn.big { flex: 1; min-width: 0; } }
+.portal-top > .brand:not(:has(small)) { letter-spacing: .12em; text-transform: uppercase; font-size: 14px; }

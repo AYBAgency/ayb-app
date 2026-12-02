@@ -1,6 +1,7 @@
 import type { Account, Customer } from '../store';
 import { euro } from '../store';
-import { totals } from './quote';
+import { totals, type QuoteLine } from './quote';
+import { extrasExcl } from './werf';
 
 export type InvoiceKind = 'voorschot' | 'eind';
 export interface Invoice {
@@ -52,7 +53,8 @@ export function depositInvoice(account: Account, customers: Customer[], c: Custo
 export function finalInvoice(account: Account, customers: Customer[], c: Customer): Invoice {
   const t = totals(c.quote!.lines, c.quote!.vat, account.deposit);
   const done = (c.invoices ?? []).reduce((a, i) => a + i.excl, 0);
-  return make(account, customers, 'eind', t.excl - done, c.quote!.vat);
+  // getekend meerwerk komt mee op de eindfactuur
+  return make(account, customers, 'eind', t.excl + extrasExcl(c) - done, c.quote!.vat);
 }
 
 export interface InvoiceState { label: string; cls: 'ok' | 'wait' | 'late' | 'bad'; daysLate: number; next?: { step: number; label: string } }
@@ -87,4 +89,11 @@ export function invoiceMail(account: Account, c: Customer, inv: Invoice, step?: 
     : `${step === 2 ? 'Aanmaning' : 'Herinnering'}: ${KIND_LABEL[inv.kind].toLowerCase()} ${inv.nr}`;
   const body = [`Beste ${c.name},`, '', ...intro, '', ...pay, '', 'Met vriendelijke groeten,', account.name, account.company, account.phone ?? ''].join('\n');
   return `mailto:${c.email ?? ''}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`;
+}
+
+/** Klant tekent de offerte: lijnen vastzetten en meteen de voorschotfactuur maken. */
+export function signQuote(account: Account, customers: Customer[], c: Customer, lines: QuoteLine[], signerName: string, signature: string, contact: { email?: string; phone?: string } = {}): Partial<Customer> {
+  const signedC: Customer = { ...c, email: contact.email ?? c.email, phone: contact.phone ?? c.phone, quote: { ...c.quote!, lines, signedAt: Date.now(), signerName, signature } };
+  const inv = account.deposit > 0 ? [depositInvoice(account, customers, signedC)] : [];
+  return { email: signedC.email, phone: signedC.phone, quote: signedC.quote, status: 'getekend', invoices: [...(c.invoices ?? []), ...inv] };
 }

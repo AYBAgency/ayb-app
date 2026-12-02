@@ -1,6 +1,7 @@
 import { Link, useParams } from 'react-router-dom';
 import { useStore, euro } from '../store';
 import { invoiceMail, invoiceState, KIND_LABEL, ogm } from '../lib/invoice';
+import { signedExtras, extraTotal } from '../lib/werf';
 
 export function Factuur() {
   const { id, nr } = useParams();
@@ -53,6 +54,7 @@ export function Factuur() {
               ? <tr><td>Voorschot {account.deposit}% op offerte {c.quote.nr} ({euro(offer)} excl. btw), getekend op {fmt(c.quote.signedAt!)}<br /><span className="sheet-small">Werken aan {c.address}, {c.city}</span></td><td className="n">{euro(inv.excl)}</td></tr>
               : <>
                   <tr><td>Werken volgens offerte {c.quote.nr}, getekend op {fmt(c.quote.signedAt!)}<br /><span className="sheet-small">{c.address}, {c.city}</span></td><td className="n">{euro(offer)}</td></tr>
+                  {signedExtras(c).map((e) => <tr key={e.id}><td>Meerwerk: {e.label} ({e.qty} {e.unit}), getekend op {fmt(e.signedAt!)}</td><td className="n">{euro(extraTotal(e))}</td></tr>)}
                   {prev.map((p) => <tr key={p.nr}><td>Min voorschotfactuur {p.nr}</td><td className="n">− {euro(p.excl)}</td></tr>)}
                 </>}
           </tbody>

@@ -1,0 +1,142 @@
+import { useEffect, useRef, useState } from 'react';
+import { useStore, type Customer } from '../store';
+import { crewsOf, jobDays, midnight, DAY } from '../lib/planning';
+import { classify, fmtHM, newId, REPORT_LABEL, shiftMinutes, type Shift } from '../lib/werf';
+import { WeatherCard } from '../components/WeatherCard';
+import { ViewAs } from '../components/ViewAs';
+import { fmtM } from '../lib/survey';
+
+/* Spraak (Web Speech API): werkt in Chrome/Android en Safari/iPad; anders typt de ploeg. */
+type Rec = { lang: string; continuous: boolean; interimResults: boolean; start: () => void; stop: () => void; onresult: (e: { results: ArrayLike<ArrayLike<{ transcript: string }>> }) => void; onend: () => void; onerror: () => void };
+const SR = (window as unknown as { SpeechRecognition?: new () => Rec; webkitSpeechRecognition?: new () => Rec }).SpeechRecognition
+  ?? (window as unknown as { webkitSpeechRecognition?: new () => Rec }).webkitSpeechRecognition;
+
+/** Lichte versie voor de ploeg: werf van vandaag, in- en uitklokken, pauzes en meldingen. Geen prijzen. */
+export function Ploeg() {
+  const account = useStore((s) => s.account)!;
+  const customers = useStore((s) => s.customers);
+  const update = useStore((s) => s.updateCustomer);
+  const crews = crewsOf(account);
+  const [crewId, setCrew] = useState(() => { try { return localStorage.getItem('ayb-ploeg') ?? crews[0].id; } catch { return crews[0].id; } });
+  const crew = crews.find((c) => c.id === crewId) ?? crews[0];
+  const [, tick] = useState(0);
+  useEffect(() => { const id = setInterval(() => tick((x) => x + 1), 30000); return () => clearInterval(id); }, []);
+  const today = midnight(Date.now());
+
+  const mine = customers.filter((c) => c.job && !c.job.doneAt && c.job.crewId === crew.id).sort((a, b) => a.job!.start - b.job!.start);
+  const open = customers.find((c) => (c.shifts ?? []).some((s) => s.crewId === crew.id && !s.out));
+  const site = open ?? mine.find((c) => jobDays(c.job!).includes(today)) ?? mine[0];
+  const shift = site?.shifts?.find((s) => s.crewId === crew.id && !s.out);
+  const paused = !!shift?.pauses.some((p) => !p.end);
+
+  const setShift = (c: Customer, s: Shift) => update(c.id, { shifts: (c.shifts ?? []).some((x) => x.id === s.id) ? c.shifts!.map((x) => (x.id === s.id ? s : x)) : [...(c.shifts ?? []), s] });
+  const act = {
+    in: () => site && !shift && setShift(site, { id: newId(), crewId: crew.id, in: Date.now(), pauses: [] }),
+    pause: () => site && shift && !paused && setShift(site, { ...shift, pauses: [...shift.pauses, { start: Date.now() }] }),
+    resume: () => site && shift && paused && setShift(site, { ...shift, pauses: shift.pauses.map((p) => (p.end ? p : { ...p, end: Date.now() })) }),
+    out: () => site && shift && setShift(site, { ...shift, out: Date.now(), pauses: shift.pauses.map((p) => (p.end ? p : { ...p, end: Date.now() })) }),
+  };
+  const report = (text: string) => { if (!site || !text.trim()) return; update(site.id, { reports: [...(site.reports ?? []), { id: newId(), at: Date.now(), crewId: crew.id, kind: classify(text), text: text.trim() }] }); };
+
+  /** Ingesproken tekst: eerst kijken of het een opdracht is, anders is het een melding. */
+  const said = (raw: string) => {
+    const t = raw.toLowerCase().trim();
+    if (/^(stop|einde) (de )?pauze|pauze (stop|voorbij|gedaan)|verder werken/.test(t)) return act.resume(), 'Pauze gestopt';
+    if (/^pauze/.test(t)) return act.pause(), 'Pauze gestart';
+    if (/^uitklokken|^ik stop|^klaar voor vandaag/.test(t)) return act.out(), 'Uitgeklokt';
+    if (/^inklokken|^ik begin|^start/.test(t)) return act.in(), 'Ingeklokt';
+    report(raw); return `Gemeld als ${REPORT_LABEL[classify(raw)].toLowerCase()}`;
+  };
+
+  // uren deze week
+  const mon = today - ((new Date(today).getDay() + 6) % 7) * DAY;
+  const week = [0, 1, 2, 3, 4, 5].map((i) => mon + i * DAY).map((d) => ({ d, min: customers.flatMap((c) => c.shifts ?? []).filter((s) => s.crewId === crew.id && midnight(s.in) === d).reduce((a, s) => a + shiftMinutes(s), 0) }));
+  const todayMin = week.find((x) => x.d === today)?.min ?? 0;
+  const myReports = site ? (site.reports ?? []).filter((r) => r.crewId === crew.id && midnight(r.at) === today) : [];
+
+  return (
+    <div className="portal">
+      <header className="portal-top">
+        <div className="brand">A Y B <small>Ploeg</small></div>
+        <ViewAs />
+      </header>
+      <main className="portal-main">
+        <div className="row" style={{ justifyContent: 'space-between', flexWrap: 'wrap', gap: 10 }}>
+          <div>
+            <div className="lbl">{new Date().toLocaleDateString('nl-BE', { weekday: 'long', day: 'numeric', month: 'long' })}</div>
+            <h1>Goeiedag, <em>{crew.name}</em></h1>
+            {crew.members && <span className="muted">{crew.members}</span>}
+          </div>
+          {crews.length > 1 && <select className="input" style={{ maxWidth: 200 }} value={crew.id} onChange={(e) => { setCrew(e.target.value); try { localStorage.setItem('ayb-ploeg', e.target.value); } catch { /* */ } }}>{crews.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}</select>}
+        </div>
+
+        {!site ? <div className="empty">Geen werf gepland voor {crew.name}. De planning komt van {account.name}.</div> : <>
+          <div className="card site">
+            <div className="lbl">{site.job && jobDays(site.job).includes(today) ? 'Werf van vandaag' : `Volgende werf · ${new Date(site.job?.start ?? Date.now()).toLocaleDateString('nl-BE', { weekday: 'long', day: 'numeric', month: 'long' })}`}</div>
+            <h2 style={{ margin: '4px 0' }}>{site.address}, {site.city}</h2>
+            <div className="row" style={{ gap: 8, flexWrap: 'wrap' }}>
+              <a className="btn small" href={`https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(`${site.address}, ${site.postcode} ${site.city}`)}`} target="_blank" rel="noreferrer">Route</a>
+              {site.phone && <a className="btn small" href={`tel:${site.phone}`}>Klant bellen ({site.name})</a>}
+              {account.phone && <a className="btn small" href={`tel:${account.phone}`}>{account.name} bellen</a>}
+            </div>
+            <div className="lbl" style={{ marginTop: 14 }}>Wat moet er gebeuren</div>
+            <ul className="todo">{(site.quote?.lines ?? []).filter((l) => l.id !== 'verplaatsing').map((l) => (
+              <li key={l.id}><b>{l.label}</b><span className="muted">{l.group} · {l.unit === 'forfait' ? 'forfait' : `${l.unit === 'stuk' ? l.qty : fmtM(l.qty)} ${l.unit}`}</span></li>))}</ul>
+          </div>
+
+          <div className="clock">
+            <div className="clock-time"><b>{fmtHM(todayMin)}</b><span>{!shift ? 'Niet ingeklokt' : paused ? 'Pauze' : `Ingeklokt sinds ${new Date(shift.in).toLocaleTimeString('nl-BE', { hour: '2-digit', minute: '2-digit' })}`}</span></div>
+            <div className="clock-btns">
+              {!shift && <button className="btn primary big" onClick={act.in}>Inklokken</button>}
+              {shift && !paused && <button className="btn big" onClick={act.pause}>Pauze</button>}
+              {shift && paused && <button className="btn primary big" onClick={act.resume}>Stop pauze</button>}
+              {shift && <button className="btn big" onClick={act.out}>Uitklokken</button>}
+            </div>
+          </div>
+
+          <Speak onText={said} />
+
+          {myReports.length > 0 && <div className="rl">{myReports.map((r) => (
+            <div key={r.id} className="rr rep"><span className={`tag rk-${r.kind}`}>{REPORT_LABEL[r.kind]}</span><div>“{r.text}”<small>{new Date(r.at).toLocaleTimeString('nl-BE', { hour: '2-digit', minute: '2-digit' })}{r.doneAt ? ' · gezien door ' + account.name : ''}</small></div><span /></div>))}</div>}
+
+          <WeatherCard lat={site.lat} lon={site.lon} place={`${site.address}, ${site.city}`} roof={account.trade === 'dak'} />
+        </>}
+
+        <div>
+          <div className="lbl">Uw uren deze week</div>
+          <div className="wk-hours">{week.map((x) => (
+            <div key={x.d} className={x.d === today ? 'on' : ''}><span>{new Date(x.d).toLocaleDateString('nl-BE', { weekday: 'short' })}</span><b>{x.min ? fmtHM(x.min) : '–'}</b></div>))}
+            <div className="tot"><span>Totaal</span><b>{fmtHM(week.reduce((a, x) => a + x.min, 0))}</b></div></div>
+        </div>
+      </main>
+    </div>
+  );
+}
+
+function Speak({ onText }: { onText: (t: string) => string }) {
+  const [txt, setTxt] = useState('');
+  const [on, setOn] = useState(false);
+  const [msg, setMsg] = useState('');
+  const rec = useRef<Rec | null>(null);
+  const send = (t: string) => { if (!t.trim()) return; setMsg(onText(t)); setTxt(''); setTimeout(() => setMsg(''), 3000); };
+  const listen = () => {
+    if (!SR) return;
+    if (on) { rec.current?.stop(); return; }
+    const r = new SR(); r.lang = 'nl-BE'; r.continuous = false; r.interimResults = false;
+    r.onresult = (e) => send(e.results[0][0].transcript);
+    r.onend = () => setOn(false); r.onerror = () => setOn(false);
+    rec.current = r; setOn(true); r.start();
+  };
+  return (
+    <div className="card speak">
+      <div className="lbl" style={{ margin: 0 }}>Melden of zeggen</div>
+      <p className="muted" style={{ margin: 0, fontSize: 13 }}>Zeg "pauze", "stop pauze" of "uitklokken". Of meld iets: een probleem, vertraging, materiaal dat op is of meerwerk. De baas ziet het meteen.</p>
+      <div className="row" style={{ gap: 8 }}>
+        {SR && <button className={'btn mic' + (on ? ' on' : '')} onClick={listen} aria-label="Inspreken">{on ? 'Luistert…' : '🎤 Inspreken'}</button>}
+        <input className="input" value={txt} onChange={(e) => setTxt(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && send(txt)} placeholder="Bv. twee panlatten zijn rot, klant wil ze vervangen" />
+        <button className="btn primary" disabled={!txt.trim()} onClick={() => send(txt)}>Melden</button>
+      </div>
+      {msg && <div className="toast">{msg}</div>}
+    </div>
+  );
+}
