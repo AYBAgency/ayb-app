@@ -1,0 +1,49 @@
+name: Android-app bouwen
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  android:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run build
+      - run: npx cap sync android
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+      # Bewaart gedownloade bouwonderdelen tussen bouwbeurten (minder downloads, minder kans op "Too Many Requests")
+      - uses: gradle/actions/setup-gradle@v4
+      - name: APK bouwen
+        working-directory: android
+        run: ./gradlew assembleDebug --no-daemon || (sleep 60 && ./gradlew assembleDebug --no-daemon)
+      - uses: actions/upload-artifact@v4
+        with:
+          name: AYB-android-testversie
+          path: android/app/build/outputs/apk/debug/app-debug.apk
+      - name: APK hernoemen
+        run: cp android/app/build/outputs/apk/debug/app-debug.apk AYB-testversie.apk
+      # Op main: zet de nieuwste testversie klaar onder "Releases" (één vaste downloadlink)
+      - name: Testversie publiceren
+        if: github.ref == 'refs/heads/main'
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: testversie
+          name: AYB testversie (Android)
+          prerelease: true
+          make_latest: false
+          body: Nieuwste testversie van de AYB-app voor Android. Download AYB-testversie.apk op de tablet en open het bestand.
+          files: AYB-testversie.apk

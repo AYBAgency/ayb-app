@@ -1,4 +1,5 @@
 import { create } from 'zustand';
+import { Capacitor } from '@capacitor/core';
 import { parseLaserValue } from './registry';
 import type { Measurement } from './types';
 
@@ -9,8 +10,8 @@ import type { Measurement } from './types';
  *    een mens (enkele milliseconden tussen de tekens). Zodra zo'n snelle reeks
  *    cijfers + Enter binnenkomt, weet de app: er is een laser verbonden.
  * 2. Rechtstreekse Bluetooth: de laser zendt zijn naam uit (bv. "DISTO D2 1234").
- *    Via die naam herkent de app het merk. Gekende lasers worden onthouden en
- *    automatisch opnieuw herkend wanneer ze aangaan (waar het toestel dat toelaat).
+ *    In de iPad/Android-app zoekt de app voortdurend en herkent de laser zodra
+ *    hij aangaat. In de browserversie (enkel voorbeeld) kan dat beperkt.
  */
 
 export interface KnownLaser { name: string; brand: string; adapterId: string }
@@ -88,7 +89,36 @@ export function startLaserDetection() {
     buf = '';
   }, true);
 
-  void watchKnownBluetooth();
+  if (Capacitor.isNativePlatform()) void startNativeScan();
+  else void watchKnownBluetooth();
+}
+
+/**
+ * In de echte iPad/Android-app: de app zoekt voortdurend naar lasers in de buurt.
+ * Zodra een laser aangaat en zijn naam uitzendt, wordt hij herkend. Gaat hij uit
+ * (15 s niets gehoord), dan gaat het lampje terug naar "zoeken".
+ */
+let bleSeenAt = 0;
+async function startNativeScan() {
+  try {
+    const { BleClient } = await import('@capacitor-community/bluetooth-le');
+    await BleClient.initialize({ androidNeverForLocation: true });
+    await BleClient.requestLEScan({ allowDuplicates: true }, (r) => {
+      const name = r.localName ?? r.device.name;
+      if (!name) return;
+      const laser = recognizeByName(name);
+      if (laser.adapterId === 'bt-keyboard') return; // geen gekend lasermerk
+      bleSeenAt = Date.now();
+      const s = useLaser.getState();
+      if (s.status !== 'herkend' || s.laser?.name !== laser.name) s.recognized(laser);
+    });
+    setInterval(() => {
+      const s = useLaser.getState();
+      if (bleSeenAt && s.status === 'herkend' && s.laser?.adapterId !== 'bt-keyboard' && Date.now() - bleSeenAt > 15000) s.lost();
+    }, 5000);
+  } catch {
+    /* Bluetooth staat uit of geen toestemming: toetsenbordherkenning blijft werken */
+  }
 }
 
 // Web Bluetooth is nog niet overal in de standaardtypes opgenomen.
