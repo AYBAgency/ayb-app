@@ -2,6 +2,7 @@ import { Link, useParams } from 'react-router-dom';
 import { useStore, euro } from '../store';
 import { invoiceMail, invoiceState, KIND_LABEL, ogm } from '../lib/invoice';
 import { signedExtras, extraTotal } from '../lib/werf';
+import { dateL, langOf, term, translator, unit } from '../lib/i18n';
 
 export function Factuur() {
   const { id, nr } = useParams();
@@ -12,7 +13,10 @@ export function Factuur() {
   if (!c || !inv || !c.quote) return <div className="empty">Factuur niet gevonden. <Link to="/betalingen">Naar betalingen</Link></div>;
   const st = invoiceState(account, inv);
   const set = (p: Partial<typeof inv>) => update(c.id, { invoices: c.invoices!.map((i) => (i.nr === inv.nr ? { ...i, ...p } : i)) });
-  const fmt = (t: number) => new Date(t).toLocaleDateString('nl-BE', { dateStyle: 'long' });
+  const L = langOf(account, c), T = translator(L);
+  const fmt = (t: number) => dateL(L, t);
+  const kind = T(KIND_LABEL[inv.kind]);
+  const xl = (l: string) => (l.startsWith('Aanpassing: ') ? `${T('Aanpassing')}: ${l.slice(12).split(', ').map((x) => term(L, x)).join(', ')}` : l);
   const prev = c.invoices!.filter((i) => i.kind === 'voorschot' && i.nr !== inv.nr);
   const offer = c.quote.lines.reduce((a, l) => a + l.qty * (l.material + l.labour), 0);
 
@@ -37,39 +41,41 @@ export function Factuur() {
             {account.street && <div>{account.street}, {account.postcode} {account.city}</div>}
             {account.phone && <div>{account.phone}</div>}
             {account.email && <div>{account.email}</div>}
-            {account.vat && <div>Btw {account.vat}</div>}
+            {account.vat && <div>{T('Btw')} {account.vat}</div>}
           </div>
           <div style={{ textAlign: 'right' }}>
-            <div className="sheet-title">{KIND_LABEL[inv.kind]}</div>
-            <div>Nr. {inv.nr}</div>
-            <div>Datum: {fmt(inv.at)}</div>
-            <div>Vervaldag: {fmt(inv.due)}</div>
+            <div className="sheet-title">{kind}</div>
+            <div>{T('Nr.')} {inv.nr}</div>
+            <div>{T('Datum: {d}', { d: fmt(inv.at) })}</div>
+            <div>{T('Vervaldag: {d}', { d: fmt(inv.due) })}</div>
           </div>
         </header>
-        <section className="sheet-to"><div className="sheet-label">Aan</div><b>{c.name}</b><div>{c.address}</div><div>{c.postcode} {c.city}</div></section>
+        <section className="sheet-to"><div className="sheet-label">{T('Aan')}</div><b>{c.name}</b><div>{c.address}</div><div>{c.postcode} {c.city}</div></section>
         <table>
-          <thead><tr><th>Omschrijving</th><th className="n">Bedrag excl. btw</th></tr></thead>
+          <thead><tr><th>{T('Omschrijving')}</th><th className="n">{T('Bedrag excl. btw')}</th></tr></thead>
           <tbody>
             {inv.kind === 'voorschot'
-              ? <tr><td>Voorschot {account.deposit}% op offerte {c.quote.nr} ({euro(offer)} excl. btw), getekend op {fmt(c.quote.signedAt!)}<br /><span className="sheet-small">Werken aan {c.address}, {c.city}</span></td><td className="n">{euro(inv.excl)}</td></tr>
+              ? <tr><td>{T('Voorschot {p}% op offerte {nr} ({b} excl. btw), getekend op {d}', { p: account.deposit, nr: c.quote.nr, b: euro(offer), d: fmt(c.quote.signedAt!) })}<br /><span className="sheet-small">{T('Werken aan {a}', { a: `${c.address}, ${c.city}` })}</span></td><td className="n">{euro(inv.excl)}</td></tr>
               : <>
-                  <tr><td>Werken volgens offerte {c.quote.nr}, getekend op {fmt(c.quote.signedAt!)}<br /><span className="sheet-small">{c.address}, {c.city}</span></td><td className="n">{euro(offer)}</td></tr>
-                  {signedExtras(c).map((e) => <tr key={e.id}><td>Meerwerk: {e.label} ({e.qty} {e.unit}), getekend op {fmt(e.signedAt!)}</td><td className="n">{euro(extraTotal(e))}</td></tr>)}
-                  {prev.map((p) => <tr key={p.nr}><td>Min voorschotfactuur {p.nr}</td><td className="n">− {euro(p.excl)}</td></tr>)}
+                  <tr><td>{T('Werken volgens offerte {nr}, getekend op {d}', { nr: c.quote.nr, d: fmt(c.quote.signedAt!) })}<br /><span className="sheet-small">{c.address}, {c.city}</span></td><td className="n">{euro(offer)}</td></tr>
+                  {signedExtras(c).map((e) => <tr key={e.id}><td>{T('Meerwerk: {l} ({q}), getekend op {d}', { l: xl(e.label), q: `${e.qty} ${unit(L, e.unit)}`, d: fmt(e.signedAt!) })}</td><td className="n">{euro(extraTotal(e))}</td></tr>)}
+                  {prev.map((p) => <tr key={p.nr}><td>{T('Min voorschotfactuur {nr}', { nr: p.nr })}</td><td className="n">− {euro(p.excl)}</td></tr>)}
                 </>}
           </tbody>
         </table>
         <div className="sheet-totals">
-          <div><span>Totaal excl. btw</span><b>{euro(inv.excl)}</b></div>
-          <div><span>Btw {inv.vat}%</span><b>{euro(inv.incl - inv.excl)}</b></div>
-          <div className="grand"><span>Te betalen</span><b>{euro(inv.incl)}</b></div>
+          <div><span>{T('Totaal excl. btw')}</span><b>{euro(inv.excl)}</b></div>
+          <div><span>{T('Btw')} {inv.vat}%</span><b>{euro(inv.incl - inv.excl)}</b></div>
+          <div className="grand"><span>{T('Te betalen')}</span><b>{euro(inv.incl)}</b></div>
         </div>
         <div className="note-sheet">
-          <div className="sheet-label">Betalen</div>
-          <div>Graag te betalen voor {fmt(inv.due)}{account.iban ? <> op rekening <b>{account.iban}</b></> : ''}, met mededeling <b>{account.country === 'BE' ? ogm(inv.nr) : inv.nr}</b>.</div>
+          <div className="sheet-label">{T('Betalen')}</div>
+          <div>{account.iban
+            ? T('Graag te betalen voor {d} op rekening {i}, met mededeling {m}.', { d: fmt(inv.due), i: account.iban, m: account.country === 'BE' ? ogm(inv.nr) : inv.nr })
+            : T('Graag te betalen voor {d}, met mededeling {m}.', { d: fmt(inv.due), m: account.country === 'BE' ? ogm(inv.nr) : inv.nr })}</div>
           {!account.iban && <div className="sheet-small no-print">Vul uw rekeningnummer in bij Instellingen, dan staat het op elke factuur.</div>}
         </div>
-        {c.country === 'BE' && inv.vat === 6 && <p className="sheet-small">Btw-tarief 6%: renovatie van een privéwoning ouder dan 10 jaar, zoals bevestigd door de klant bij de handtekening.</p>}
+        {c.country === 'BE' && inv.vat === 6 && <p className="sheet-small">{T('Btw-tarief 6%: renovatie van een privéwoning ouder dan 10 jaar, zoals bevestigd door de klant bij de handtekening.')}</p>}
       </article>
       <div className="no-print"><Link to={`/klant/${c.id}/offerte`} className="btn small">Terug naar de offerte</Link></div>
     </>

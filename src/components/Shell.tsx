@@ -18,9 +18,11 @@ const NAV: { group: string; items: Item[] }[] = [
     { to: '/uren', label: 'Uren en winst', icon: Icon.uren, count: 'rep' },
   ] },
   { group: 'Geld', items: [{ to: '/betalingen', label: 'Betalingen', icon: Icon.euro, count: 'late' },
-    { to: '/premies', label: 'Premies', icon: Icon.premie }] },
+    { to: '/premies', label: 'Premies', icon: Icon.premie },
+    { to: '/boekhouding', label: 'Boekhouding', icon: Icon.boekhouding }] },
   { group: 'Ontwerp', items: [{ to: '/maquettes', label: '3D-maquettes', icon: Icon.maquette }] },
-  { group: 'Klant', items: [{ to: '/nazorg', label: 'Nazorg', icon: Icon.nazorg, count: 'call' }] },
+  { group: 'Klant', items: [{ to: '/portaal', label: 'Klantenpagina', icon: Icon.portaal },
+    { to: '/nazorg', label: 'Nazorg', icon: Icon.nazorg, count: 'call' }] },
   { group: 'Bedrijf', items: [
     { to: '/leveranciers', label: 'Leveranciers', icon: Icon.leveranciers },
     { to: '/instellingen', label: 'Instellingen', icon: Icon.instellingen },

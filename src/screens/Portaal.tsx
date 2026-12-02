@@ -132,7 +132,7 @@ function Status({ c, lang, go }: { c: Customer; lang: Lang; go: (t: Tab) => void
     { done: !!c.quote?.signedAt, now: !!c.quote && !c.quote.signedAt, t: c.quote?.signedAt ? T('Offerte getekend') : T('Offerte klaar om te tekenen'), s: c.quote?.signedAt ? dateL(lang, c.quote.signedAt) : undefined, act: c.quote && !c.quote.signedAt ? () => go('offerte') : undefined, actL: T('Bekijken en tekenen') },
     ...(dep ? [{ done: !!dep.paidAt, now: !dep.paidAt, t: T('Voorschotfactuur'), s: dep.paidAt ? T('Betaald') : T('te betalen voor {d}', { d: dateL(lang, dep.due) }) }] : []),
     { done: !!j && j.start <= today, now: !!j && j.start > today, t: j ? T('Start van de werken: {d}', { d: dateL(lang, j.start) }) : T('Startdatum volgt'), s: j ? T('{n} werkdagen, klaar rond {d}', { n: j.days, d: dateL(lang, jobEnd(j)) }) : c.quote?.signedAt ? T('U krijgt een sms met de startdatum.') : undefined },
-    { done: !!j?.doneAt, now: !!j && !j.doneAt && jobDays(j).includes(today), t: j?.doneAt ? T('Werken klaar') : T('Werken bezig'), s: j?.doneAt ? dateL(lang, j.doneAt) : undefined },
+    { done: !!j?.doneAt, now: !!j && !j.doneAt && jobDays(j).includes(today), t: j && !j.doneAt && jobDays(j).includes(today) ? T('Werken bezig') : T('Werken klaar'), s: j?.doneAt ? dateL(lang, j.doneAt) : undefined },
     { done: !!fin?.paidAt, now: !!fin && !fin.paidAt, t: T('Eindfactuur'), s: fin ? (fin.paidAt ? T('Betaald') : T('te betalen voor {d}', { d: dateL(lang, fin.due) })) : undefined },
   ];
   const n = c.notify ?? 'belangrijk';

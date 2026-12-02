@@ -5,6 +5,7 @@ import { tradeById } from '../data/trades';
 import { DeviceStep } from '../components/DeviceStep';
 import { payDays } from '../lib/invoice';
 import { crewsOf } from '../lib/planning';
+import { LANGS, type Lang } from '../lib/i18n';
 
 export function Instellingen() {
   const account = useStore((s) => s.account)!;
@@ -43,6 +44,12 @@ export function Instellingen() {
       <div className="lbl">Leg uw dienst uit</div>
       <label className="field"><span>Deze tekst staat op elke offerte, zodat de klant weet wie u bent en wat u doet.</span>
         <textarea className="input" value={account.service} onChange={txt('service')} placeholder={trade.serviceExample} /></label>
+
+      <div className="lbl">Taal voor uw klanten</div>
+      <div className="seg" style={{ justifySelf: 'start', flexWrap: 'wrap' }}>
+        {(Object.keys(LANGS) as Lang[]).map((l) => <button key={l} className={(account.lang ?? 'nl') === l ? 'on' : ''} onClick={() => set({ lang: l })}>{LANGS[l]}</button>)}
+      </div>
+      <p className="muted" style={{ margin: '-8px 0 0', fontSize: 13 }}>Offertes, facturen, mails, sms en de klantenpagina komen in deze taal. Per klant kiest u een andere taal bovenaan de offerte, of de klant kiest zelf op zijn pagina. Uw eigen tekst hierboven en wat u zelf typt, vertaalt AYB niet.</p>
 
       <div className="lbl">Uw percentages</div>
       <p className="muted" style={{ margin: '-8px 0 0' }}>De prijs voor de klant is de prijs van uw leverancier plus deze percentages. De klant ziet nooit uw leveranciers of percentages.</p>
