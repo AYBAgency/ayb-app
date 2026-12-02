@@ -245,3 +245,13 @@ table.mini .n { text-align: right; white-space: nowrap; }
 table.mini .up { color: #f0a585; } table.mini .down { color: var(--ok); }
 .inbox-addr { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
 .inbox-addr code { font: 500 16px var(--mono); color: var(--accent); padding: 10px 12px; border: 1px solid var(--line2); background: var(--soft); word-break: break-all; }
+.drop.big { padding: 34px 22px; gap: 10px; }
+.drop .btn { pointer-events: none; }
+.chip.pick { background: none; color: inherit; cursor: pointer; font-size: 15px; padding: 10px 14px; }
+.chip.pick:hover { border-color: var(--accent); }
+.btn.ghost { background: none; border-color: transparent; color: var(--muted, inherit); text-decoration: underline; }
+.howto { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 10px; counter-reset: s; }
+.howto > div { display: grid; gap: 4px; font-size: 14px; }
+.howto b::before { counter-increment: s; content: counter(s) '. '; color: var(--accent); }
+details.more > summary { cursor: pointer; list-style: none; }
+details.more > summary::-webkit-details-marker { display: none; }

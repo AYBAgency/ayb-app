@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { TRADES, tradeById, type LabourRate, type TradeId, type LabourMode } from '../data/trades';
 import { useStore, type Country } from '../store';
 import { DeviceStep } from '../components/DeviceStep';
+import { newInboxCode } from '../lib/inbox';
 
 const STEPS = ['Uw vak', 'Uw bedrijf', 'Prijzen', 'Meettoestel'];
 
@@ -35,7 +36,7 @@ export function Onboarding() {
   const finish = () => {
     setAccount({
       ...form, trade: trade!, labourMode: mode, hourly, rates, marginMaterial, marginLabour,
-      deposit, travel, deviceId, createdAt: Date.now(),
+      deposit, travel, deviceId, inboxCode: newInboxCode(), createdAt: Date.now(),
     });
   };
 
@@ -121,6 +122,7 @@ export function Onboarding() {
             <div className="card" style={{ display: 'grid', gap: 20 }}>
               <h3>Uw percentages</h3>
               <Pct label="Winst op materiaal (bovenop de prijs van uw leverancier)" value={marginMaterial} set={setMM} max={60} />
+              <span className="muted" style={{ fontSize: 13, marginTop: -10 }}>De prijzen van uw leverancier zelf laadt u straks in één keer op: u krijgt daarvoor ook een eigen AYB-mailadres.</span>
               <Pct label="Toeslag op arbeid" value={marginLabour} set={setML} max={40} />
               <Pct label="Voorschot bij handtekening" value={deposit} set={setDeposit} max={60} step={5} />
               <div className="rate" style={{ borderBottom: 0 }}>

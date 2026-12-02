@@ -5,7 +5,9 @@
 import type { Article } from './suppliers';
 
 export type Source = 'Excel' | 'CSV' | 'PDF' | 'tekst';
-export interface ParseResult { articles: Article[]; source: Source; sheet?: string }
+/** text: het begin van het bestand, om de leverancier te herkennen */
+export interface ParseResult { articles: Article[]; source: Source; sheet?: string; text?: string }
+const head = (rows: unknown[][]) => rows.slice(0, 25).map((r) => r.map((c) => String(c ?? '')).join(' ')).join('\n');
 
 const PRICE_RE = /^€?\s*-?\d{1,3}(?:[.\s]\d{3})*(?:[.,]\d{1,4})?\s*€?$|^€?\s*-?\d+(?:[.,]\d{1,4})?\s*€?$/;
 const UNITS = ['m²', 'm2', 'm³', 'm3', 'lm', 'm', 'st', 'stuk', 'stuks', 'pak', 'rol', 'kg', 'l', 'liter', 'zak', 'doos', 'plaat', 'set', 'pal'];
@@ -144,7 +146,7 @@ function splitDelimited(text: string): string[][] {
 export function parseText(text: string): ParseResult {
   const table = parseRows(splitDelimited(text));
   const lines = parseLines(text);
-  return { articles: table.length >= lines.length * 0.6 && table.length ? table : lines, source: /[\t;]/.test(text) ? 'CSV' : 'tekst' };
+  return { articles: table.length >= lines.length * 0.6 && table.length ? table : lines, source: /[\t;]/.test(text) ? 'CSV' : 'tekst', text: text.slice(0, 3000) };
 }
 
 async function pdfRows(data: ArrayBuffer): Promise<string[][]> {
@@ -187,7 +189,7 @@ export async function parseFile(name: string, data: ArrayBuffer): Promise<ParseR
     let best: ParseResult = { articles: [], source: 'Excel' };
     for (const s of sheets) {
       const articles = parseRows(s.data as unknown[][]);
-      if (articles.length > best.articles.length) best = { articles, source: 'Excel', sheet: s.sheet };
+      if (articles.length > best.articles.length) best = { articles, source: 'Excel', sheet: s.sheet, text: head(s.data as unknown[][]) };
     }
     return best;
   }
@@ -196,7 +198,7 @@ export async function parseFile(name: string, data: ArrayBuffer): Promise<ParseR
     const rows = await pdfRows(data);
     const table = parseRows(rows);
     const lines = parseLines(rows.map((r) => r.join(' ')).join('\n'));
-    return { articles: table.length >= lines.length * 0.6 && table.length ? table : lines, source: 'PDF' };
+    return { articles: table.length >= lines.length * 0.6 && table.length ? table : lines, source: 'PDF', text: head(rows) };
   }
   return parseText(new TextDecoder().decode(data));
 }

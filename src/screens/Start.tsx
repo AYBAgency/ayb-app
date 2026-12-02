@@ -6,6 +6,7 @@ import { tradeById } from '../data/trades';
 import { deviceById } from '../devices/registry';
 import { euro } from '../store';
 import { totals } from '../lib/quote';
+import { addressFor } from '../lib/inbox';
 
 export function Start() {
   const account = useStore((s) => s.account)!;
@@ -84,6 +85,15 @@ export function Start() {
         <div><span className="muted">Getekend</span><b>{signedQ.length}</b></div>
         <div><span className="muted">Omzet deze maand</span><b>{euro(revenue)}</b></div>
       </div>
+
+      {!(account.suppliers ?? []).some((s) => s.articles.length) && (
+        <section className="card" style={{ display: 'grid', gap: 10, borderColor: 'var(--accent)' }}>
+          <span className="eyebrow">Eén keer instellen</span>
+          <h3>Laat uw offertes rekenen met de prijzen van uw leverancier</h3>
+          <span className="muted">Laad de prijslijst op die u van uw leverancier kreeg (Excel, CSV of PDF). Of stuur die mail gewoon door naar uw eigen AYB-adres{account.inboxCode ? <>: <b className="mono">{addressFor(account.inboxCode)}</b></> : ''}.</span>
+          <Link to="/leveranciers" className="btn primary" style={{ justifySelf: 'start' }}>Prijslijst opladen</Link>
+        </section>
+      )}
 
       <section style={{ display: 'grid', gap: 14 }}>
         <h2>Recent</h2>

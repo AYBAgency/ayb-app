@@ -4,9 +4,10 @@ import { compareLists, parseFile, parseText, type ParseResult } from '../lib/pri
 import { optionKey, type Article, type PriceLink, type Supplier, type PriceUpdate } from '../lib/suppliers';
 import type { Group, Option } from '../data/catalog';
 
-/** Bestand kiezen, slepen of tekst plakken -> herkende artikels. */
-export function ImportSource({ onResult, onCancel }: { onResult: (r: ParseResult, fileName: string) => void; onCancel: () => void }) {
+/** Eén knop: bestand kiezen of slepen. Plakken kan ook, maar zit achter een kleine knop. */
+export function ImportSource({ onResult, onCancel, big }: { onResult: (r: ParseResult, fileName: string) => void; onCancel?: () => void; big?: boolean }) {
   const [paste, setPaste] = useState('');
+  const [pasting, setPasting] = useState(false);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState('');
   const [drag, setDrag] = useState(false);
@@ -15,42 +16,48 @@ export function ImportSource({ onResult, onCancel }: { onResult: (r: ParseResult
     setErr(''); setBusy(true);
     try {
       const r = await parseFile(f.name, await f.arrayBuffer());
-      if (!r.articles.length) setErr(`In "${f.name}" werden geen producten met een prijs herkend.`);
-      else onResult(r, f.name);
+      if (!r.articles.length) setErr(`In "${f.name}" vonden we geen producten met een prijs. Is dit de prijslijst?`);
+      else onResult({ ...r, text: `${f.name}\n${r.text ?? ''}` }, f.name);
     } catch (e) { setErr((e as Error).message || 'Dit bestand kon niet gelezen worden.'); }
     setBusy(false);
   };
   const usePaste = () => {
     const r = parseText(paste);
-    if (!r.articles.length) setErr('Geen producten met een prijs herkend in de geplakte tekst.');
+    if (!r.articles.length) setErr('Geen producten met een prijs gevonden in de geplakte tekst.');
     else onResult(r, 'geplakte tekst');
   };
   return (
     <div style={{ display: 'grid', gap: 10 }}>
-      <label className={'drop' + (drag ? ' on' : '')} onDragOver={(e) => { e.preventDefault(); setDrag(true); }} onDragLeave={() => setDrag(false)}
+      <label className={'drop' + (drag ? ' on' : '') + (big ? ' big' : '')} onDragOver={(e) => { e.preventDefault(); setDrag(true); }} onDragLeave={() => setDrag(false)}
         onDrop={(e) => { e.preventDefault(); setDrag(false); readFile(e.dataTransfer.files[0]); }}>
-        <input type="file" accept=".xlsx,.xlsm,.xls,.csv,.txt,.tsv,.pdf" onChange={(e) => readFile(e.target.files?.[0])} hidden />
-        <b>{busy ? 'Bezig met lezen…' : 'Kies of sleep de prijslijst'}</b>
-        <span className="muted">Excel, CSV of PDF</span>
+        <input type="file" accept=".xlsx,.xlsm,.xls,.csv,.txt,.tsv,.pdf" onChange={(e) => { readFile(e.target.files?.[0]); e.target.value = ''; }} hidden />
+        <span className="btn primary">{busy ? 'Even lezen…' : 'Prijslijst opladen'}</span>
+        <span className="muted">Het bestand dat u van uw leverancier kreeg: Excel, CSV of PDF</span>
       </label>
-      <textarea className="input mono" style={{ minHeight: 90, fontSize: 12 }} value={paste} onChange={(e) => setPaste(e.target.value)}
-        placeholder="Of plak hier de lijst, bv. uit Excel of uit de mail van uw leverancier" />
+      {pasting && <textarea className="input mono" style={{ minHeight: 90, fontSize: 12 }} value={paste} onChange={(e) => setPaste(e.target.value)} autoFocus
+        placeholder="Plak hier de lijst, bv. uit Excel of uit de mail van uw leverancier" />}
       {err && <span style={{ color: 'var(--warn)' }}>{err}</span>}
       <div className="row" style={{ gap: 8 }}>
-        <button className="btn small" onClick={onCancel}>Annuleren</button>
-        {paste.trim() && <button className="btn small primary" onClick={usePaste}>Lezen</button>}
+        {onCancel && <button className="btn small" onClick={onCancel}>Annuleren</button>}
+        {!pasting && <button className="btn small ghost" onClick={() => setPasting(true)}>Geen bestand? Tekst plakken</button>}
+        {pasting && paste.trim() && <button className="btn small primary" onClick={usePaste}>Lezen</button>}
       </div>
     </div>
   );
 }
 
 /** Nakijken: wat is er herkend, en wat is er veranderd ten opzichte van de vorige lijst. */
-export function ImportReview({ result, fileName, supplierId, suppliers, links, options, onApply, onCancel }: {
-  result: ParseResult; fileName: string; supplierId?: string; suppliers: Supplier[];
+export function ImportReview({ result, fileName, supplierId, guess, known, suppliers, links, options, onApply, onCancel }: {
+  result: ParseResult; fileName: string; supplierId?: string; guess?: { id?: string; name: string } | null; known: string[]; suppliers: Supplier[];
   links: Record<string, PriceLink>; options: { group: Group; opt: Option }[];
-  onApply: (supplierId: string, articles: Article[], entry: PriceUpdate) => void; onCancel: () => void;
+  /** target: id van een bestaande leverancier, of de naam van een nieuwe */
+  onApply: (target: { id?: string; name: string }, articles: Article[], entry: PriceUpdate) => void; onCancel: () => void;
 }) {
-  const [sid, setSid] = useState(supplierId ?? '');
+  const start = supplierId ? suppliers.find((s) => s.id === supplierId) : guess?.id ? suppliers.find((s) => s.id === guess.id) : undefined;
+  const [sid, setSid] = useState(start?.id ?? '');
+  const [newName, setNewName] = useState(start ? '' : guess?.name ?? '');
+  const [choosing, setChoosing] = useState(!start && !guess);
+  const [other, setOther] = useState(false);
   const [showAll, setShowAll] = useState(false);
   const supplier = suppliers.find((s) => s.id === sid);
   const diff = useMemo(() => (supplier?.articles.length ? compareLists(supplier.articles, result.articles) : null), [supplier, result]);
@@ -65,9 +72,16 @@ export function ImportReview({ result, fileName, supplierId, suppliers, links, o
     return [{ label: `${opt.label}${opt.sub ? ' · ' + opt.sub : ''}`, before: before.price, after: after?.price }];
   }).filter((x) => x.after !== x.before) : [];
 
+  const target = sid ? { id: sid, name: supplier!.name } : newName.trim() ? { name: newName.trim() } : null;
+  const pickName = (n: string) => {
+    const ex = suppliers.find((s) => s.name.toLowerCase() === n.toLowerCase());
+    if (ex) { setSid(ex.id); setNewName(''); } else { setSid(''); setNewName(n); }
+    setChoosing(false); setOther(false);
+  };
+  const choices = [...new Set([...suppliers.map((s) => s.name), ...known])];
   const apply = () => {
-    if (!sid) return;
-    onApply(sid, result.articles, {
+    if (!target) return;
+    onApply(target, result.articles, {
       at: Date.now(), source: `${result.source} · ${fileName}`,
       changed: diff?.changed.length ?? 0, added: diff ? diff.added.length : result.articles.length,
       removed: diff?.removed.length ?? 0, avgPct: diff?.avgPct ?? 0,
@@ -81,12 +95,26 @@ export function ImportReview({ result, fileName, supplierId, suppliers, links, o
         <span className="eyebrow">{result.source}{result.sheet ? ` · blad "${result.sheet}"` : ''} · {fileName}</span>
         <h3>{result.articles.length} producten met prijs herkend</h3>
       </div>
-      {!supplierId && (
-        <label className="field"><span>Van welke leverancier?</span>
-          <select className="input" value={sid} onChange={(e) => setSid(e.target.value)}>
-            <option value="">Kies leverancier…</option>
-            {suppliers.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
-          </select></label>
+      {!supplierId && !choosing && target && (
+        <div className="row" style={{ gap: 10, flexWrap: 'wrap' }}>
+          <span>Leverancier: <b>{target.name}</b>{!target.id && <span className="muted"> (wordt toegevoegd)</span>}</span>
+          <button className="btn small ghost" onClick={() => setChoosing(true)}>Andere leverancier?</button>
+        </div>
+      )}
+      {!supplierId && choosing && (
+        <div style={{ display: 'grid', gap: 8 }}>
+          <b>Van welke leverancier is deze lijst? Tik erop.</b>
+          <div className="chips">
+            {choices.map((n) => <button key={n} className={'chip pick' + (target?.name === n ? ' gold' : '')} onClick={() => pickName(n)}>{n}</button>)}
+            <button className="chip pick" onClick={() => setOther(true)}>Andere…</button>
+          </div>
+          {other && (
+            <div className="row" style={{ gap: 8 }}>
+              <input className="input" style={{ maxWidth: 280 }} placeholder="Naam van uw leverancier" value={newName} onChange={(e) => { setNewName(e.target.value); setSid(''); }} autoFocus />
+              <button className="btn small" disabled={!newName.trim()} onClick={() => pickName(newName.trim())}>OK</button>
+            </div>
+          )}
+        </div>
       )}
 
       {diff ? (
@@ -127,7 +155,7 @@ export function ImportReview({ result, fileName, supplierId, suppliers, links, o
 
       <div className="row" style={{ gap: 8, justifyContent: 'flex-end' }}>
         <button className="btn small" onClick={onCancel}>Annuleren</button>
-        <button className="btn small primary" disabled={!sid} onClick={apply}>{diff ? 'Prijzen bijwerken' : 'Prijslijst bewaren'}</button>
+        <button className="btn primary" disabled={!target || choosing} onClick={apply}>{diff ? 'Prijzen bijwerken' : 'Bewaren'}</button>
       </div>
     </div>
   );
