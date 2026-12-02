@@ -11,6 +11,8 @@ export const Icon = {
   dashboard: P('M3 3v18h18M7 17v-5M12 17V8M17 17v-8'),
   euro: P('M18 6a7 7 0 100 12M4 10h10M4 14h10'),
   premie: P('M12 3l2.6 5.6 6 .7-4.4 4.1 1.2 6L12 16.5 6.6 19.4l1.2-6L3.4 9.3l6-.7z'),
+  planning: P('M3 5h18v16H3zM3 10h18M8 3v4M16 3v4M7 14h4M7 17h7'),
+  nazorg: P('M5 4h4l2 5-2.5 1.5a11 11 0 005 5L15 13l5 2v4a2 2 0 01-2 2A16 16 0 013 6a2 2 0 012-2z'),
   nieuw: P('M12 5v14M5 12h14'),
   account: P('M12 12a5 5 0 100-10 5 5 0 000 10zM3 22c0-5 4-8 9-8s9 3 9 8'),
 };

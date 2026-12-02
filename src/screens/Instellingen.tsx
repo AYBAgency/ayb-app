@@ -4,6 +4,7 @@ import { useStore, euro, type Account } from '../store';
 import { tradeById } from '../data/trades';
 import { DeviceStep } from '../components/DeviceStep';
 import { payDays } from '../lib/invoice';
+import { crewsOf } from '../lib/planning';
 
 export function Instellingen() {
   const account = useStore((s) => s.account)!;
@@ -75,6 +76,22 @@ export function Instellingen() {
         <label className="field"><span>Rekeningnummer (IBAN)</span><input className="input mono" value={account.iban ?? ''} onChange={txt('iban')} placeholder={account.country === 'BE' ? 'BE00 0000 0000 0000' : 'NL00 BANK 0000 0000 00'} /></label>
       </div>
       <p className="muted" style={{ margin: 0, fontSize: 13 }}>Herinneringen voor late betalingen stelt u in onder <Link to="/betalingen">Betalingen</Link>. Koppelen met uw boekhoudprogramma (Teamleader, Exact, Yuki, Octopus) volgt later.</p>
+
+      <div className="lbl">Planning en opvolging</div>
+      <div className="grid3">
+        <label className="field"><span>Levertijd: werkdagen na de handtekening</span><input className="input mono" type="number" min={0} value={account.leadDays ?? 10} onChange={(e) => set({ leadDays: +e.target.value })} /></label>
+        <label className="field"><span>Nazorg: bellen na (maanden)</span><input className="input mono" type="number" min={1} value={account.aftercareMonths ?? 12} onChange={(e) => set({ aftercareMonths: +e.target.value })} /></label>
+      </div>
+      <div className="lbl">Ploegen</div>
+      <div style={{ display: 'grid', gap: 8 }}>
+        {crewsOf(account).map((c, i, all) => (
+          <div key={c.id} className="row" style={{ gap: 8 }}>
+            <input className="input" style={{ maxWidth: 160 }} value={c.name} onChange={(e) => set({ crews: all.map((x, j) => (j === i ? { ...x, name: e.target.value } : x)) })} />
+            <input className="input" placeholder="Wie zit in deze ploeg?" value={c.members} onChange={(e) => set({ crews: all.map((x, j) => (j === i ? { ...x, members: e.target.value } : x)) })} />
+            {all.length > 1 && <button className="x" title="Verwijderen" onClick={() => set({ crews: all.filter((_, j) => j !== i) })}>✕</button>}
+          </div>))}
+        <button className="btn small" style={{ justifySelf: 'start' }} onClick={() => { const all = crewsOf(account); set({ crews: [...all, { id: crypto.randomUUID(), name: `Ploeg ${all.length + 1}`, members: '' }] }); }}>Ploeg toevoegen</button>
+      </div>
 
       <div className="lbl">Meettoestellen</div>
       {devices

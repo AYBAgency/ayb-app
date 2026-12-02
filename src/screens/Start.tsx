@@ -12,6 +12,8 @@ export function Start() {
   const hour = new Date().getHours();
   const hello = hour < 12 ? 'Goedemorgen' : hour < 18 ? 'Goedemiddag' : 'Goedenavond';
   const recent = [...customers].sort((a, b) => (b.quote?.createdAt ?? b.createdAt) - (a.quote?.createdAt ?? a.createdAt)).slice(0, 6);
+  const jobs = customers.filter((c) => c.job && !c.job.doneAt).sort((a, b) => a.job!.start - b.job!.start);
+  const toPlan = customers.filter((c) => c.quote?.signedAt && !c.job);
   const noPrices = !(account.suppliers ?? []).some((s) => s.articles.length);
 
   return (
@@ -42,10 +44,12 @@ export function Start() {
 
       <div className="two">
         <div>
-          <div className="lbl">Getekend, in te plannen</div>
-          {o.signed.length ? <ul className="tl">{o.signed.slice(0, 4).map((c) => (
-            <li key={c.id}><span>{fmtDate(c.quote!.signedAt!)}</span><Link to={`/klant/${c.id}/offerte`}>{c.name} · {trade.name}</Link></li>))}</ul>
-            : <p className="muted">Nog geen getekende offertes.</p>}
+          <div className="lbl">Komende werven</div>
+          {jobs.length ? <ul className="tl">{jobs.slice(0, 4).map((c) => (
+            <li key={c.id}><span>{fmtDate(c.job!.start)}</span><Link to="/planning">{c.name} · {trade.name}</Link></li>))}</ul>
+            : toPlan.length ? <ul className="tl">{toPlan.slice(0, 4).map((c) => (
+              <li key={c.id}><span>in te plannen</span><Link to="/planning">{c.name} · {trade.name}</Link></li>))}</ul>
+            : <p className="muted">Nog geen getekende werven.</p>}
         </div>
         <div>
           <div className="lbl">Wacht op de klant</div>
