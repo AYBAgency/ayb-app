@@ -1,6 +1,7 @@
 import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
 import type { LabourMode, LabourRate, TradeId } from './data/trades';
+import type { Survey } from './lib/survey';
 
 export type Country = 'BE' | 'NL';
 
@@ -33,6 +34,7 @@ export interface Customer {
   country: Country;
   lat?: number;
   lon?: number;
+  survey?: Survey;
   createdAt: number;
   status: 'nieuw' | 'gemeten' | 'offerte' | 'getekend';
 }

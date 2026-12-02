@@ -1,0 +1,330 @@
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { Link, useParams, useSearchParams } from 'react-router-dom';
+import { useStore, type Customer } from '../store';
+import { tradeById } from '../data/trades';
+import { deviceById } from '../devices/registry';
+import { onLaserReading, pushReading } from '../devices/detect';
+import type { Measurement } from '../devices/types';
+import {
+  emptySurvey, uid, parseMeters, fmtM, closeRoom, floorArea, perimeter, wallArea, closingGap, faceArea,
+  type Area, type Room, type RoofFace, type Survey, type Opening, type Covering,
+} from '../lib/survey';
+import { PlanSvg } from '../components/PlanSvg';
+
+export function Meten() {
+  const { id } = useParams();
+  const [params] = useSearchParams();
+  const account = useStore((s) => s.account)!;
+  const customer = useStore((s) => s.customers.find((c) => c.id === id));
+  const updateCustomer = useStore((s) => s.updateCustomer);
+  const trade = tradeById(account.trade)!;
+  if (!customer) return <div className="empty">Klant niet gevonden. <Link to="/klanten">Terug naar klanten</Link></div>;
+
+  const survey = customer.survey ?? emptySurvey();
+  const save = (s: Survey) => updateCustomer(customer.id, {
+    survey: { ...s, updatedAt: Date.now() },
+    status: customer.status === 'nieuw' ? 'gemeten' : customer.status,
+  });
+
+  return (
+    <>
+      <div className="row" style={{ justifyContent: 'space-between', flexWrap: 'wrap' }}>
+        <div>
+          <div className="eyebrow">Meten · {customer.name}</div>
+          <h1>{customer.address}</h1>
+          <span className="muted">{customer.postcode} {customer.city}</span>
+        </div>
+        <Link className="btn small" to={`/klant/${customer.id}`}>Luchtfoto</Link>
+      </div>
+      {trade.module === '3d-dak'
+        ? <DakMeten survey={survey} save={save} />
+        : <PlanMeten survey={survey} save={save} defaultArea={(params.get('waar') as Area) || 'binnen'} customer={customer} />}
+    </>
+  );
+}
+
+/** Gedeeld: laser vult het actieve veld; testlaser-knop voor wie geen laser heeft. */
+function useLaserInput(onValue: (m: Measurement) => void) {
+  const cb = useRef(onValue);
+  useEffect(() => { cb.current = onValue; });
+  const lastAt = useRef(0);
+  useEffect(() => onLaserReading((m) => { lastAt.current = Date.now(); cb.current(m); }), []);
+  const account = useStore((s) => s.account)!;
+  const device = deviceById(account.deviceId);
+  const [busy, setBusy] = useState(false);
+  const simulate = device?.id === 'sim-laser' ? async () => {
+    setBusy(true);
+    try { await device.connect(); const m = await device.measure!(); pushReading(m); } finally { setBusy(false); }
+  } : undefined;
+  /** true als de laser zonet een waarde gaf (dan Enter van de laser niet nog eens tellen) */
+  const justMeasured = () => Date.now() - lastAt.current < 600;
+  return { simulate, busy, justMeasured };
+}
+
+function LaserButton({ simulate, busy }: { simulate?: () => void; busy: boolean }) {
+  if (!simulate) return <span className="muted" style={{ fontSize: 12 }}>Druk op de meetknop van uw laser, of typ de maat.</span>;
+  return <button className="btn small" disabled={busy} onClick={simulate}>{busy ? 'Meten…' : 'Meet met testlaser'}</button>;
+}
+
+/* ---------------------------- Plattegrond ---------------------------- */
+
+function PlanMeten({ survey, save, defaultArea, customer }: { survey: Survey; save: (s: Survey) => void; defaultArea: Area; customer: Customer }) {
+  const [roomId, setRoomId] = useState(survey.rooms[0]?.id);
+  const [len, setLen] = useState('');
+  const [turn, setTurn] = useState(90);
+  const [opening, setOpening] = useState<null | { kind: 'raam' | 'deur'; wallId: string; offset: string; width: string; height: string; field: 'offset' | 'width' | 'height' }>(null);
+  const [flash, setFlash] = useState('');
+  const room = survey.rooms.find((r) => r.id === roomId);
+
+  const setRoom = (r: Room) => save({ ...survey, rooms: survey.rooms.map((x) => (x.id === r.id ? r : x)) });
+  const newRoom = () => {
+    const n = survey.rooms.length + 1;
+    const r: Room = { id: uid(), name: defaultArea === 'tuin' ? `Tuin ${n}` : defaultArea === 'buiten' ? `Gevel ${n}` : `Ruimte ${n}`, area: defaultArea, height: defaultArea === 'binnen' ? 2.5 : 0, walls: [], closed: false, openings: [] };
+    save({ ...survey, rooms: [...survey.rooms, r] });
+    setRoomId(r.id);
+  };
+  const toast = (t: string) => { setFlash(t); setTimeout(() => setFlash(''), 1500); };
+
+  const addWall = useCallback((meters: number) => {
+    if (!room || room.closed) return;
+    setRoom({ ...room, walls: [...room.walls, { id: uid(), length: meters, turn }] });
+    setLen('');
+    toast(`Muur ${room.walls.length + 1}: ${fmtM(meters, 3)} m`);
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [room, turn, survey]);
+
+  const laser = useLaserInput((m) => {
+    if (opening) { setOpening({ ...opening, [opening.field]: fmtM(m.distance, 3) }); return; }
+    addWall(m.distance);
+  });
+
+  const pending = parseMeters(len);
+  const submit = () => { if (!laser.justMeasured() && pending) addWall(pending); };
+
+  if (!room) {
+    return (
+      <div className="empty" style={{ display: 'grid', gap: 14, justifyItems: 'center' }}>
+        <span>Nog niets gemeten bij {customer.name}.</span>
+        <button className="btn primary" onClick={newRoom}>Eerste {defaultArea === 'tuin' ? 'tuin' : defaultArea === 'buiten' ? 'gevel' : 'ruimte'} meten</button>
+      </div>
+    );
+  }
+
+  const gap = room.walls.length >= 2 ? closingGap(room.walls) : null;
+  const saveOpening = () => {
+    if (!opening) return;
+    const o: Opening = { id: uid(), kind: opening.kind, wallId: opening.wallId, offset: parseMeters(opening.offset) ?? 0, width: parseMeters(opening.width) ?? 0, height: parseMeters(opening.height) ?? 0 };
+    if (!o.width) return;
+    setRoom({ ...room, openings: [...room.openings, o] });
+    setOpening(null);
+  };
+
+  return (
+    <div className="meten">
+      <div className="plan-wrap">
+        <div className="tabs">
+          {survey.rooms.map((r) => <button key={r.id} className={r.id === room.id ? 'on' : ''} onClick={() => setRoomId(r.id)}>{r.name}</button>)}
+          <button onClick={newRoom}>+ Nieuw</button>
+        </div>
+        {room.walls.length === 0 && !pending
+          ? <div className="plan-empty">Begin in een hoek. Meet de eerste muur, draai mee met de klok en meet de volgende.</div>
+          : <PlanSvg room={room} activeWall={room.walls[room.walls.length - 1]?.id} pending={pending} />}
+        <div className="stats" style={{ gridTemplateColumns: 'repeat(3, 1fr)' }}>
+          <div><span className="muted">Vloer</span><b>{room.closed ? `${fmtM(floorArea(room))} m²` : '—'}</b></div>
+          <div><span className="muted">Omtrek</span><b>{fmtM(perimeter(room))} m</b></div>
+          <div><span className="muted">Wanden</span><b>{room.height ? `${fmtM(wallArea(room))} m²` : '—'}</b></div>
+        </div>
+      </div>
+
+      <div className="werf-panel">
+        <div className="row" style={{ gap: 8 }}>
+          <input className="input" value={room.name} onChange={(e) => setRoom({ ...room, name: e.target.value })} />
+          <label className="field" style={{ width: 110 }}><span>Hoogte (m)</span>
+            <input className="input mono" inputMode="decimal" defaultValue={room.height ? fmtM(room.height) : ''} key={room.id + 'h'}
+              onBlur={(e) => setRoom({ ...room, height: parseMeters(e.target.value) ?? 0 })} /></label>
+        </div>
+
+        {!room.closed && !opening && (
+          <div className="field">
+            <span>Muur {room.walls.length + 1}</span>
+            <div className="addr" style={{ gridTemplateColumns: '1fr auto' }}>
+              <input className="input mono big" inputMode="decimal" placeholder="0,000" value={len} autoFocus
+                onChange={(e) => setLen(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && submit()} />
+              <button className="btn primary" disabled={!pending} onClick={submit}>Toevoegen</button>
+            </div>
+            <div className="row" style={{ justifyContent: 'space-between', flexWrap: 'wrap', gap: 8 }}>
+              <div className="seg">
+                <button className={turn === 90 ? 'on' : ''} onClick={() => setTurn(90)}>Daarna rechtsaf</button>
+                <button className={turn === -90 ? 'on' : ''} onClick={() => setTurn(-90)}>Linksaf</button>
+              </div>
+              <LaserButton simulate={laser.simulate} busy={laser.busy} />
+            </div>
+          </div>
+        )}
+
+        {!room.closed && room.walls.length >= 2 && !opening && (
+          <button className="btn" onClick={() => setRoom(closeRoom(room))}>
+            Ruimte sluiten{gap && gap > 0.02 ? ` (laatste muur ${fmtM(gap)} m berekend)` : ''}
+          </button>
+        )}
+
+        {room.walls.length > 0 && !opening && (
+          <div className="list walls">
+            {room.walls.map((w, i) => (
+              <div key={w.id}>
+                <span>Muur {i + 1}{w.auto && <span className="muted"> · berekend</span>}</span>
+                <span className="row" style={{ gap: 8 }}>
+                  <b className="mono">{fmtM(w.length, 3)} m</b>
+                  {i === room.walls.length - 1 && !room.closed && <button className="x" onClick={() => setRoom({ ...room, walls: room.walls.slice(0, -1), openings: room.openings.filter((o) => o.wallId !== w.id) })}>✕</button>}
+                </span>
+              </div>
+            ))}
+          </div>
+        )}
+
+        {room.closed && (
+          <button className="btn small" onClick={() => setRoom({ ...room, closed: false, walls: room.walls.filter((w) => !w.auto) })}>Ruimte terug openen</button>
+        )}
+
+        {room.walls.length > 0 && (opening ? (
+          <div className="card" style={{ display: 'grid', gap: 12, padding: 16 }}>
+            <div className="seg">
+              <button className={opening.kind === 'raam' ? 'on' : ''} onClick={() => setOpening({ ...opening, kind: 'raam' })}>Raam</button>
+              <button className={opening.kind === 'deur' ? 'on' : ''} onClick={() => setOpening({ ...opening, kind: 'deur' })}>Deur</button>
+            </div>
+            <label className="field"><span>In muur</span>
+              <select className="input" value={opening.wallId} onChange={(e) => setOpening({ ...opening, wallId: e.target.value })}>
+                {room.walls.map((w, i) => <option key={w.id} value={w.id}>Muur {i + 1} ({fmtM(w.length)} m)</option>)}
+              </select></label>
+            <div className="grid3" style={{ gap: 8 }}>
+              {(['offset', 'width', 'height'] as const).map((f) => (
+                <label key={f} className="field"><span>{f === 'offset' ? 'Vanaf hoek' : f === 'width' ? 'Breedte' : 'Hoogte'}</span>
+                  <input className={'input mono' + (opening.field === f ? ' active' : '')} inputMode="decimal" value={opening[f]}
+                    onFocus={() => setOpening({ ...opening, field: f })} onChange={(e) => setOpening({ ...opening, [f]: e.target.value })} /></label>
+              ))}
+            </div>
+            <div className="row" style={{ justifyContent: 'space-between' }}>
+              <LaserButton simulate={laser.simulate} busy={laser.busy} />
+              <div className="row" style={{ gap: 8 }}>
+                <button className="btn small" onClick={() => setOpening(null)}>Annuleren</button>
+                <button className="btn small primary" disabled={!parseMeters(opening.width)} onClick={saveOpening}>Bewaren</button>
+              </div>
+            </div>
+          </div>
+        ) : (
+          <div style={{ display: 'grid', gap: 8 }}>
+            <button className="btn small" onClick={() => setOpening({ kind: 'raam', wallId: room.walls[room.walls.length - 1].id, offset: '', width: '', height: '', field: 'width' })}>+ Raam of deur</button>
+            {room.openings.length > 0 && (
+              <div className="list walls">{room.openings.map((o) => (
+                <div key={o.id}>
+                  <span>{o.kind === 'raam' ? 'Raam' : 'Deur'} · muur {room.walls.findIndex((w) => w.id === o.wallId) + 1}</span>
+                  <span className="row" style={{ gap: 8 }}><b className="mono">{fmtM(o.width)} × {fmtM(o.height)}</b>
+                    <button className="x" onClick={() => setRoom({ ...room, openings: room.openings.filter((x) => x.id !== o.id) })}>✕</button></span>
+                </div>
+              ))}</div>
+            )}
+          </div>
+        ))}
+      </div>
+      {flash && <div className="toast">{flash}</div>}
+    </div>
+  );
+}
+
+/* ---------------------------- Dak ---------------------------- */
+
+const COVERINGS: { id: Covering; label: string }[] = [
+  { id: 'pannen', label: 'Pannen' }, { id: 'leien', label: 'Leien' }, { id: 'plat', label: 'Plat dak' }, { id: 'zink', label: 'Zink' },
+];
+
+function DakMeten({ survey, save }: { survey: Survey; save: (s: Survey) => void }) {
+  const blank = { name: `Dakvlak ${survey.roof.length + 1}`, width: '', length: '', slope: '35', covering: 'pannen' as Covering };
+  const [form, setForm] = useState(blank);
+  const [field, setField] = useState<'width' | 'length'>('width');
+  const laser = useLaserInput((m) => {
+    setForm((f) => ({ ...f, [field]: fmtM(m.distance, 3) }));
+    if (field === 'width') setField('length');
+  });
+
+  const w = parseMeters(form.width), l = parseMeters(form.length), s = Number(form.slope.replace(',', '.'));
+  const add = () => {
+    if (!w || !l) return;
+    const f: RoofFace = { id: uid(), name: form.name, width: w, length: l, slope: isFinite(s) ? s : 0, covering: form.covering };
+    save({ ...survey, roof: [...survey.roof, f] });
+    setForm({ ...blank, name: `Dakvlak ${survey.roof.length + 2}`, slope: form.slope, covering: form.covering });
+    setField('width');
+  };
+  const total = survey.roof.reduce((a, f) => a + faceArea(f), 0);
+  const goot = survey.roof.filter((f) => f.covering !== 'plat').reduce((a, f) => a + f.width, 0);
+
+  // eenvoudige tekening: vlakken naast elkaar, op schaal
+  const maxL = Math.max(...survey.roof.map((f) => f.length), l ?? 0, 4);
+  const faces = [...survey.roof, ...(w && l ? [{ id: 'nieuw', name: form.name, width: w, length: l, slope: s, covering: form.covering }] : [])];
+  const totalW = faces.reduce((a, f) => a + f.width, 0) || 8;
+  let x = 0;
+
+  return (
+    <div className="meten">
+      <div className="plan-wrap">
+        {faces.length === 0
+          ? <div className="plan-empty">Meet elk dakvlak: de breedte langs de goot en de lengte van goot tot nok.</div>
+          : (
+            <svg className="plan" viewBox={`-1 -1.5 ${totalW + faces.length * 0.6 + 2} ${maxL + 3.5}`}>
+              {faces.map((f) => {
+                const g = (
+                  <g key={f.id} opacity={f.id === 'nieuw' ? 0.55 : 1}>
+                    <rect x={x} y={maxL - f.length} width={f.width} height={f.length} fill={f.covering === 'leien' ? '#2b3446' : f.covering === 'plat' ? '#1b2230' : f.covering === 'zink' ? '#59606b' : '#7a3b2a'}
+                      stroke="#C8A56B" strokeWidth={0.06} strokeDasharray={f.id === 'nieuw' ? '0.2 0.15' : undefined} />
+                    {f.covering === 'pannen' && Array.from({ length: Math.floor(f.length / 0.35) }, (_, i) => (
+                      <line key={i} x1={x} x2={x + f.width} y1={maxL - i * 0.35} y2={maxL - i * 0.35} stroke="rgba(0,0,0,.25)" strokeWidth={0.03} />))}
+                    <text x={x + f.width / 2} y={maxL - f.length / 2} fontSize={Math.min(0.6, f.width / 6)} fill="#F3F0E8" textAnchor="middle" fontFamily="Manrope">{f.name}</text>
+                    <text x={x + f.width / 2} y={maxL - f.length / 2 + 0.75} fontSize={Math.min(0.5, f.width / 7)} fill="#C8A56B" textAnchor="middle" fontFamily="IBM Plex Mono">{fmtM(faceArea(f))} m²</text>
+                    <text x={x + f.width / 2} y={maxL + 0.7} fontSize={0.42} fill="#9EA5B0" textAnchor="middle" fontFamily="IBM Plex Mono">{fmtM(f.width)} m</text>
+                    <text x={x - 0.25} y={maxL - f.length / 2} fontSize={0.42} fill="#9EA5B0" textAnchor="middle" fontFamily="IBM Plex Mono" transform={`rotate(-90 ${x - 0.25} ${maxL - f.length / 2})`}>{fmtM(f.length)} m · {f.slope}°</text>
+                  </g>
+                );
+                x += f.width + 0.6;
+                return g;
+              })}
+            </svg>
+          )}
+        <div className="stats" style={{ gridTemplateColumns: 'repeat(3, 1fr)' }}>
+          <div><span className="muted">Dakoppervlakte</span><b>{fmtM(total)} m²</b></div>
+          <div><span className="muted">Dakvlakken</span><b>{survey.roof.length}</b></div>
+          <div><span className="muted">Goot</span><b>{fmtM(goot)} m</b></div>
+        </div>
+      </div>
+
+      <div className="werf-panel">
+        <input className="input" value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} />
+        <div className="grid2" style={{ gap: 10 }}>
+          <label className="field"><span>Breedte (langs goot)</span>
+            <input className={'input mono big' + (field === 'width' ? ' active' : '')} inputMode="decimal" placeholder="0,000" value={form.width}
+              onFocus={() => setField('width')} onChange={(e) => setForm({ ...form, width: e.target.value })} /></label>
+          <label className="field"><span>Lengte (goot tot nok)</span>
+            <input className={'input mono big' + (field === 'length' ? ' active' : '')} inputMode="decimal" placeholder="0,000" value={form.length}
+              onFocus={() => setField('length')} onChange={(e) => setForm({ ...form, length: e.target.value })}
+              onKeyDown={(e) => e.key === 'Enter' && !laser.justMeasured() && add()} /></label>
+        </div>
+        <label className="field"><span>Hellingshoek: {form.slope}°</span>
+          <input type="range" min={0} max={70} value={form.slope} onChange={(e) => setForm({ ...form, slope: e.target.value })} style={{ accentColor: 'var(--accent)' }} /></label>
+        <div className="seg" style={{ flexWrap: 'wrap' }}>
+          {COVERINGS.map((c) => <button key={c.id} className={form.covering === c.id ? 'on' : ''} onClick={() => setForm({ ...form, covering: c.id })}>{c.label}</button>)}
+        </div>
+        <div className="row" style={{ justifyContent: 'space-between', flexWrap: 'wrap', gap: 8 }}>
+          <LaserButton simulate={laser.simulate} busy={laser.busy} />
+          <button className="btn primary" disabled={!w || !l} onClick={add}>Dakvlak toevoegen</button>
+        </div>
+        {survey.roof.length > 0 && (
+          <div className="list walls">{survey.roof.map((f) => (
+            <div key={f.id}>
+              <span>{f.name} <span className="muted">· {COVERINGS.find((c) => c.id === f.covering)?.label}, {f.slope}°</span></span>
+              <span className="row" style={{ gap: 8 }}><b className="mono">{fmtM(f.width)} × {fmtM(f.length)}</b>
+                <button className="x" onClick={() => save({ ...survey, roof: survey.roof.filter((x) => x.id !== f.id) })}>✕</button></span>
+            </div>
+          ))}</div>
+        )}
+      </div>
+    </div>
+  );
+}
