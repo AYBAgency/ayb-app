@@ -31,3 +31,7 @@ npx cap open ios       # Xcode (enkel op een Mac)
 - Android: GitHub bouwt bij elke wijziging een test-APK (tab Actions → "Android-app bouwen" → AYB-android-testversie).
 - iPad: vraagt een Apple Developer-account (99 USD/jaar) en een Mac (of een Mac in de cloud) om te ondertekenen en via TestFlight te verdelen.
 - Lasers: in de app zoekt `src/devices/detect.ts` voortdurend via Bluetooth en herkent de laser zodra hij aangaat.
+
+## Prijslijsten van leveranciers
+- In Leveranciers: Excel, CSV of PDF van de leverancier inlezen; de app herkent artikelcode, omschrijving, eenheid, prijs en korting en toont wat duurder, goedkoper, nieuw of weg is.
+- Eigen mailadres per vakman (`prijzen+<code>@ayb.agency`): de ontvangstdienst staat in `server/mail-inbox` (uitleg daar). De app gebruikt hem zodra `VITE_INBOX_URL` ingesteld is.

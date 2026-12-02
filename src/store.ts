@@ -26,6 +26,8 @@ export interface Account {
   deviceId: string;
   suppliers?: Supplier[];
   priceLinks?: Record<string, PriceLink>;
+  inboxCode?: string; // eigen AYB-mailadres voor prijslijsten
+  inboxCheckedAt?: number;
   createdAt: number;
 }
 

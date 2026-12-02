@@ -1,0 +1,9 @@
+name = "ayb-mail-inbox"
+main = "src/index.js"
+compatibility_date = "2026-11-01"
+
+# Maak eerst de opslag aan: npx wrangler kv namespace create INBOX
+# en vul hieronder het id in dat Cloudflare teruggeeft.
+[[kv_namespaces]]
+binding = "INBOX"
+id = "VUL_HIER_HET_KV_ID_IN"
