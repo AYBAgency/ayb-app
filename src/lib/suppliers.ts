@@ -1,43 +1,17 @@
 import { CATALOG, type Option } from '../data/catalog';
 import type { TradeId } from '../data/trades';
+import { parseText } from './pricelist';
 
 export interface Article { code: string; name: string; price: number; unit: string }
-export interface Supplier { id: string; name: string; email: string; articles: Article[]; importedAt?: number }
+export interface PriceUpdate { at: number; source: string; changed: number; added: number; removed: number; avgPct: number }
+export interface Supplier { id: string; name: string; email: string; articles: Article[]; importedAt?: number; history?: PriceUpdate[] }
 /** Koppeling van een keuze (groep:optie) aan een artikel van een leverancier, of een eigen prijs. */
 export type PriceLink = { supplierId: string; code: string } | { price: number };
 
 export const optionKey = (group: string, option: string) => `${group}:${option}`;
 
-/**
- * Leest een prijslijst: CSV (; of ,) of rechtstreeks geplakt uit Excel (tab).
- * Zoekt zelf de kolommen voor code, omschrijving, prijs en eenheid.
- */
-export function parsePriceList(text: string): Article[] {
-  const rows = text.replace(/\r/g, '').split('\n').filter((l) => l.trim());
-  if (!rows.length) return [];
-  const sep = rows[0].includes('\t') ? '\t' : rows[0].split(';').length >= rows[0].split(',').length ? ';' : ',';
-  const split = (l: string) => l.split(sep).map((c) => c.trim().replace(/^"|"$/g, ''));
-  const head = split(rows[0]).map((h) => h.toLowerCase());
-  const find = (...names: string[]) => head.findIndex((h) => names.some((n) => h.includes(n)));
-  let iCode = find('code', 'artikel', 'art', 'ref', 'sku');
-  let iName = find('omschrijving', 'naam', 'product', 'description', 'benaming');
-  let iPrice = find('prijs', 'price', 'netto', 'tarief', 'eur');
-  let iUnit = find('eenheid', 'unit', 'per');
-  const hasHeader = iName >= 0 || iPrice >= 0;
-  if (!hasHeader) { iCode = 0; iName = 1; iPrice = 2; iUnit = 3; }
-  if (iName < 0) iName = iCode === 0 ? 1 : 0;
-  if (iPrice < 0) iPrice = head.length - 1;
-  const out: Article[] = [];
-  for (const line of rows.slice(hasHeader ? 1 : 0)) {
-    const c = split(line);
-    const raw = (c[iPrice] ?? '').replace(/[€\s]/g, '');
-    // 1.234,56 -> 1234.56 ; 1234.56 blijft
-    const price = parseFloat(raw.includes(',') ? raw.replace(/\./g, '').replace(',', '.') : raw);
-    if (!c[iName] || !isFinite(price)) continue;
-    out.push({ code: c[iCode] || c[iName], name: c[iName], price, unit: (iUnit >= 0 && c[iUnit]) || '' });
-  }
-  return out;
-}
+/** Oude naam, blijft bestaan: tekst inlezen. */
+export const parsePriceList = (text: string): Article[] => parseText(text).articles;
 
 /** Aankoopprijs van een keuze: gekoppeld artikel, eigen prijs, of voorbeeldprijs. */
 export function purchasePrice(

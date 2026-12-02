@@ -228,3 +228,20 @@ select.vat { background: transparent; border: 1px solid #ddd8cc; color: inherit;
 }
 .list.prices > * { align-items: start; }
 .list.prices .choice { display: flex; justify-content: space-between; gap: 10px; text-align: left; }
+
+/* Prijslijsten */
+.drop { display: grid; justify-items: center; gap: 4px; padding: 22px; border: 1px dashed var(--line2); cursor: pointer; text-align: center; }
+.drop:hover, .drop.on { border-color: var(--accent); background: var(--accent-soft); }
+.chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.chip { padding: 6px 10px; border: 1px solid var(--line2); font-size: 13px; }
+.chip.up { border-color: #d98a6a; color: #f0a585; }
+.chip.down { border-color: var(--ok); color: var(--ok); }
+.chip.gold { border-color: var(--accent); color: var(--accent); }
+.note { padding: 12px 14px; background: var(--accent-soft); border-left: 2px solid var(--accent); display: grid; gap: 4px; font-size: 14px; }
+table.mini { width: 100%; border-collapse: collapse; font-size: 13px; }
+table.mini th { text-align: left; font: 500 10px var(--mono); letter-spacing: .12em; text-transform: uppercase; color: var(--muted); padding: 6px; border-bottom: 1px solid var(--line); }
+table.mini td { padding: 7px 6px; border-bottom: 1px solid var(--line); }
+table.mini .n { text-align: right; white-space: nowrap; }
+table.mini .up { color: #f0a585; } table.mini .down { color: var(--ok); }
+.inbox-addr { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.inbox-addr code { font: 500 16px var(--mono); color: var(--accent); padding: 10px 12px; border: 1px solid var(--line2); background: var(--soft); word-break: break-all; }
