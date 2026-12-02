@@ -20,3 +20,14 @@ SINGLE=1 npm run build   # één los HTML-bestand in dist/ (voorbeeld om te dele
 2. Meten met testlaser en zelf ingeven
 3. Wensen, offerte, handtekening
 4. Capacitor-verpakking voor iPad en Android (Bluetooth-lasers)
+
+## Echte app (iPad en Android)
+De app wordt verpakt met Capacitor. De browserversie is enkel een voorbeeld tijdens het bouwen.
+```
+npm run build && npx cap sync
+npx cap open android   # Android Studio
+npx cap open ios       # Xcode (enkel op een Mac)
+```
+- Android: GitHub bouwt bij elke wijziging een test-APK (tab Actions → "Android-app bouwen" → AYB-android-testversie).
+- iPad: vraagt een Apple Developer-account (99 USD/jaar) en een Mac (of een Mac in de cloud) om te ondertekenen en via TestFlight te verdelen.
+- Lasers: in de app zoekt `src/devices/detect.ts` voortdurend via Bluetooth en herkent de laser zodra hij aangaat.
