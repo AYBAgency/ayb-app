@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
-import { Link } from 'react-router-dom';
-import { useStore, type Country, type Customer } from '../store';
+import { Link, useNavigate } from 'react-router-dom';
+import { useStore, type Country } from '../store';
 import { suggestAddress, split, type AddressHit } from '../lib/address';
 import { tradeById } from '../data/trades';
 import { deviceById } from '../devices/registry';
@@ -14,7 +14,7 @@ export function Start() {
   const [hits, setHits] = useState<AddressHit[]>([]);
   const [name, setName] = useState('');
   const [picked, setPicked] = useState<AddressHit | null>(null);
-  const [created, setCreated] = useState<Customer | null>(null);
+  const nav = useNavigate();
   const ctrl = useRef<AbortController | null>(null);
   const trade = tradeById(account.trade)!;
   const device = deviceById(account.deviceId);
@@ -33,7 +33,7 @@ export function Start() {
   const go = () => {
     const a = picked ?? split(q);
     const c = addCustomer({ name: name.trim() || 'Nieuwe klant', address: a.street, postcode: a.postcode, city: a.city, country });
-    setCreated(c); setQ(''); setName(''); setPicked(null);
+    nav(`/klant/${c.id}`);
   };
 
   const hour = new Date().getHours();
@@ -69,16 +69,6 @@ export function Start() {
         </div>
       </section>
 
-      {created && (
-        <div className="card row" style={{ justifyContent: 'space-between', flexWrap: 'wrap', borderColor: 'var(--accent)' }}>
-          <div>
-            <span className="eyebrow">Klant aangemaakt</span>
-            <h3>{created.name} · {created.address}, {created.postcode} {created.city}</h3>
-            <span className="muted">Volgende bouwstap: luchtfoto, {trade.module === '3d-dak' ? '3D-dak' : 'plattegrond'} en meten.</span>
-          </div>
-          <Link className="btn" to="/klanten">Naar klanten</Link>
-        </div>
-      )}
 
       <div className="stats">
         <div><span className="muted">Klanten</span><b>{customers.length}</b></div>
@@ -92,7 +82,7 @@ export function Start() {
         {customers.length === 0
           ? <div className="empty">Nog geen klanten. Vul hierboven een adres in om te starten.</div>
           : <div className="list">{customers.slice(0, 5).map((c) => (
-              <div key={c.id}><div><b>{c.name}</b><div className="muted">{c.address}, {c.postcode} {c.city}</div></div><span className="tag">{c.status}</span></div>
+              <Link key={c.id} to={`/klant/${c.id}`}><div><b>{c.name}</b><div className="muted">{c.address}, {c.postcode} {c.city}</div></div><span className="tag">{c.status}</span></Link>
             ))}</div>}
       </section>
     </>

@@ -31,6 +31,8 @@ export interface Customer {
   postcode: string;
   city: string;
   country: Country;
+  lat?: number;
+  lon?: number;
   createdAt: number;
   status: 'nieuw' | 'gemeten' | 'offerte' | 'getekend';
 }
@@ -41,6 +43,7 @@ interface State {
   setAccount: (a: Account) => void;
   updateAccount: (p: Partial<Account>) => void;
   addCustomer: (c: Omit<Customer, 'id' | 'createdAt' | 'status'>) => Customer;
+  updateCustomer: (id: string, p: Partial<Customer>) => void;
   reset: () => void;
 }
 
@@ -56,6 +59,7 @@ export const useStore = create<State>()(
         set((s) => ({ customers: [customer, ...s.customers] }));
         return customer;
       },
+      updateCustomer: (id, p) => set((s) => ({ customers: s.customers.map((c) => (c.id === id ? { ...c, ...p } : c)) })),
       reset: () => set({ account: null, customers: [] }),
     }),
     {
