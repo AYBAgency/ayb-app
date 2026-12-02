@@ -1,0 +1,51 @@
+{
+  "tijdzone": "Europe/Brussels",
+  "posts": [
+    {
+      "tip": 2,
+      "datum": "2026-12-03",
+      "uur": "12",
+      "bestand": "tip-02-klantmails.mp4",
+      "video_url": "https://cdn.jsdelivr.net/gh/AYBAgency/ayb-app@71fea10e1a1fb7b10783f5cb42294a3c155cbbd0/tip-02-klantmails.mp4",
+      "caption": "Tip 2 van 23 in onze AI-adventskalender 🎄 Een boze klant in je inbox? Laat AI een rustig, professioneel antwoord voorstellen. Jij past het aan en verstuurt het. Zo win je tijd én blijf je vriendelijk. Bewaar deze Reel en volg @ayb_agency voor tip 3. Wil je dit automatisch laten lopen? Plan een gratis discovery-gesprek via de link in onze bio. #adventcalendar #AI #kmo #klantenservice #automatisatie #vlaanderen #ondernemer",
+      "goedgekeurd": false
+    },
+    {
+      "tip": 3,
+      "datum": "2026-12-04",
+      "uur": "12",
+      "bestand": "tip-03-actiepunten.mp4",
+      "video_url": "https://cdn.jsdelivr.net/gh/AYBAgency/ayb-app@71fea10e1a1fb7b10783f5cb42294a3c155cbbd0/tip-03-actiepunten.mp4",
+      "caption": "Tip 3 van 23 in onze AI-adventskalender 🎄 Na elk overleg een blad vol krabbels? Plak je notities in AI en je krijgt een duidelijke lijst met actiepunten, verantwoordelijken en deadlines. Bewaar deze Reel en volg @ayb_agency voor tip 4. Wil je dit automatisch laten lopen? Plan een gratis discovery-gesprek via de link in onze bio. #adventcalendar #AI #kmo #productiviteit #automatisatie #vlaanderen #ondernemer",
+      "goedgekeurd": false
+    },
+    {
+      "tip": 4,
+      "datum": "2026-12-05",
+      "uur": "10",
+      "bestand": "tip-04-social-posts.mp4",
+      "video_url": "https://cdn.jsdelivr.net/gh/AYBAgency/ayb-app@71fea10e1a1fb7b10783f5cb42294a3c155cbbd0/tip-04-social-posts.mp4",
+      "caption": "Tip 4 van 23 in onze AI-adventskalender 🎄 Geen tijd voor je socials in december? Laat AI in één keer een volledige week posts schrijven. Pas ze aan naar je eigen stijl en plan ze in. Bewaar deze Reel en volg @ayb_agency voor tip 5. Wil je dit automatisch laten lopen? Plan een gratis discovery-gesprek via de link in onze bio. #adventcalendar #AI #kmo #socialmedia #marketing #vlaanderen #ondernemer",
+      "goedgekeurd": false
+    },
+    {
+      "tip": 5,
+      "datum": "2026-12-06",
+      "uur": "10",
+      "bestand": "tip-05-excel-formules.mp4",
+      "video_url": "https://cdn.jsdelivr.net/gh/AYBAgency/ayb-app@71fea10e1a1fb7b10783f5cb42294a3c155cbbd0/tip-05-excel-formules.mp4",
+      "caption": "Tip 5 van 23 in onze AI-adventskalender 🎄 Kwijt hoe die ene Excel-formule ook alweer ging? Beschrijf gewoon wat je wilt en AI geeft je de formule, met uitleg erbij. Bewaar deze Reel en volg @ayb_agency voor tip 6. Wil je dit automatisch laten lopen? Plan een gratis discovery-gesprek via de link in onze bio. #adventcalendar #AI #kmo #excel #automatisatie #vlaanderen #ondernemer",
+      "goedgekeurd": false
+    },
+    {
+      "tip": 6,
+      "datum": "2026-12-07",
+      "uur": "12",
+      "bestand": "tip-06-vacatures.mp4",
+      "video_url": "https://cdn.jsdelivr.net/gh/AYBAgency/ayb-app@71fea10e1a1fb7b10783f5cb42294a3c155cbbd0/tip-06-vacatures.mp4",
+      "caption": "Tip 6 van 23 in onze AI-adventskalender 🎄 Een vacature schrijven kost vaak een halve dag. Met deze prompt heb je in 1 minuut een eerste versie die je alleen nog moet aanvullen. Bewaar deze Reel en volg @ayb_agency voor tip 7. Wil je dit automatisch laten lopen? Plan een gratis discovery-gesprek via de link in onze bio. #adventcalendar #AI #kmo #vacature #HR #vlaanderen #ondernemer",
+      "goedgekeurd": false
+    }
+  ],
+  "uitleg": "Make post alleen posts met goedgekeurd=true, op datum en uur (Europe/Brussels). Boss keurt goed in de projectchat; een agent zet dan goedgekeurd op true."
+}
