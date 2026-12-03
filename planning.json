@@ -1,6 +1,6 @@
 {
   "tijdzone": "Europe/Brussels",
-  "uitleg": "Make post alleen posts met goedgekeurd=true en een datum, op datum en uur (Europe/Brussels). Boss keurt goed in de projectchat; een agent zet dan goedgekeurd op true.",
+  "uitleg": "Make post alleen posts met goedgekeurd=true, op datum en uur (Europe/Brussels). Boss keurt goed in de projectchat; een agent zet dan goedgekeurd op true.",
   "posts": [
     {
       "tip": 1,
@@ -9,7 +9,7 @@
       "datum": "2026-12-04",
       "uur": "12",
       "bestand": "tip-01-offertes-ramen-deuren.mp4",
-      "video_url": "https://cdn.jsdelivr.net/gh/AYBAgency/ayb-app@a81da90106b7529157b5071ce0caebc7f1b4d96c/tip-01-offertes-ramen-deuren.mp4",
+      "video_url": "https://cdn.jsdelivr.net/gh/AYBAgency/ayb-app@7ea369d652c133fd23438bf50781f3d77ec426d4/tip-01-offertes-ramen-deuren.mp4",
       "caption": "Na de werf nog 4 offertes typen. Herkenbaar?\n\nDe AYB-agent verwerkt je opmeting en notities, maakt de offerte met jouw prijzen en zet ze klaar in je facturatiesysteem. Jij krijgt één bericht: \"Zal ik ze versturen?\" en je tikt op ja.\n\nBij een ramen- en deurenbedrijf in Vlaanderen ging een offerte zo van 30 naar 8 minuten.\n\nAYB doet dit voor je. Plan een gratis discovery-gesprek: tik op @ayb_agency en klik op de link in onze bio.\nHerkenbaar? Tag een collega die dit ook kent.\nBewaar deze Reel en volg @ayb_agency voor tip 2.\n#vakman #offerte #ramenendeuren #aannemer #AI #automatisatie #vlaanderen #ondernemer",
       "goedgekeurd": false
     },
@@ -20,7 +20,7 @@
       "datum": "2026-12-05",
       "uur": "10",
       "bestand": "tip-02-gemiste-oproepen.mp4",
-      "video_url": "https://cdn.jsdelivr.net/gh/AYBAgency/ayb-app@a81da90106b7529157b5071ce0caebc7f1b4d96c/tip-02-gemiste-oproepen.mp4",
+      "video_url": "https://cdn.jsdelivr.net/gh/AYBAgency/ayb-app@7ea369d652c133fd23438bf50781f3d77ec426d4/tip-02-gemiste-oproepen.mp4",
       "caption": "Je staat op de ladder. Je gsm rinkelt. Voor de derde keer.\n\nZonder AYB is dat elke dag een gemiste klus. Met de AYB-agent krijgt elke beller meteen een sms terug, staat de vraag van de klant genoteerd en zit de afspraak al in je agenda. Jij bevestigt met één tik.\n\nAYB doet dit voor je. Plan een gratis discovery-gesprek: tik op @ayb_agency en klik op de link in onze bio.\nHerkenbaar? Tag een collega die dit ook kent.\nBewaar deze Reel en volg @ayb_agency voor tip 3.\n#loodgieter #elektricien #dakwerker #vakman #AI #automatisatie #vlaanderen #ondernemer",
       "goedgekeurd": false
     },
@@ -31,7 +31,7 @@
       "datum": "2026-12-06",
       "uur": "10",
       "bestand": "tip-03-werfverslag.mp4",
-      "video_url": "https://cdn.jsdelivr.net/gh/AYBAgency/ayb-app@a81da90106b7529157b5071ce0caebc7f1b4d96c/tip-03-werfverslag.mp4",
+      "video_url": "https://cdn.jsdelivr.net/gh/AYBAgency/ayb-app@7ea369d652c133fd23438bf50781f3d77ec426d4/tip-03-werfverslag.mp4",
       "caption": "Nog 60 werffoto's sorteren voor het werfverslag. 's Avonds, uiteraard.\n\nDe AYB-agent sorteert je foto's per ruimte, schrijft het verslag en zet het klaar voor de klant en de architect. Jij krijgt de vraag: \"Zal ik het versturen?\"\n\nAYB doet dit voor je. Plan een gratis discovery-gesprek: tik op @ayb_agency en klik op de link in onze bio.\nHerkenbaar? Tag een collega die dit ook kent.\nBewaar deze Reel en volg @ayb_agency voor tip 4.\n#aannemer #renovatie #werfverslag #bouw #AI #automatisatie #vlaanderen #ondernemer",
       "goedgekeurd": false
     },
@@ -42,7 +42,7 @@
       "datum": "2026-12-07",
       "uur": "12",
       "bestand": "tip-04-planning-regen.mp4",
-      "video_url": "https://cdn.jsdelivr.net/gh/AYBAgency/ayb-app@a81da90106b7529157b5071ce0caebc7f1b4d96c/tip-04-planning-regen.mp4",
+      "video_url": "https://cdn.jsdelivr.net/gh/AYBAgency/ayb-app@7ea369d652c133fd23438bf50781f3d77ec426d4/tip-04-planning-regen.mp4",
       "caption": "06:15. Het regent. Je hele planning ligt in de war.\n\nDe AYB-agent plant je werken opnieuw rond het weer, zet je ploeg op de juiste werf en schrijft de berichten voor je klanten. Jij krijgt één vraag: \"Mag ik iedereen verwittigen?\"\n\nAYB doet dit voor je. Plan een gratis discovery-gesprek: tik op @ayb_agency en klik op de link in onze bio.\nHerkenbaar? Tag een collega die dit ook kent.\nBewaar deze Reel en volg @ayb_agency voor tip 5.\n#dakwerker #aannemer #planning #vakman #AI #automatisatie #vlaanderen #ondernemer",
       "goedgekeurd": false
     },
@@ -53,7 +53,7 @@
       "datum": "2026-12-08",
       "uur": "12",
       "bestand": "tip-05-onbetaalde-facturen.mp4",
-      "video_url": "https://cdn.jsdelivr.net/gh/AYBAgency/ayb-app@a81da90106b7529157b5071ce0caebc7f1b4d96c/tip-05-onbetaalde-facturen.mp4",
+      "video_url": "https://cdn.jsdelivr.net/gh/AYBAgency/ayb-app@7ea369d652c133fd23438bf50781f3d77ec426d4/tip-05-onbetaalde-facturen.mp4",
       "caption": "Weer 's avonds facturen najagen die nog openstaan.\n\nDe AYB-agent zoekt je onbetaalde facturen op, schrijft een vriendelijke herinnering en voegt een betaallink toe. Jij keurt ze goed met één tik. (Bedragen in de video zijn verzonnen.)\n\nAYB doet dit voor je. Plan een gratis discovery-gesprek: tik op @ayb_agency en klik op de link in onze bio.\nHerkenbaar? Tag een collega die dit ook kent.\nBewaar deze Reel en volg @ayb_agency voor tip 6.\n#facturen #zelfstandige #vakman #aannemer #AI #automatisatie #vlaanderen #ondernemer",
       "goedgekeurd": false
     },
@@ -64,7 +64,7 @@
       "datum": "2026-12-09",
       "uur": "12",
       "bestand": "tip-06-materiaal-bestellen.mp4",
-      "video_url": "https://cdn.jsdelivr.net/gh/AYBAgency/ayb-app@a81da90106b7529157b5071ce0caebc7f1b4d96c/tip-06-materiaal-bestellen.mp4",
+      "video_url": "https://cdn.jsdelivr.net/gh/AYBAgency/ayb-app@7ea369d652c133fd23438bf50781f3d77ec426d4/tip-06-materiaal-bestellen.mp4",
       "caption": "22u. Nog materiaal bestellen voor de werf van morgen.\n\nDe AYB-agent maakt de materiaallijst, vergelijkt prijzen bij je leverancier en zet de bestelling klaar. Jij krijgt de vraag: \"Zal ik ze plaatsen?\"\n\nAYB doet dit voor je. Plan een gratis discovery-gesprek: tik op @ayb_agency en klik op de link in onze bio.\nHerkenbaar? Tag een collega die dit ook kent.\nBewaar deze Reel en volg @ayb_agency voor morgen.\n#schrijnwerker #keukenbouw #aannemer #vakman #AI #automatisatie #vlaanderen #ondernemer",
       "goedgekeurd": false
     }
