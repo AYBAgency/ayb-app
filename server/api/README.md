@@ -1,8 +1,11 @@
 # AYB-server
 
-Kleine server op Cloudflare Workers (gratis plan): D1-database, KV-opslag, mail via Resend, sms via Twilio.
+Kleine server op Cloudflare Workers (gratis plan): D1-database en KV-opslag.
 Zonder server werkt de app gewoon lokaal; met server komen erbij: online account, ploeglogin (bedrijfscode + pincode),
-een echte klantlink, mails en sms die vanzelf vertrekken en elke ochtend herinneringen voor late facturen.
+een echte klantlink en de koppeling met het facturatieprogramma van de vakman.
+
+AYB verstuurt zelf niets (geen mails of sms van ayb.agency). Facturen en herinneringen vertrekken uit het eigen
+facturatieprogramma van de vakman; andere berichten (klantlink, startdatum) uit zijn eigen mail- of sms-app.
 
 ## Hoe het werkt
 
@@ -11,7 +14,21 @@ een echte klantlink, mails en sms die vanzelf vertrekken en elke ochtend herinne
   en past ze toe op de kopie; de vakman-app haalt ze elke 20 seconden op (`/api/events`). Dezelfde code
   (`src/sync/events.ts`) draait op de server en in de app.
 - De klant ziet geen inkoopprijzen of leveranciers; de ploeg ziet geen prijzen.
-- Zonder `RESEND_KEY` of Twilio-sleutels komen berichten in testmodus in de lijst bij Account (niets verstuurd).
+
+## Facturatieprogramma (`src/books.ts`)
+
+Eerst: **Teamleader** (BE en NL), **Billit** (BE), **Moneybird** (NL). Per programma:
+- de vakman koppelt bij Instellingen (OAuth, hij meldt zich aan in zijn eigen programma);
+- elke nieuwe factuur (voorschot na de handtekening, eindfactuur) wordt daar aangemaakt en verstuurd;
+- herinneringen stelt de vakman in zijn eigen programma in;
+- de server kijkt om de 3 uur overdag na wat betaald is en zet dat in AYB.
+
+Toegangssleutels worden versleuteld bewaard (`BOOKS_KEY`, maakt `deploy.sh` één keer aan).
+Facturen van vóór het koppelen gaan niet mee.
+
+Nog na te kijken met een proefaccount per programma: exacte veldnamen van Teamleader (`invoices.send`),
+het e-mailadres bij Billit (`Transporttype: SMTP`), en of Moneybird `prices_are_incl_tax` bij het aanmaken aanvaardt.
+Volgende kandidaten: Exact Online (BE en NL), Robaws (bouw, BE), WeFact (NL), Octopus en Yuki (via de boekhouder).
 
 ## Online zetten
 
@@ -21,8 +38,11 @@ Gebeurt vanzelf op GitHub bij elke nieuwe versie op `main` (`server/api/deploy.s
 |---|---|
 | `CLOUDFLARE_API_TOKEN` | Cloudflare → My Profile → API Tokens → sjabloon "Edit Cloudflare Workers" + D1 Edit |
 | `CLOUDFLARE_ACCOUNT_ID` | Cloudflare → Workers & Pages (rechts) |
-| `RESEND_KEY` | resend.com → API Keys (domein ayb.agency eerst verifiëren) |
-| `TWILIO_SID`, `TWILIO_TOKEN`, `TWILIO_FROM` | twilio.com console; `TWILIO_FROM` is het nummer of de afzendernaam |
+| `TEAMLEADER_ID`, `TEAMLEADER_SECRET` | marketplace.teamleader.eu → eigen integratie registreren |
+| `BILLIT_ID`, `BILLIT_SECRET` | aanvragen bij support@billit.eu (eerst proefomgeving; `BILLIT_SANDBOX=1` als secret om daarmee te werken) |
+| `MONEYBIRD_ID`, `MONEYBIRD_SECRET` | moneybird.com/user/applications/new |
+
+Als terugkeeradres (redirect URI) geeft u bij elk programma: `https://<serveradres>/api/books/<teamleader|billit|moneybird>/callback`.
 
 Optioneel: GitHub-variabele `API_URL` (bv. `https://api.ayb.agency`) als er een eigen domein aan de worker hangt.
 Anders gebruikt de app het workers.dev-adres.
@@ -35,3 +55,6 @@ npx wrangler d1 execute ayb --local --file=schema.sql
 VITE_API_URL=http://127.0.0.1:8787 npm run build --prefix ../..
 npx wrangler dev --port 8787
 ```
+
+Testen zonder echte programma's: zet in `.dev.vars` `BOOKS_KEY`, `TEAMLEADER_ID`/`_SECRET` en `BOOKS_MOCK=http://127.0.0.1:9999`
+(een nepserver die de antwoorden nabootst).

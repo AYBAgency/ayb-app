@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Zet de AYB-server online op Cloudflare (gratis plan). Draait vanzelf op GitHub bij elke nieuwe versie op main.
-# Nodig: CLOUDFLARE_API_TOKEN en CLOUDFLARE_ACCOUNT_ID. Optioneel: RESEND_KEY, TWILIO_SID, TWILIO_TOKEN, TWILIO_FROM.
+# Nodig: CLOUDFLARE_API_TOKEN en CLOUDFLARE_ACCOUNT_ID.
+# Optioneel, per facturatieprogramma: TEAMLEADER_ID/_SECRET, BILLIT_ID/_SECRET, MONEYBIRD_ID/_SECRET.
 # Schrijft het serveradres naar $GITHUB_ENV (VITE_API_URL), zodat de app ermee gebouwd wordt.
 set -euo pipefail
 cd "$(dirname "$0")"
@@ -29,10 +30,14 @@ if [ -z "$URL" ]; then
 fi
 [ -n "$URL" ] || { echo "Geen serveradres gevonden"; exit 1; }
 
-# 4. Sleutels voor mail en sms (alleen als ze er zijn; zonder blijven berichten in testmodus)
-for k in RESEND_KEY TWILIO_SID TWILIO_TOKEN TWILIO_FROM; do
+# 4. Sleutels van de facturatieprogramma's (alleen wat er is; de rest staat in de app als "binnenkort")
+for k in TEAMLEADER_ID TEAMLEADER_SECRET BILLIT_ID BILLIT_SECRET BILLIT_SANDBOX MONEYBIRD_ID MONEYBIRD_SECRET; do
   if [ -n "${!k:-}" ]; then printf '%s' "${!k}" | $W secret put "$k" >/dev/null; fi
 done
+# eigen sleutel om de toegang tot die programma's versleuteld te bewaren: één keer aanmaken, nooit vervangen
+if ! $W secret list 2>/dev/null | grep -q 'BOOKS_KEY'; then
+  node -e 'process.stdout.write(require("crypto").randomBytes(32).toString("base64"))' | $W secret put BOOKS_KEY >/dev/null
+fi
 
 # 5. De app bouwen met het serveradres en opnieuw online zetten (de klantlink gebruikt dezelfde app)
 (cd ../.. && VITE_API_URL="$URL" npm run build >/dev/null)

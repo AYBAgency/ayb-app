@@ -77,7 +77,8 @@ export function Offerte() {
               <div style={{ display: 'grid', gap: 6, marginTop: 6 }}>{orders(account, customer, lines).map((o) => (
                 <a key={o.key} className="btn small" href={o.href}>Mail bestelling{o.name ? ` aan ${o.name}` : ''} ({o.count})</a>))}</div></div>
             <div><b>Klant</b><div className="muted">{customer.email || 'geen e-mail'}{customer.phone ? ` · ${customer.phone}` : ''}</div>
-              {(customer.invoices ?? [])[0] && <a className="btn small" style={{ marginTop: 6 }} href={invoiceMail(account, customer, customer.invoices![0])}>Voorschotfactuur mailen</a>}
+              {(customer.invoices ?? [])[0] && account.books && <span className="muted" style={{ fontSize: 13, marginTop: 6 }}>Voorschotfactuur gaat via {account.books.name}</span>}
+              {(customer.invoices ?? [])[0] && !account.books && <a className="btn small" style={{ marginTop: 6 }} href={invoiceMail(account, customer, customer.invoices![0])}>Voorschotfactuur mailen</a>}
               <div className="row" style={{ gap: 6, marginTop: 6, flexWrap: 'wrap' }}>
                 <Link className="btn small" to={`/meerwerk?klant=${customer.id}`}>Meerwerk{(customer.extras ?? []).length ? ` (${customer.extras!.length})` : ''}</Link>
                 <Link className="btn small" to={`/portaal/${customer.id}`}>Klantenpagina</Link>

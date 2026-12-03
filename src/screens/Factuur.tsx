@@ -26,7 +26,9 @@ export function Factuur() {
         <div><div className="lbl">{KIND_LABEL[inv.kind]}</div><h1>{inv.nr} <em>{c.name}</em></h1></div>
         <div className="row" style={{ gap: 8, flexWrap: 'wrap' }}>
           <span className={`tag inv-${st.cls}`}>{st.label}</span>
-          <a className="btn small" href={invoiceMail(account, c, inv)} onClick={() => !inv.sentAt && set({ sentAt: Date.now() })}>Mailen naar klant</a>
+          {inv.via || (account.books && !inv.sentAt)
+            ? <span className="muted" style={{ fontSize: 13 }}>{inv.via ? `Verstuurd via ${inv.via}` : `Gaat naar de klant via ${account.books!.name}`}</span>
+            : <a className="btn small" href={invoiceMail(account, c, inv)} onClick={() => !inv.sentAt && set({ sentAt: Date.now() })}>Mailen naar klant</a>}
           <button className="btn small" onClick={() => window.print()}>Afdrukken / PDF</button>
           {!inv.paidAt
             ? <button className="btn small primary" onClick={() => set({ paidAt: Date.now() })}>Betaald</button>

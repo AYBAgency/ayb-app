@@ -43,7 +43,8 @@ export function Betalingen() {
               <div className="num">{euro(inv.incl)}</div>
               <span className={`tag inv-${st.cls}`}>{st.label}</span>
               <div className="row" style={{ gap: 6, justifyContent: 'flex-end' }}>
-                {st.next && <a className="btn small" href={invoiceMail(account, c, inv, st.next.step)} onClick={() => set(c.id, inv.nr, { reminders: [...inv.reminders, Date.now()] })}>{st.next.label}</a>}
+                {(inv.via || (account.books && !inv.sentAt)) && !inv.paidAt && <span className="muted" style={{ fontSize: 12 }}>Herinneringen via {inv.via ?? account.books!.name}</span>}
+                {st.next && !inv.via && !(account.books && !inv.sentAt) && <a className="btn small" href={invoiceMail(account, c, inv, st.next.step)} onClick={() => set(c.id, inv.nr, { reminders: [...inv.reminders, Date.now()] })}>{st.next.label}</a>}
                 {!inv.paidAt && <button className="btn small ghost gold" onClick={() => set(c.id, inv.nr, { paidAt: Date.now() })}>Betaald</button>}
               </div>
             </div>))}</div>}
