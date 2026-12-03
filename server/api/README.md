@@ -17,11 +17,15 @@ facturatieprogramma van de vakman; andere berichten (klantlink, startdatum) uit 
 
 ## Facturatieprogramma (`src/books.ts`)
 
-Eerst: **Teamleader** (BE en NL), **Billit** (BE), **Moneybird** (NL). Per programma:
-- de vakman koppelt bij Instellingen (OAuth, hij meldt zich aan in zijn eigen programma);
+Eerst (Boss: bijna alle vakmannen gebruiken Odoo of Billit): **Odoo** (BE en NL), **Billit** (BE), daarna **Teamleader** en **Moneybird**. Per programma:
+- de vakman koppelt bij Instellingen: bij Odoo met zijn eigen adres + API-sleutel (geen partnerregistratie nodig;
+  Odoo 19+ via JSON-2, ouder via /jsonrpc; alleen op het Odoo-abonnement "Custom"), bij de andere via OAuth;
 - elke nieuwe factuur (voorschot na de handtekening, eindfactuur) wordt daar aangemaakt en verstuurd;
 - herinneringen stelt de vakman in zijn eigen programma in;
 - de server kijkt om de 3 uur overdag na wat betaald is en zet dat in AYB.
+
+Odoo verstuurt de factuur met zijn eigen standaardmail (`account.email_template_edi_invoice`, pdf in bijlage); herinneringen via Odoo's opvolging.
+Een Odoo-sleutel kan verlopen (max. 3 maanden in Odoo 19): dan toont Instellingen een melding om opnieuw te koppelen.
 
 Toegangssleutels worden versleuteld bewaard (`BOOKS_KEY`, maakt `deploy.sh` één keer aan).
 Facturen van vóór het koppelen gaan niet mee.

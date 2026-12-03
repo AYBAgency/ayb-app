@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { useStore } from '../store';
 import { call, cloudOn, owner, ApiError } from '../sync/cloud';
 
-interface Provider { id: string; name: string; countries: string[]; ready: boolean }
+interface Provider { id: string; name: string; countries: string[]; kind: 'oauth' | 'key'; ready: boolean }
 interface Books { providers: Provider[]; connected?: { id: string; name: string; since: number; error?: string; sent: number; paid: number } }
 
 /**
@@ -15,6 +15,9 @@ export function BooksCard() {
   const [b, setB] = useState<Books | null>(null);
   const [err, setErr] = useState('');
   const [wait, setWait] = useState('');
+  const [form, setForm] = useState<Provider | null>(null);
+  const [kf, setKf] = useState({ url: '', login: a.email, key: '', db: '' });
+  const [busy, setBusy] = useState(false);
   const s = owner.get();
 
   const load = async () => {
@@ -39,11 +42,18 @@ export function BooksCard() {
 
   const start = async (p: Provider) => {
     setErr('');
+    if (p.kind === 'key') { setForm(p); return; }
     try {
       const { url } = await call<{ url: string }>(`/books/${p.id}/start`, { method: 'POST', token: s!.token });
       window.open(url, '_blank');
       setWait(p.name);
     } catch (e) { setErr((e as ApiError).message); }
+  };
+  const sendKey = async () => {
+    setErr(''); setBusy(true);
+    try { await call(`/books/${form!.id}/key`, { body: kf, token: s!.token }); setForm(null); setKf({ ...kf, key: '' }); await load(); }
+    catch (e) { setErr((e as ApiError).message); }
+    setBusy(false);
   };
   const stop = async () => { await call('/books', { method: 'DELETE', token: s!.token }).catch(() => {}); update({ books: undefined }); load(); };
   const sync = async () => { await call('/books/sync', { method: 'POST', token: s!.token }).catch((e) => setErr((e as ApiError).message)); load(); };
@@ -65,12 +75,28 @@ export function BooksCard() {
         </>
         : <>
           <p className="muted" style={{ margin: 0 }}>Koppel het programma waarmee u nu factureert. Dan maakt AYB de facturen daarin aan, en vertrekken de factuur en de herinneringen uit uw eigen programma, met uw eigen naam en nummering.</p>
-          <div className="grid2">{list.map((p) => (
+          {form ? <div style={{ display: 'grid', gap: 10 }}>
+            <b>{form.name} koppelen</b>
+            <ol className="muted" style={{ margin: 0, paddingLeft: 18, fontSize: 14, lineHeight: 1.6 }}>
+              <li>Open Odoo en klik rechtsboven op uw naam, dan <i>Mijn profiel</i> (of <i>Voorkeuren</i>).</li>
+              <li>Tabblad <i>Accountbeveiliging</i>, knop <i>Nieuwe API-sleutel</i>. Geef als naam "AYB" en kies de langste duur.</li>
+              <li>Kopieer de sleutel en plak ze hieronder.</li>
+            </ol>
+            <div className="grid2">
+              <label className="field"><span>Adres van uw Odoo</span><input className="input" placeholder="uwbedrijf.odoo.com" value={kf.url} onChange={(e) => setKf({ ...kf, url: e.target.value })} /></label>
+              <label className="field"><span>Uw e-mail in Odoo</span><input className="input" type="email" value={kf.login} onChange={(e) => setKf({ ...kf, login: e.target.value })} /></label>
+              <label className="field"><span>API-sleutel</span><input className="input mono" value={kf.key} onChange={(e) => setKf({ ...kf, key: e.target.value })} autoComplete="off" /></label>
+              <label className="field"><span>Database (alleen als u die kent)</span><input className="input" value={kf.db} onChange={(e) => setKf({ ...kf, db: e.target.value })} /></label>
+            </div>
+            <p className="muted" style={{ margin: 0, fontSize: 13 }}>Odoo laat koppelen alleen toe met het abonnement "Custom", niet met "Standard" of de gratis versie.</p>
+            <div className="row" style={{ gap: 8 }}><button className="btn primary" disabled={!kf.url || !kf.key || !kf.login || busy} onClick={sendKey}>{busy ? 'Even geduld…' : 'Koppelen'}</button><button className="btn" onClick={() => setForm(null)}>Terug</button></div>
+          </div>
+          : <div className="grid2">{list.map((p) => (
             <button key={p.id} className="choice" disabled={!p.ready || !!wait} onClick={() => start(p)}>
               <h3 style={{ margin: 0 }}>{p.name}</h3>
               <span className="muted">{p.countries.map((x) => (x === 'BE' ? 'België' : 'Nederland')).join(' en ')}{p.ready ? '' : ' · binnenkort'}</span>
             </button>))}
-          </div>
+          </div>}
           {wait && <p className="muted" style={{ margin: 0 }}>Meld u aan in {wait} in het venster dat net openging en geef AYB toegang. Dit scherm ziet vanzelf wanneer het gelukt is.</p>}
           <p className="muted" style={{ margin: 0, fontSize: 13 }}>Zonder koppeling maakt AYB de factuur en verstuurt u ze zelf vanuit uw mailprogramma.</p>
         </>}

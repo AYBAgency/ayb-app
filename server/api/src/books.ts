@@ -17,10 +17,14 @@ export interface BooksEnv {
   BOOKS_MOCK?: string;
 }
 type Tokens = { access: string; refresh: string; expires: number };
+export interface KeyInput { url: string; db?: string; login: string; key: string }
 export interface Provider {
   id: string;
   name: string;
   countries: ('BE' | 'NL')[];
+  /** 'key': de vakman geeft zelf het adres en een sleutel uit zijn programma (geen partnerregistratie nodig). */
+  kind?: 'oauth' | 'key';
+  connectKey?(input: KeyInput): Promise<Conn>;
   creds(env: BooksEnv): { id: string; secret: string } | null;
   authUrl(env: BooksEnv, state: string, redirect: string): string;
   token(env: BooksEnv, grant: { code: string } | { refresh: string }, redirect: string): Promise<Tokens>;
@@ -37,11 +41,12 @@ export interface Provider {
 export class BooksError extends Error { status: number; constructor(msg: string, status: number) { super(msg); this.status = status; } }
 /** Alleen voor tests: alle verkeer naar een nepserver sturen (BOOKS_MOCK). */
 export const mock = { base: '' };
-async function req<T>(method: string, url: string, token: string | null, body?: unknown, form = false): Promise<T> {
+const req = <T>(method: string, url: string, token: string | null, body?: unknown, form = false) => reqH<T>(method, url, token, body, {}, form);
+async function reqH<T>(method: string, url: string, token: string | null, body: unknown, extra: Record<string, string>, form = false): Promise<T> {
   const target = mock.base ? `${mock.base}/${new URL(url).hostname}${new URL(url).pathname}` : url;
   const r = await fetch(target, {
     method,
-    headers: { accept: 'application/json', ...(token ? { authorization: `Bearer ${token}` } : {}), ...(body ? { 'content-type': form ? 'application/x-www-form-urlencoded' : 'application/json' } : {}) },
+    headers: { accept: 'application/json', ...extra, ...(token ? { authorization: `Bearer ${token}` } : {}), ...(body ? { 'content-type': form ? 'application/x-www-form-urlencoded' : 'application/json' } : {}) },
     body: body ? (form ? new URLSearchParams(body as Record<string, string>).toString() : JSON.stringify(body)) : undefined,
   });
   const text = await r.text();
@@ -158,6 +163,90 @@ const moneybird: Provider = {
   },
 };
 
+
+/* ---------------- Odoo (België en Nederland) ----------------
+ * Eigen Odoo van de vakman: adres + e-mail + API-sleutel (Voorkeuren > Accountbeveiliging > Nieuwe API-sleutel).
+ * Odoo 19 en later: JSON-2 (/json/2/<model>/<methode>). Ouder: /jsonrpc (verdwijnt in Odoo 20).
+ * Let op: Odoo laat dit alleen toe op het "Custom"-abonnement, niet op Standard of One App Free.
+ */
+async function odooCall<T>(c: Conn, model: string, method: string, o: { ids?: number[]; args?: unknown[]; kw?: Record<string, unknown> }): Promise<T> {
+  const x = c.extra;
+  if (x.mode === 'json2') {
+    const named: Record<string, unknown> = { ...(o.ids ? { ids: o.ids } : {}), ...(o.kw ?? {}) };
+    // JSON-2 kent alleen benoemde argumenten
+    if (method === 'search_read') named.domain = o.args?.[0] ?? [];
+    if (method === 'create') named.vals_list = o.args?.[0];
+    return reqH<T>('POST', `${x.url}/json/2/${model}/${method}`, c.access, named, x.db ? { 'x-odoo-database': x.db } : {});
+  }
+  const args = [...(o.ids ? [o.ids] : []), ...(o.args ?? [])];
+  const r = await reqH<{ result?: T; error?: { data?: { message?: string }; message?: string } }>('POST', `${x.url}/jsonrpc`, null,
+    { jsonrpc: '2.0', method: 'call', id: 1, params: { service: 'object', method: 'execute_kw', args: [x.db, Number(x.uid), c.access, model, method, args, o.kw ?? {}] } }, {});
+  if (r.error) throw new BooksError(`Odoo: ${r.error.data?.message ?? r.error.message}`, 400);
+  return r.result as T;
+}
+const odoo: Provider = {
+  id: 'odoo', name: 'Odoo', countries: ['BE', 'NL'], kind: 'key',
+  creds: () => ({ id: '', secret: '' }),
+  authUrl: () => { throw new BooksError('Odoo koppelt u met een sleutel.', 400); },
+  token: () => { throw new BooksError('Odoo koppelt u met een sleutel.', 400); },
+  async connectKey(i) {
+    let url = i.url.trim().replace(/\/+$/, '');
+    if (!/^https?:\/\//.test(url)) url = `https://${url}`;
+    if (!/\./.test(new URL(url).hostname)) url = `https://${new URL(url).hostname}.odoo.com`; // enkel "bedrijf" ingetypt
+    const host = new URL(url).hostname;
+    const db = (i.db ?? '').trim() || (host.endsWith('.odoo.com') ? host.split('.')[0] : '');
+    const c: Conn = { access: i.key.trim(), refresh: '', expires: 8.64e15, extra: { url, db, login: i.login.trim() } };
+    // eerst de nieuwe manier (Odoo 19+), anders de oude
+    try {
+      await reqH('POST', `${url}/json/2/res.users/context_get`, c.access, {}, db ? { 'x-odoo-database': db } : {});
+      c.extra.mode = 'json2';
+    } catch (e) {
+      if ((e as BooksError).status === 401) throw new BooksError('Odoo aanvaardt deze sleutel niet. Kijk de sleutel en het e-mailadres na.', 401);
+      if ((e as BooksError).status !== 404) throw new BooksError(`Odoo niet bereikbaar op ${url}. Kijk het adres na.`, 400);
+      const r = await reqH<{ result?: number | false }>('POST', `${url}/jsonrpc`, null, { jsonrpc: '2.0', method: 'call', id: 1, params: { service: 'common', method: 'authenticate', args: [db, c.extra.login, c.access, {}] } }, {});
+      if (!r.result) throw new BooksError('Odoo aanvaardt deze gegevens niet. Kijk het e-mailadres, de database en de sleutel na.', 401);
+      c.extra.mode = 'rpc'; c.extra.uid = String(r.result);
+    }
+    return c;
+  },
+  async setup(c) {
+    const taxes = await odooCall<{ id: number; amount: number; name: string; price_include?: boolean }[]>(c, 'account.tax', 'search_read',
+      { args: [[['type_tax_use', '=', 'sale'], ['amount_type', '=', 'percent'], ['active', '=', true]]], kw: { fields: ['amount', 'name', 'price_include'] } });
+    const out: Record<string, string> = {};
+    // per percentage de eerste btw "excl." (niet inbegrepen in de prijs); diensten (S) gaan voor in België
+    for (const t of [...taxes].sort((a, b) => Number(/\bS\b|dienst|service/i.test(b.name)) - Number(/\bS\b|dienst|service/i.test(a.name)))) {
+      const k = `tax${Math.round(t.amount)}`;
+      if (!out[k] && !t.price_include) out[k] = String(t.id);
+    }
+    const tpl = await odooCall<{ res_id: number }[]>(c, 'ir.model.data', 'search_read', { args: [[['module', '=', 'account'], ['name', '=', 'email_template_edi_invoice']]], kw: { fields: ['res_id'] } });
+    if (tpl[0]) out.template = String(tpl[0].res_id);
+    return out;
+  },
+  async contact(c, _a, cu) {
+    const country = await odooCall<{ id: number }[]>(c, 'res.country', 'search_read', { args: [[['code', '=', cu.country]]], kw: { fields: ['id'] } });
+    const r = await odooCall<number | number[]>(c, 'res.partner', 'create', { args: [[{ name: cu.name, email: cu.email || false, phone: cu.phone || false, street: cu.address, zip: cu.postcode, city: cu.city, country_id: country[0]?.id ?? false }]] });
+    return String(Array.isArray(r) ? r[0] : r);
+  },
+  async invoice(c, a, cu, inv, contactId) {
+    const tax = c.extra[`tax${inv.vat}`];
+    if (!tax) throw new BooksError(`Btw-tarief ${inv.vat}% niet gevonden in Odoo.`, 400);
+    const r = await odooCall<number | number[]>(c, 'account.move', 'create', { args: [[{
+      move_type: 'out_invoice', partner_id: Number(contactId), invoice_date: day(inv.at), invoice_date_due: day(inv.due), ref: inv.nr,
+      invoice_line_ids: invoiceRows(a, cu, inv).map((x) => [0, 0, { name: x.description, quantity: 1, price_unit: x.amount, tax_ids: [[6, 0, [Number(tax)]]] }]),
+    }]] });
+    const id = Array.isArray(r) ? r[0] : r;
+    await odooCall(c, 'account.move', 'action_post', { ids: [id] });
+    if (!cu.email || !c.extra.template) return { id: String(id), sent: false };
+    // de standaardmail "Factuur" van Odoo zelf, met de pdf in bijlage
+    await odooCall(c, 'mail.template', 'send_mail', { ids: [Number(c.extra.template)], kw: { res_id: id, force_send: true } });
+    return { id: String(id), sent: true };
+  },
+  async paid(c, id) {
+    const r = await odooCall<{ payment_state: string }[]>(c, 'account.move', 'read', { ids: [Number(id)], kw: { fields: ['payment_state'] } });
+    return ['paid', 'in_payment'].includes(r[0]?.payment_state);
+  },
+};
+
 /* ---------------- Billit (België) ---------------- */
 const billitHost = (e: BooksEnv) => (e.BILLIT_SANDBOX ? { my: 'https://my.sandbox.billit.be', api: 'https://api.sandbox.billit.be' } : { my: 'https://my.billit.be', api: 'https://api.billit.be' });
 const billit: Provider = {
@@ -199,5 +288,6 @@ export function withEnv(p: Provider, env: BooksEnv): Provider {
   return p.id === 'billit' ? { ...p, setup: async (c) => ({ ...(await billitSetup(c)), api: billitHost(env).api }) } : p;
 }
 
-export const PROVIDERS: Provider[] = [teamleader, billit, moneybird];
+// volgorde in de app: wat de vakmannen het meest gebruiken eerst (Boss, 2026-12-03: Odoo en Billit)
+export const PROVIDERS: Provider[] = [odoo, billit, teamleader, moneybird];
 export const providerById = (id: string) => PROVIDERS.find((p) => p.id === id);
