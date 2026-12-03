@@ -5,6 +5,9 @@ import { DeviceStep } from '../components/DeviceStep';
 import { newInboxCode } from '../lib/inbox';
 import { call, cloudOn, owner } from '../sync/cloud';
 import { CrewLogin, OwnerLogin } from './Remote';
+import { demoAccount, demoCustomers } from '../lib/demo';
+
+const DEMO = !!import.meta.env.VITE_DEMO;
 
 // Prijzen en percentages staan op gangbare waarden per vak; de vakman past ze later aan bij Instellingen.
 const STEPS = ['Uw vak', 'Uw bedrijf', 'Meettoestel'];
@@ -15,6 +18,7 @@ export function Onboarding({ onCrew }: { onCrew?: () => void }) {
   const [err, setErr] = useState('');
   const [busy, setBusy] = useState(false);
   const setAccount = useStore((s) => s.setAccount);
+  const replace = useStore((s) => s.replace);
   const [step, setStep] = useState(0);
   const [trade, setTrade] = useState<TradeId | undefined>();
   const [form, setForm] = useState({ name: '', company: '', vat: '', email: '', phone: '', country: 'BE' as Country, service: '' });
@@ -70,6 +74,10 @@ export function Onboarding({ onCrew }: { onCrew?: () => void }) {
             </li>
           ))}
         </ol>
+        {DEMO && <div style={{ display: 'grid', gap: 8, marginTop: 24 }}>
+          <button className="btn primary small" onClick={() => replace(demoAccount(), demoCustomers())}>Demo bekijken met voorbeeldklanten</button>
+          <span className="muted" style={{ fontSize: 12 }}>Slaat de opstart over en vult de app met een voorbeeld-dakdekker.</span>
+        </div>}
         {cloudOn && <div style={{ display: 'grid', gap: 8, marginTop: 24 }}>
           <button className="btn small" onClick={() => setOther('login')}>Ik heb al een account</button>
           <button className="btn small" onClick={() => setOther('crew')}>Ik werk in een ploeg</button>
