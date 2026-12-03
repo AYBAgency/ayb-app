@@ -1,17 +1,22 @@
-import { StrictMode, useState } from 'react';
+import { StrictMode, useEffect, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import './styles.css';
 import App from './App';
 import { Intro } from './components/Intro';
 import { startLaserDetection } from './devices/detect';
+import { useStore } from './store';
 
 startLaserDetection();
+// demo: elke keer opnieuw van bij het begin (animatie, aanmelden, dashboard)
+if (import.meta.env.VITE_DEMO) useStore.getState().reset();
 
 function Root() {
   // bij elke start van de app; niet opnieuw bij herladen binnen dezelfde sessie
   // in de demo altijd tonen, in de app één keer per sessie
   const [intro, setIntro] = useState(() => { try { return !!import.meta.env.VITE_DEMO || !sessionStorage.getItem('ayb-intro'); } catch { return true; } });
   const done = () => { setIntro(false); try { sessionStorage.setItem('ayb-intro', '1'); } catch { /* geen opslag */ } };
+  // "Animatie opnieuw" op het aanmeldscherm
+  useEffect(() => { const f = () => setIntro(true); addEventListener('ayb-intro', f); return () => removeEventListener('ayb-intro', f); }, []);
   return <><App />{intro && <Intro onDone={done} />}</>;
 }
 
