@@ -8,6 +8,8 @@ import type { Invoice } from './lib/invoice';
 import type { CalcInput } from './lib/premies';
 import type { Extra, Shift, Report, Change } from './lib/werf';
 import type { Lang } from './lib/i18n';
+import { applyEvent, type Ev } from './sync/events';
+import { quoteLines } from './lib/stats';
 
 export type Country = 'BE' | 'NL';
 
@@ -45,6 +47,7 @@ export interface Account {
   lang?: Lang; // standaardtaal voor klanten
   accounting?: string; // boekhoudprogramma
   accountantEmail?: string;
+  auto?: { mail?: boolean; sms?: boolean; reminders?: boolean }; // vanzelf versturen (met online account)
   pricesSetAt?: number; // prijzen nagekeken bij Instellingen
   costHour?: number; // loonkost per uur (voor uren en winst)
   createdAt: number;
@@ -89,6 +92,8 @@ interface State {
   updateAccount: (p: Partial<Account>) => void;
   addCustomer: (c: Omit<Customer, 'id' | 'createdAt' | 'status'>) => Customer;
   updateCustomer: (id: string, p: Partial<Customer>) => void;
+  apply: (ev: Ev) => void; // gebeurtenis van de ploeg of de klant
+  replace: (account: Account, customers: Customer[]) => void;
   reset: () => void;
 }
 
@@ -105,6 +110,8 @@ export const useStore = create<State>()(
         return customer;
       },
       updateCustomer: (id, p) => set((s) => ({ customers: s.customers.map((c) => (c.id === id ? { ...c, ...p } : c)) })),
+      apply: (ev) => set((s) => (s.account ? applyEvent({ account: s.account, customers: s.customers }, ev, quoteLines) : s)),
+      replace: (account, customers) => set({ account, customers }),
       reset: () => set({ account: null, customers: [] }),
     }),
     {
@@ -119,6 +126,4 @@ export const useStore = create<State>()(
   ),
 );
 
-export const euro0 = (n: number) => new Intl.NumberFormat('nl-BE', { style: 'currency', currency: 'EUR', maximumFractionDigits: 0 }).format(n);
-export const euro = (n: number) =>
-  new Intl.NumberFormat('nl-BE', { style: 'currency', currency: 'EUR', maximumFractionDigits: n % 1 ? 2 : 0 }).format(n);
+export { euro, euro0 } from './lib/format';

@@ -1,0 +1,32 @@
+name = "ayb-api"
+main = "src/index.ts"
+compatibility_date = "2025-11-01"
+
+# De app zelf (ook voor de klantlink) wordt meegeleverd: alles wat niet /api is.
+[assets]
+directory = "../../dist"
+not_found_handling = "single-page-application"
+run_worker_first = ["/api/*"]
+
+# Database en opslag. De ids vult de opstartstap in (zie README); lokaal maakt wrangler ze vanzelf.
+[[d1_databases]]
+binding = "DB"
+database_name = "ayb"
+database_id = "00000000-0000-0000-0000-000000000000"
+
+[[kv_namespaces]]
+binding = "STATE"
+id = "00000000000000000000000000000000"
+
+# Elke ochtend om 9 uur (Belgische wintertijd): herinneringen voor late facturen.
+[triggers]
+crons = ["0 8 * * *"]
+
+[vars]
+MAIL_FROM = "noreply@ayb.agency"
+
+# Prijslijsten inlezen gebeurt alleen in de app.
+[alias]
+"pdfjs-dist" = "./src/stub.js"
+"pdfjs-dist/build/pdf.worker.min.mjs" = "./src/stub.js"
+"read-excel-file/browser" = "./src/stub.js"

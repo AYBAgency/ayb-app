@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
-import { useStore, type Customer } from '../store';
+import { useStore, type Account, type Customer } from '../store';
+import type { Ev } from '../sync/events';
 import { crewsOf, jobDays, midnight, DAY } from '../lib/planning';
 import { classify, fmtHM, newId, REPORT_LABEL, shiftMinutes, type Shift } from '../lib/werf';
 import { WeatherCard } from '../components/WeatherCard';
@@ -12,12 +13,18 @@ const SR = (window as unknown as { SpeechRecognition?: new () => Rec; webkitSpee
   ?? (window as unknown as { webkitSpeechRecognition?: new () => Rec }).webkitSpeechRecognition;
 
 /** Lichte versie voor de ploeg: werf van vandaag, in- en uitklokken, pauzes en meldingen. Geen prijzen. */
+/** In de app van de vakman ("Bekijk als: Ploeg"). */
 export function Ploeg() {
   const account = useStore((s) => s.account)!;
   const customers = useStore((s) => s.customers);
-  const update = useStore((s) => s.updateCustomer);
+  const apply = useStore((s) => s.apply);
+  return <PloegView account={account} customers={customers} send={apply} />;
+}
+
+/** Wat de ploeg ziet. Met een eigen login (remote) ligt de ploeg vast en gaat alles naar de server. */
+export function PloegView({ account, customers, send, crewFixed, onLogout }: { account: Account; customers: Customer[]; send: (ev: Ev) => void; crewFixed?: string; onLogout?: () => void }) {
   const crews = crewsOf(account);
-  const [crewId, setCrew] = useState(() => { try { return localStorage.getItem('ayb-ploeg') ?? crews[0].id; } catch { return crews[0].id; } });
+  const [crewId, setCrew] = useState(() => { if (crewFixed) return crewFixed; try { return localStorage.getItem('ayb-ploeg') ?? crews[0].id; } catch { return crews[0].id; } });
   const crew = crews.find((c) => c.id === crewId) ?? crews[0];
   const [, tick] = useState(0);
   useEffect(() => { const id = setInterval(() => tick((x) => x + 1), 30000); return () => clearInterval(id); }, []);
@@ -29,14 +36,14 @@ export function Ploeg() {
   const shift = site?.shifts?.find((s) => s.crewId === crew.id && !s.out);
   const paused = !!shift?.pauses.some((p) => !p.end);
 
-  const setShift = (c: Customer, s: Shift) => update(c.id, { shifts: (c.shifts ?? []).some((x) => x.id === s.id) ? c.shifts!.map((x) => (x.id === s.id ? s : x)) : [...(c.shifts ?? []), s] });
+  const setShift = (c: Customer, s: Shift) => send({ t: 'shift', cid: c.id, shift: s });
   const act = {
     in: () => site && !shift && setShift(site, { id: newId(), crewId: crew.id, in: Date.now(), pauses: [] }),
     pause: () => site && shift && !paused && setShift(site, { ...shift, pauses: [...shift.pauses, { start: Date.now() }] }),
     resume: () => site && shift && paused && setShift(site, { ...shift, pauses: shift.pauses.map((p) => (p.end ? p : { ...p, end: Date.now() })) }),
     out: () => site && shift && setShift(site, { ...shift, out: Date.now(), pauses: shift.pauses.map((p) => (p.end ? p : { ...p, end: Date.now() })) }),
   };
-  const report = (text: string) => { if (!site || !text.trim()) return; update(site.id, { reports: [...(site.reports ?? []), { id: newId(), at: Date.now(), crewId: crew.id, kind: classify(text), text: text.trim() }] }); };
+  const report = (text: string) => { if (!site || !text.trim()) return; send({ t: 'report', cid: site.id, report: { id: newId(), at: Date.now(), crewId: crew.id, kind: classify(text), text: text.trim() } }); };
 
   /** Ingesproken tekst: eerst kijken of het een opdracht is, anders is het een melding. */
   const said = (raw: string) => {
@@ -58,7 +65,7 @@ export function Ploeg() {
     <div className="portal">
       <header className="portal-top">
         <div className="brand">A Y B <small>Ploeg</small></div>
-        <ViewAs />
+        {onLogout ? <button className="btn small" onClick={onLogout}>Afmelden</button> : <ViewAs />}
       </header>
       <main className="portal-main">
         <div className="row" style={{ justifyContent: 'space-between', flexWrap: 'wrap', gap: 10 }}>
@@ -67,7 +74,7 @@ export function Ploeg() {
             <h1>Goeiedag, <em>{crew.name}</em></h1>
             {crew.members && <span className="muted">{crew.members}</span>}
           </div>
-          {crews.length > 1 && <select className="input" style={{ maxWidth: 200 }} value={crew.id} onChange={(e) => { setCrew(e.target.value); try { localStorage.setItem('ayb-ploeg', e.target.value); } catch { /* */ } }}>{crews.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}</select>}
+          {!crewFixed && crews.length > 1 && <select className="input" style={{ maxWidth: 200 }} value={crew.id} onChange={(e) => { setCrew(e.target.value); try { localStorage.setItem('ayb-ploeg', e.target.value); } catch { /* */ } }}>{crews.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}</select>}
         </div>
 
         {!site ? <div className="empty">Geen werf gepland voor {crew.name}. De planning komt van {account.name}.</div> : <>

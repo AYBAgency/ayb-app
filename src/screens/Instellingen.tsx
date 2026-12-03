@@ -6,6 +6,7 @@ import { DeviceStep } from '../components/DeviceStep';
 import { payDays } from '../lib/invoice';
 import { crewsOf } from '../lib/planning';
 import { LANGS, type Lang } from '../lib/i18n';
+import { call, cloudOn, owner } from '../sync/cloud';
 
 export function Instellingen() {
   const account = useStore((s) => s.account)!;
@@ -102,11 +103,40 @@ export function Instellingen() {
         <button className="btn small" style={{ justifySelf: 'start' }} onClick={() => { const all = crewsOf(account); set({ crews: [...all, { id: crypto.randomUUID(), name: `Ploeg ${all.length + 1}`, members: '' }] }); }}>Ploeg toevoegen</button>
       </div>
 
+      {cloudOn && owner.get() && <CrewPins />}
+
       <div className="lbl">Meettoestellen</div>
       {devices
         ? <DeviceStep trade={trade} value={account.deviceId} onChange={(id) => set({ deviceId: id })} />
         : <button className="btn" style={{ justifySelf: 'start' }} onClick={() => setDevices(true)}>Toestellen kiezen en verbinden</button>}
       {saved && <div className="toast">Opgeslagen</div>}
     </section>
+  );
+}
+
+/** Pincode per ploeg: daarmee meldt de ploeg zich aan in de app (met de bedrijfscode). */
+function CrewPins() {
+  const account = useStore((s) => s.account)!;
+  const sess = owner.get()!;
+  const [pins, setPins] = useState<Record<string, string>>({});
+  const [has, setHas] = useState<string[] | null>(null);
+  const [msg, setMsg] = useState('');
+  useEffect(() => { call<{ withPin: string[] }>('/crews', { token: sess.token }).then((r) => setHas(r.withPin), () => setHas([])); }, [sess.token]);
+  const save = async () => {
+    try { const r = await call<{ withPin: string[] }>('/crews', { method: 'PUT', body: { crews: Object.entries(pins).map(([id, pin]) => ({ id, pin })) }, token: sess.token }); setHas(r.withPin); setPins({}); setMsg('Pincodes bewaard.'); }
+    catch (e) { setMsg((e as Error).message); }
+  };
+  return (
+    <div className="card" style={{ display: 'grid', gap: 10 }}>
+      <div className="lbl" style={{ margin: 0 }}>Aanmelden voor de ploeg</div>
+      <p className="muted" style={{ margin: 0, fontSize: 13 }}>Elke ploeg installeert de AYB-app, tikt op "Ik werk in een ploeg" en vult de bedrijfscode <b className="mono" style={{ color: 'var(--accent)' }}>{sess.code}</b> en de pincode van de ploeg in. De ploeg ziet alleen haar eigen werven, zonder prijzen.</p>
+      {crewsOf(account).map((c) => (
+        <div key={c.id} className="row" style={{ gap: 8, flexWrap: 'wrap' }}>
+          <span style={{ minWidth: 120 }}>{c.name}</span>
+          <input className="input mono" style={{ maxWidth: 140 }} inputMode="numeric" placeholder={has?.includes(c.id) ? '•••• (ingesteld)' : 'Nieuwe pincode'} value={pins[c.id] ?? ''} onChange={(e) => setPins({ ...pins, [c.id]: e.target.value.replace(/\D/g, '').slice(0, 8) })} />
+          {has?.includes(c.id) && <span className="tag st-getekend">Pincode ingesteld</span>}
+        </div>))}
+      <div className="row" style={{ gap: 10 }}><button className="btn small primary" disabled={!Object.values(pins).some((p) => p.length >= 4)} onClick={save}>Pincodes bewaren</button>{msg && <span className="muted">{msg}</span>}</div>
+    </div>
   );
 }

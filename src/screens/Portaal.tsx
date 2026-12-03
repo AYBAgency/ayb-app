@@ -1,11 +1,12 @@
 import { useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
-import { useStore, euro, type Customer } from '../store';
+import { useStore, euro, type Account, type Customer } from '../store';
+import type { Ev } from '../sync/events';
 import { CATALOG } from '../data/catalog';
 import { quantities, totals } from '../lib/quote';
 import { quoteLines } from '../lib/stats';
-import { extraTotal, newId, signExtra } from '../lib/werf';
-import { invoiceState, ogm, signQuote } from '../lib/invoice';
+import { extraTotal, newId } from '../lib/werf';
+import { invoiceState, ogm } from '../lib/invoice';
 import { jobDays, jobEnd, midnight } from '../lib/planning';
 import { dateL, LANGS, langOf, term, translator, unit, type Lang } from '../lib/i18n';
 import { fmtM } from '../lib/survey';
@@ -15,20 +16,25 @@ import { ViewAs } from '../components/ViewAs';
 type Tab = 'status' | 'offerte' | 'aanpassen' | 'meerwerk' | 'facturen';
 
 /** Klantenpagina: wat de klant via zijn link ziet. Geen leveranciers, geen marges. */
+/** In de app van de vakman ("Bekijk als: Klant"). */
 export function Portaal() {
   const { id } = useParams();
   const account = useStore((s) => s.account)!;
-  const customers = useStore((s) => s.customers);
-  const update = useStore((s) => s.updateCustomer);
-  const c = customers.find((x) => x.id === id);
+  const c = useStore((s) => s.customers.find((x) => x.id === id));
+  const apply = useStore((s) => s.apply);
+  if (!c) return <PortaalKies />;
+  return <PortaalView account={account} c={c} send={apply} />;
+}
+
+/** Wat de klant ziet. send() stuurt elke actie als gebeurtenis: lokaal of naar de server (klantlink). */
+export function PortaalView({ account, c, send, remote }: { account: Account; c: Customer; send: (ev: Ev) => void; remote?: boolean }) {
   const [tab, setTab] = useState<Tab>('status');
   const [sign, setSign] = useState<'offerte' | string | null>(null);
 
-  if (!c) return <PortaalKies />;
   const lang = langOf(account, c);
   const T = translator(lang);
   const signed = !!c.quote?.signedAt;
-  const lines = c.quote ? quoteLines(account, c) : [];
+  const lines = c.quote ? (remote ? c.quote.lines : quoteLines(account, c)) : [];
   const t = c.quote ? totals(lines, c.quote.vat, account.deposit) : null;
   const extras = c.extras ?? [];
   const xl = (l: string) => (l.startsWith('Aanpassing: ') ? `${T('Aanpassing')}: ${l.slice(12).split(', ').map((x) => term(lang, x)).join(', ')}` : l);
@@ -42,7 +48,7 @@ export function Portaal() {
     <div className="portal">
       <header className="portal-top">
         <div className="brand">{account.company}</div>
-        <ViewAs />
+        {!remote && <ViewAs />}
       </header>
       <main className="portal-main">
         <div className="row" style={{ justifyContent: 'space-between', flexWrap: 'wrap', gap: 10 }}>
@@ -50,13 +56,13 @@ export function Portaal() {
             <div className="lbl">{T('Uw werf')} · {c.address}, {c.city}</div>
             <h1>{T('Dag')} <em>{c.name}</em></h1>
           </div>
-          <select className="input" style={{ maxWidth: 160 }} value={lang} onChange={(e) => update(c.id, { lang: e.target.value as Lang })} aria-label="Taal">
+          <select className="input" style={{ maxWidth: 160 }} value={lang} onChange={(e) => send({ t: 'lang', cid: c.id, lang: e.target.value as Lang })} aria-label="Taal">
             {(Object.keys(LANGS) as Lang[]).map((l) => <option key={l} value={l}>{LANGS[l]}</option>)}
           </select>
         </div>
         <nav className="ptabs">{tabs.map(([k, label, n]) => <button key={k} className={tab === k ? 'on' : ''} onClick={() => setTab(k)}>{label}{n ? <em className="cnt">{n}</em> : null}</button>)}</nav>
 
-        {tab === 'status' && <Status c={c} lang={lang} go={setTab} />}
+        {tab === 'status' && <Status account={account} c={c} lang={lang} go={setTab} send={send} />}
 
         {tab === 'offerte' && c.quote && t && (
           <div className="card" style={{ display: 'grid', gap: 12 }}>
@@ -78,7 +84,7 @@ export function Portaal() {
           </div>
         )}
 
-        {tab === 'aanpassen' && <Aanpassen c={c} lang={lang} />}
+        {tab === 'aanpassen' && <Aanpassen account={account} c={c} lang={lang} send={send} />}
 
         {tab === 'meerwerk' && (
           <div className="rl">{extras.map((e) => (
@@ -87,7 +93,7 @@ export function Portaal() {
               <div><b>{xl(e.label)}</b><small>{e.qty} {unit(lang, e.unit)} × {euro(e.price)} = {euro(extraTotal(e))} {T('excl. btw')}{e.note ? ` · ${e.note}` : ''}</small></div>
               <div className="row" style={{ gap: 6, justifyContent: 'flex-end' }}>
                 {!e.signedAt && !e.declinedAt && <>
-                  <button className="btn small" onClick={() => update(c.id, { extras: extras.map((x) => (x.id === e.id ? { ...x, declinedAt: Date.now() } : x)) })}>{T('Liever niet')}</button>
+                  <button className="btn small" onClick={() => send({ t: 'decline-extra', cid: c.id, extraId: e.id })}>{T('Liever niet')}</button>
                   <button className="btn small primary" onClick={() => setSign(e.id)}>{T('Goedkeuren en tekenen')}</button></>}
               </div>
             </div>))}</div>
@@ -112,19 +118,17 @@ export function Portaal() {
       {sign === 'offerte' && c.quote && t && (
         <SignModal lang={lang} eyebrow={`${T('Offerte')} ${c.quote.nr} · ${euro(t.incl)} ${T('incl. btw')}`} title={T('Handtekening voor akkoord')} defaultName={c.name}
           agreeText={T('Ik ga akkoord met deze offerte en de algemene voorwaarden, en met een voorschot van {p}% ({b}).', { p: account.deposit, b: euro(t.deposit) })}
-          onClose={() => setSign(null)} onSign={(n, s) => { update(c.id, signQuote(account, customers, c, lines, n, s)); setSign(null); }} />
+          onClose={() => setSign(null)} onSign={(n, s) => { send({ t: 'sign-quote', cid: c.id, name: n, sig: s }); setSign(null); }} />
       )}
       {sign && sign !== 'offerte' && (() => { const e = extras.find((x) => x.id === sign)!; return (
         <SignModal lang={lang} eyebrow={T('Meerwerk')} title={xl(e.label)} defaultName={c.quote?.signerName ?? c.name}
           agreeText={T('Ik ga akkoord met dit meerwerk van {b} excl. btw. Het komt op de eindfactuur.', { b: euro(extraTotal(e)) })}
-          onClose={() => setSign(null)} onSign={(n, s) => { update(c.id, signExtra(c, e.id, n, s)); setSign(null); }} />); })()}
+          onClose={() => setSign(null)} onSign={(n, s) => { send({ t: 'sign-extra', cid: c.id, extraId: e.id, name: n, sig: s }); setSign(null); }} />); })()}
     </div>
   );
 }
 
-function Status({ c, lang, go }: { c: Customer; lang: Lang; go: (t: Tab) => void }) {
-  const account = useStore((s) => s.account)!;
-  const update = useStore((s) => s.updateCustomer);
+function Status({ account, c, lang, go, send }: { account: Account; c: Customer; lang: Lang; go: (t: Tab) => void; send: (ev: Ev) => void }) {
   const T = translator(lang);
   const j = c.job, today = midnight(Date.now());
   const dep = c.invoices?.find((i) => i.kind === 'voorschot'), fin = c.invoices?.find((i) => i.kind === 'eind');
@@ -143,7 +147,7 @@ function Status({ c, lang, go }: { c: Customer; lang: Lang; go: (t: Tab) => void
       <div className="card" style={{ display: 'grid', gap: 10 }}>
         <div className="lbl" style={{ margin: 0 }}>{T('Hoe houden we u op de hoogte?')}</div>
         <div className="seg" style={{ justifySelf: 'start', flexWrap: 'wrap' }}>
-          {([['alles', T('Alles')], ['belangrijk', T('Alleen het belangrijke')], ['sms', T('Liever sms')]] as const).map(([k, l]) => <button key={k} className={n === k ? 'on' : ''} onClick={() => update(c.id, { notify: k })}>{l}</button>)}
+          {([['alles', T('Alles')], ['belangrijk', T('Alleen het belangrijke')], ['sms', T('Liever sms')]] as const).map(([k, l]) => <button key={k} className={n === k ? 'on' : ''} onClick={() => send({ t: 'notify', cid: c.id, notify: k })}>{l}</button>)}
         </div>
         <span className="muted" style={{ fontSize: 13 }}>{T('Belangrijk is: de offerte, de startdatum, het einde van de werken, de eindfactuur en het onderhoud na een jaar.')}</span>
       </div>
@@ -158,9 +162,7 @@ function Status({ c, lang, go }: { c: Customer; lang: Lang; go: (t: Tab) => void
   );
 }
 
-function Aanpassen({ c, lang }: { c: Customer; lang: Lang }) {
-  const account = useStore((s) => s.account)!;
-  const update = useStore((s) => s.updateCustomer);
+function Aanpassen({ account, c, lang, send: emit }: { account: Account; c: Customer; lang: Lang; send: (ev: Ev) => void }) {
   const T = translator(lang);
   const q = quantities(c.survey);
   const groups = CATALOG[account.trade].filter((g) => q[g.basis] > 0);
@@ -168,7 +170,7 @@ function Aanpassen({ c, lang }: { c: Customer; lang: Lang }) {
   const [note, setNote] = useState('');
   const [sent, setSent] = useState(false);
   const changed = Object.fromEntries(Object.entries(pick).filter(([g, o]) => c.wishes?.[g] !== o));
-  const send = () => { update(c.id, { changes: [...(c.changes ?? []), { id: newId(), at: Date.now(), wishes: changed, note: note.trim() }] }); setPick({}); setNote(''); setSent(true); };
+  const send = () => { emit({ t: 'change', cid: c.id, change: { id: newId(), at: Date.now(), wishes: changed, note: note.trim() } }); setPick({}); setNote(''); setSent(true); };
   const past = [...(c.changes ?? [])].reverse();
   return (
     <div style={{ display: 'grid', gap: 14 }}>
