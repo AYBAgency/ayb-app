@@ -63,6 +63,7 @@ export function Welkom({ onCrew }: { onCrew: () => void }) {
         <div className="welkom-extra">
           {cloudOn && <button className="linkbtn" onClick={() => setMode('ploeg')}>Ik werk in een ploeg</button>}
           {DEMO && <button className="linkbtn" onClick={() => replace(demoAccount(), demoCustomers())}>Demo bekijken met voorbeeldklanten</button>}
+          <button className="linkbtn" onClick={() => dispatchEvent(new Event('ayb-intro'))}>Animatie opnieuw</button>
         </div>
       </section>
     </div>
