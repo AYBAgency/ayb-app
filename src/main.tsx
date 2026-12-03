@@ -9,7 +9,8 @@ startLaserDetection();
 
 function Root() {
   // bij elke start van de app; niet opnieuw bij herladen binnen dezelfde sessie
-  const [intro, setIntro] = useState(() => { try { return !sessionStorage.getItem('ayb-intro'); } catch { return true; } });
+  // in de demo altijd tonen, in de app één keer per sessie
+  const [intro, setIntro] = useState(() => { try { return !!import.meta.env.VITE_DEMO || !sessionStorage.getItem('ayb-intro'); } catch { return true; } });
   const done = () => { setIntro(false); try { sessionStorage.setItem('ayb-intro', '1'); } catch { /* geen opslag */ } };
   return <><App />{intro && <Intro onDone={done} />}</>;
 }
