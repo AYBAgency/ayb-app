@@ -201,7 +201,8 @@ function Aanpassen({ account, c, lang, send: emit }: { account: Account; c: Cust
 
 /** Voor de vakman: kies welke klantenpagina u wil bekijken. */
 function PortaalKies() {
-  const customers = useStore((s) => s.customers.filter((c) => c.quote));
+  const all = useStore((s) => s.customers);
+  const customers = all.filter((c) => c.quote);
   return (
     <div className="portal">
       <header className="portal-top"><div className="brand">A Y B <small>Klant</small></div><ViewAs /></header>
