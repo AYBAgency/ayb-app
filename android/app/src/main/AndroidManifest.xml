@@ -52,9 +52,6 @@
     <!-- Inspreken: maten, wensen en notities -->
     <uses-permission android:name="android.permission.RECORD_AUDIO" />
     <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS" />
-    <!-- Camera: ruimtes en meetmarkers herkennen (geen foto's) -->
-    <uses-permission android:name="android.permission.CAMERA" />
-    <uses-feature android:name="android.hardware.camera" android:required="false" />
     <queries>
         <intent>
             <action android:name="android.speech.RecognitionService" />

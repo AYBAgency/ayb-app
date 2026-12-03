@@ -4,7 +4,7 @@ import { useStore, type Country } from '../store';
 import { DeviceStep } from '../components/DeviceStep';
 import { newInboxCode } from '../lib/inbox';
 import { call, cloudOn, owner } from '../sync/cloud';
-import { askCamera, askMicrophone, setMicMuted, type Perm } from '../lib/speech';
+import { askMicrophone, setMicMuted, type Perm } from '../lib/speech';
 
 
 // Prijzen en percentages staan op gangbare waarden per vak; de vakman past ze later aan bij Instellingen.
@@ -23,13 +23,12 @@ export function Onboarding({ onBack }: { onBack?: () => void }) {
   const [rates, setRates] = useState<LabourRate[]>([]);
   const marginMaterial = 25, marginLabour = 0, deposit = 30, travel = 45;
   const [deviceId, setDeviceId] = useState('sim-laser');
-  const [perm, setPerm] = useState<{ mic?: Perm; cam?: Perm; asking?: boolean }>({});
+  const [perm, setPerm] = useState<{ mic?: Perm; asking?: boolean }>({});
   const askAll = async () => {
     setPerm({ asking: true });
     const mic = await askMicrophone();
-    const cam = await askCamera();
     if (mic === 'granted') setMicMuted(false);
-    setPerm({ mic, cam });
+    setPerm({ mic });
   };
 
   const t = tradeById(trade);
@@ -133,10 +132,10 @@ export function Onboarding({ onBack }: { onBack?: () => void }) {
         {step === 3 && (
           <>
             <div><div className="eyebrow">Stap 4 van 4</div><h1>Toestemming</h1>
-              <p className="muted">AYB vraagt één keer toegang tot de microfoon en de camera. Zo kan u tijdens het meten gewoon spreken: zeg de maat en ze staat erin, zonder te typen.</p></div>
+              <p className="muted">AYB vraagt één keer toegang tot de microfoon. Zo kan u tijdens het meten gewoon spreken: zeg de maat en ze staat erin, zonder te typen.</p></div>
             <div className="perm-list">
               {([['mic', '🎙️', 'Microfoon', 'Maten, wensen en afspraken inspreken. Bij het meten luistert AYB vanzelf; u kan de microfoon altijd uitzetten.'],
-                ['cam', '📷', 'Camera', "Ruimtes en meetmarkers herkennen bij het scannen. AYB neemt geen foto's."]] as const).map(([k, icon, title, sub]) => {
+] as const).map(([k, icon, title, sub]) => {
                 const v = perm[k];
                 return (
                   <div key={k} className="perm">
@@ -149,8 +148,8 @@ export function Onboarding({ onBack }: { onBack?: () => void }) {
               })}
             </div>
             {!perm.mic && <button className="btn primary" disabled={perm.asking} onClick={askAll}>Toestemming geven</button>}
-            {(perm.mic === 'denied' || perm.cam === 'denied') && <span className="muted" style={{ fontSize: 13 }}>Geweigerd? U kan het later aanzetten bij de instellingen van de tablet, onder AYB.</span>}
-            {(perm.mic === 'unavailable' || perm.cam === 'unavailable') && <span className="muted" style={{ fontSize: 13 }}>{import.meta.env.VITE_DEMO ? 'In deze preview kan de app dit niet vragen. In de app op de tablet verschijnt hier de vraag van de tablet zelf.' : 'Dit toestel gaf geen toegang. U kan wel gewoon typen.'}</span>}
+            {perm.mic === 'denied' && <span className="muted" style={{ fontSize: 13 }}>Geweigerd? U kan het later aanzetten bij de instellingen van de tablet, onder AYB.</span>}
+            {perm.mic === 'unavailable' && <span className="muted" style={{ fontSize: 13 }}>{import.meta.env.VITE_DEMO ? 'In deze preview kan de app dit niet vragen. In de app op de tablet verschijnt hier de vraag van de tablet zelf.' : 'Dit toestel gaf geen toegang. U kan wel gewoon typen.'}</span>}
           </>
         )}
 

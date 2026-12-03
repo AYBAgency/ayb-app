@@ -6,8 +6,6 @@
 	<string>AYB gebruikt Bluetooth om uw laser te herkennen zodra hij aanstaat en metingen rechtstreeks te ontvangen.</string>
 	<key>NSMicrophoneUsageDescription</key>
 	<string>AYB gebruikt de microfoon zodat u maten, wensen en notities kan inspreken in plaats van typen.</string>
-	<key>NSCameraUsageDescription</key>
-	<string>AYB gebruikt de camera om ruimtes en meetmarkers te herkennen. AYB neemt geen foto's.</string>
 	<key>NSSpeechRecognitionUsageDescription</key>
 	<string>AYB zet wat u inspreekt om in tekst en maten.</string>
   <key>CAPACITOR_DEBUG</key>

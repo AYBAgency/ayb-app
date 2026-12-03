@@ -213,10 +213,10 @@ const round = (n: number) => (isFinite(n) && n > 0 ? Math.round(n * 1000) / 1000
 
 export type Perm = 'granted' | 'denied' | 'unavailable';
 
-async function media(kind: 'audio' | 'video'): Promise<Perm> {
+async function media(kind: 'audio'): Promise<Perm> {
   if (!navigator.mediaDevices?.getUserMedia) return 'unavailable';
   try {
-    const s = await navigator.mediaDevices.getUserMedia(kind === 'audio' ? { audio: true } : { video: true });
+    const s = await navigator.mediaDevices.getUserMedia({ audio: kind === 'audio' });
     s.getTracks().forEach((t) => t.stop()); // alleen toestemming vragen, niets opnemen
     return 'granted';
   } catch (e) {
@@ -235,9 +235,6 @@ export async function askMicrophone(): Promise<Perm> {
   }
   return media('audio');
 }
-
-/** Camera (voor scannen en markers; AYB neemt geen foto's). */
-export function askCamera(): Promise<Perm> { return media('video'); }
 
 /* ---------- Altijd luisteren tijdens het meten ---------- */
 const MUTE_KEY = 'ayb-mic-uit';
