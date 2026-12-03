@@ -144,7 +144,8 @@ async function syncBooks(env: Env, company: string, origin = '', checkPaid = fal
     }
     if (row.error) await env.DB.prepare('UPDATE books SET error = NULL WHERE company = ?').bind(company).run();
   } catch (e) {
-    await env.DB.prepare('UPDATE books SET error = ? WHERE company = ?').bind((e as Error).message.slice(0, 300), company).run();
+    const msg = (e as BooksError).status === 401 ? 'De sleutel of toegang werkt niet meer (misschien verlopen). Koppel opnieuw bij Instellingen.' : (e as Error).message;
+    await env.DB.prepare('UPDATE books SET error = ? WHERE company = ?').bind(msg.slice(0, 300), company).run();
   }
 }
 
@@ -318,7 +319,7 @@ async function api(req: Request, env: Env, url: URL, ctx: ExecutionContext): Pro
       const n = (k: string) => results.find((r) => r.state === k)?.n ?? 0;
       connected = { id: row.provider, name: providerById(row.provider)?.name ?? row.provider, since: row.since, error: row.error ?? undefined, sent: n('sent') + n('paid'), paid: n('paid') };
     }
-    return json({ providers: PROVIDERS.map((p) => ({ id: p.id, name: p.name, countries: p.countries, ready: !!p.creds(env) && !!env.BOOKS_KEY })), connected });
+    return json({ providers: PROVIDERS.map((p) => ({ id: p.id, name: p.name, countries: p.countries, kind: p.kind ?? 'oauth', ready: !!p.creds(env) && !!env.BOOKS_KEY })), connected });
   }
   const start = path.match(/^\/books\/(\w+)\/start$/);
   if (start && req.method === 'POST') {
@@ -328,6 +329,18 @@ async function api(req: Request, env: Env, url: URL, ctx: ExecutionContext): Pro
     const st = random(18);
     await env.STATE.put(`oauth:${st}`, me.company, { expirationTtl: 900 });
     return json({ url: withEnv(p, env).authUrl(env, st, redirectFor(url.origin, p.id)) });
+  }
+  const key = path.match(/^\/books\/(\w+)\/key$/);
+  if (key && req.method === 'POST') {
+    const p = providerById(key[1]);
+    if (!p?.connectKey) return fail('Dit programma koppelt u niet met een sleutel.', 400);
+    const b = await body<{ url: string; db?: string; login: string; key: string }>();
+    if (!b.url || !b.key) return fail('Vul het adres en de sleutel in.');
+    await aesKey(env);
+    const c = await p.connectKey(b);
+    c.extra = { ...c.extra, ...(await p.setup(c)) };
+    await env.DB.prepare('INSERT OR REPLACE INTO books (company, provider, data, since, error) VALUES (?, ?, ?, ?, NULL)').bind(me.company, p.id, await seal(env, c), Date.now()).run();
+    return json({ ok: true });
   }
   if (path === '/books' && req.method === 'DELETE') {
     await env.DB.prepare('DELETE FROM books WHERE company = ?').bind(me.company).run();
