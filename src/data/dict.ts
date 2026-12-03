@@ -51,6 +51,7 @@ export const DICT: Record<string, [string, string, string]> = {
   'Verstuurd. U krijgt snel een voorstel.': ['Envoyé. Vous recevrez bientôt une proposition.', 'Sent. You will receive a proposal soon.', 'Gesendet. Sie erhalten bald einen Vorschlag.'],
   'Vervallen': ['Échue', 'Overdue', 'Überfällig'],
   'Voorschot bij akkoord ({p}%)': ['Acompte à la signature ({p} %)', 'Deposit on approval ({p}%)', 'Anzahlung bei Auftrag ({p} %)'],
+  'Afspraken': ['Accords', 'Agreements', 'Vereinbarungen'],
   'Voorschotfactuur': ["Facture d'acompte", 'Deposit invoice', 'Anzahlungsrechnung'],
   'Voorstel klaar': ['Proposition prête', 'Proposal ready', 'Vorschlag bereit'],
   'Vragen? Bel {n} op {p} of mail naar {e}.': ['Des questions ? Appelez {n} au {p} ou écrivez à {e}.', 'Questions? Call {n} on {p} or email {e}.', 'Fragen? Rufen Sie {n} unter {p} an oder schreiben Sie an {e}.'],

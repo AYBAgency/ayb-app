@@ -5,7 +5,7 @@ import { tradeById } from '../data/trades';
 import { DEVICES, KIND_LABEL } from '../devices/registry';
 import { geocode, aerialUrl, aerialSource } from '../lib/geo';
 
-type Phase = 'zoeken' | 'inzoomen' | 'klaar' | 'niet-gevonden';
+type Phase = 'zoeken' | 'inzoomen' | 'klaar' | 'niet-gevonden' | 'geen-net';
 const WIDE = 600; // m op de grond
 const CLOSE = 80;
 
@@ -31,7 +31,7 @@ export function Werf() {
     geocode(`${customer.address}, ${customer.postcode} ${customer.city}`, customer.country).then((p) => {
       if (stop) return;
       if (p) updateCustomer(customer.id, p); else setPhase('niet-gevonden');
-    });
+    }, () => { if (!stop) setPhase('geen-net'); });
     return () => { stop = true; };
   }, [customer, pos, updateCustomer]);
 
@@ -74,17 +74,24 @@ export function Werf() {
           {pos && (
             <>
               <img className="wide" src={aerialUrl(pos, customer.country, WIDE, 768)} alt="" onLoad={() => setLoaded((l) => ({ ...l, wide: true }))}
-                onError={() => setPhase('niet-gevonden')} style={{ transform: `scale(${zoom})`, opacity: phase === 'klaar' && loaded.close ? 0 : 1 }} />
+                onError={() => setPhase('geen-net')} style={{ transform: `scale(${zoom})`, opacity: phase === 'klaar' && loaded.close ? 0 : 1 }} />
               <img className="close" src={aerialUrl(pos, customer.country, CLOSE, 1024)} alt="Luchtfoto"
                 onLoad={() => setLoaded((l) => ({ ...l, close: true }))} style={{ opacity: phase === 'klaar' && loaded.close ? 1 : 0 }} />
             </>
           )}
-          {(phase === 'zoeken' || (pos && !loaded.wide && phase !== 'niet-gevonden')) && (
+          {(phase === 'zoeken' || (pos && !loaded.wide && phase !== 'niet-gevonden' && phase !== 'geen-net')) && (
             <div className="aerial-msg"><div className="globe-mini" /><span>Adres zoeken op de kaart…</span></div>
           )}
           {phase === 'niet-gevonden' && (
             <div className="aerial-msg"><span>Geen luchtfoto gevonden voor dit adres.</span>
               <span className="muted" style={{ fontSize: 13 }}>Voorlopig werkt dit voor Vlaanderen en Nederland. Wallonië en Brussel volgen. U kan wel gewoon meten.</span></div>
+          )}
+          {phase === 'geen-net' && (
+            <div className="aerial-msg">{import.meta.env.VITE_DEMO
+              ? <><span>In deze preview kan de luchtfoto niet laden.</span>
+                  <span className="muted" style={{ fontSize: 13 }}>De preview mag geen kaartdiensten van buitenaf bereiken. In de app op de tablet en op de website verschijnt hier de echte luchtfoto. U kan wel gewoon verder met meten.</span></>
+              : <><span>De luchtfoto kan nu niet laden.</span>
+                  <span className="muted" style={{ fontSize: 13 }}>Geen verbinding met de kaartdienst. Kijk uw internet na; u kan wel gewoon meten.</span></>}</div>
           )}
           {phase === 'klaar' && (
             <>

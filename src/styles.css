@@ -198,6 +198,10 @@ select.input { appearance: none; }
 .sheet-label { font: 500 10px/1.4 var(--mono); letter-spacing: .14em; text-transform: uppercase; color: #8A6A2E; }
 .sheet-to { display: grid; gap: 2px; }
 .sheet-intro { margin: 0; color: #4a5263; }
+.sheet-note { margin: 0; color: #4a5263; white-space: pre-wrap; border-left: 3px solid #C8A56B; padding-left: 10px; }
+.mic-wrap { display: inline-flex; flex-direction: column; gap: 4px; align-items: flex-start; }
+.mic-err { color: var(--bad); font-size: 12px; }
+.note-box { display: grid; gap: 8px; }
 .sheet table { width: 100%; border-collapse: collapse; }
 .sheet th { text-align: left; font: 500 10px var(--mono); letter-spacing: .12em; text-transform: uppercase; color: #5b6170; padding: 8px 6px; border-bottom: 1px solid #ddd8cc; }
 .sheet td { padding: 10px 6px; border-bottom: 1px solid #ece7dc; vertical-align: top; }
@@ -459,3 +463,10 @@ h1 em { text-transform: uppercase; }
   .welkom-brand ul { display: none; }
   .welkom-form { margin: 0 auto; padding: 32px 24px 48px; justify-content: flex-start; }
 }
+
+.perm-list { display: grid; gap: 10px; }
+.perm { display: grid; grid-template-columns: auto 1fr auto; gap: 14px; align-items: center; padding: 14px 16px; border: 1px solid var(--line2); background: var(--panel, transparent); }
+.perm-icon { font-size: 24px; }
+.tag.bad { color: var(--bad); border-color: var(--bad); }
+.mic-live { display: inline-flex; align-items: center; gap: 8px; }
+.mic-dot { width: 9px; height: 9px; border-radius: 50%; background: var(--bad); animation: pulse 1.2s infinite; }
