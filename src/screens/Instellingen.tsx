@@ -7,6 +7,7 @@ import { payDays } from '../lib/invoice';
 import { crewsOf } from '../lib/planning';
 import { LANGS, type Lang } from '../lib/i18n';
 import { call, cloudOn, owner } from '../sync/cloud';
+import { BooksCard } from '../components/BooksCard';
 
 export function Instellingen() {
   const account = useStore((s) => s.account)!;
@@ -84,7 +85,10 @@ export function Instellingen() {
         <label className="field"><span>Betaaltermijn (dagen)</span><input className="input mono" type="number" value={payDays(account)} onChange={num('paymentDays')} /></label>
         <label className="field"><span>Rekeningnummer (IBAN)</span><input className="input mono" value={account.iban ?? ''} onChange={txt('iban')} placeholder={account.country === 'BE' ? 'BE00 0000 0000 0000' : 'NL00 BANK 0000 0000 00'} /></label>
       </div>
-      <p className="muted" style={{ margin: 0, fontSize: 13 }}>Herinneringen voor late betalingen stelt u in onder <Link to="/betalingen">Betalingen</Link>. Koppelen met uw boekhoudprogramma (Teamleader, Exact, Yuki, Octopus) volgt later.</p>
+      {account.books
+        ? <p className="muted" style={{ margin: 0, fontSize: 13 }}>Facturen en herinneringen vertrekken uit {account.books.name}. De herinneringen stelt u daar in.</p>
+        : <p className="muted" style={{ margin: 0, fontSize: 13 }}>Herinneringen voor late betalingen stelt u in onder <Link to="/betalingen">Betalingen</Link>.</p>}
+      <BooksCard />
 
       <div className="lbl">Planning en opvolging</div>
       <div className="grid3">

@@ -39,19 +39,6 @@ export async function customerLink(customer: string) {
   return linkUrl(token);
 }
 
-/** Mail of sms via de server. Geeft false als dat niet lukt (dan opent de app het eigen mail- of sms-programma). */
-export async function sendVia(kind: 'mail' | 'sms', to: string, body: string, subject?: string) {
-  const s = owner.get();
-  if (!s || !to) return false;
-  try { await call('/send', { body: { kind, to, subject, body }, token: s.token }); return true; } catch { return false; }
-}
-export function parseHref(href: string): { kind: 'mail' | 'sms'; to: string; subject: string; body: string } | null {
-  const m = href.match(/^(mailto|sms):([^?]*)\??(.*)$/);
-  if (!m) return null;
-  const p = new URLSearchParams(m[3].replace(/^&/, ''));
-  return { kind: m[1] === 'sms' ? 'sms' : 'mail', to: decodeURIComponent(m[2]), subject: p.get('subject') ?? '', body: p.get('body') ?? '' };
-}
-
 /* ---------- ploeg: wachtrij voor als er geen internet is ---------- */
 const QK = 'ayb-crew-queue';
 export const crewQueue = { all: () => read<Ev[]>(QK) ?? [], push: (e: Ev) => write(QK, [...(read<Ev[]>(QK) ?? []), e]), set: (l: Ev[]) => write(QK, l) };

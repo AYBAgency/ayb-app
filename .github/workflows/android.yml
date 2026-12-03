@@ -29,12 +29,15 @@ jobs:
         if: github.ref == 'refs/heads/main' && env.CLOUDFLARE_API_TOKEN != ''
         env:
           API_URL: ${{ vars.API_URL }}
-          RESEND_KEY: ${{ secrets.RESEND_KEY }}
-          TWILIO_SID: ${{ secrets.TWILIO_SID }}
-          TWILIO_TOKEN: ${{ secrets.TWILIO_TOKEN }}
-          TWILIO_FROM: ${{ secrets.TWILIO_FROM }}
+          TEAMLEADER_ID: ${{ secrets.TEAMLEADER_ID }}
+          TEAMLEADER_SECRET: ${{ secrets.TEAMLEADER_SECRET }}
+          BILLIT_ID: ${{ secrets.BILLIT_ID }}
+          BILLIT_SECRET: ${{ secrets.BILLIT_SECRET }}
+          BILLIT_SANDBOX: ${{ secrets.BILLIT_SANDBOX }}
+          MONEYBIRD_ID: ${{ secrets.MONEYBIRD_ID }}
+          MONEYBIRD_SECRET: ${{ secrets.MONEYBIRD_SECRET }}
         run: bash server/api/deploy.sh
-      # Met VITE_API_URL (na de vorige stap) krijgt de app ploeglogin, klantlink en automatische berichten
+      # Met VITE_API_URL (na de vorige stap) krijgt de app ploeglogin, klantlink en de koppeling met het facturatieprogramma
       - run: npm run build
       - run: npx cap sync android
       - uses: actions/setup-java@v4

@@ -1,7 +1,7 @@
 import type { Account, Customer } from '../store';
 import { euro } from './format';
 import { totals, type QuoteLine } from './quote';
-import { extrasExcl } from './werf';
+import { extraTotal, extrasExcl, signedExtras } from './werf';
 import { dateL, langOf, translator } from './i18n';
 
 export type InvoiceKind = 'voorschot' | 'eind';
@@ -16,6 +16,7 @@ export interface Invoice {
   paidAt?: number;
   reminders: number[]; // tijdstippen van verstuurde herinneringen (max 3)
   sentAt?: number;
+  via?: string; // verstuurd via het facturatieprogramma (bv. "Teamleader")
   exportedAt?: number; // naar de boekhouding gestuurd
 }
 
@@ -98,4 +99,21 @@ export function signQuote(account: Account, customers: Customer[], c: Customer, 
   const signedC: Customer = { ...c, email: contact.email ?? c.email, phone: contact.phone ?? c.phone, quote: { ...c.quote!, lines, signedAt: Date.now(), signerName, signature } };
   const inv = account.deposit > 0 ? [depositInvoice(account, customers, signedC)] : [];
   return { email: signedC.email, phone: signedC.phone, quote: signedC.quote, status: 'getekend', invoices: [...(c.invoices ?? []), ...inv] };
+}
+
+/** De regels van een factuur, zoals ze naar het facturatieprogramma gaan (bedragen excl. btw). */
+export function invoiceRows(account: Account, c: Customer, inv: Invoice): { description: string; amount: number }[] {
+  const site = `${c.address}, ${c.city}`;
+  if (inv.kind === 'voorschot' || !c.quote) return [{ description: `Voorschot ${account.deposit}% op offerte ${c.quote?.nr ?? ''} – werken aan ${site}`, amount: inv.excl }];
+  const offer = totals(c.quote.lines, c.quote.vat, account.deposit).excl;
+  const prev = (c.invoices ?? []).filter((i) => i.nr !== inv.nr && i.at <= inv.at);
+  const rows = [
+    { description: `Werken volgens offerte ${c.quote.nr} – ${site}`, amount: offer },
+    ...signedExtras(c).map((e) => ({ description: `Meerwerk: ${e.label} (${e.qty} ${e.unit})`, amount: extraTotal(e) })),
+    ...prev.map((i) => ({ description: `Min ${i.kind === 'voorschot' ? 'voorschotfactuur' : 'factuur'} ${i.nr}`, amount: -i.excl })),
+  ];
+  // afronding: de som moet precies het factuurbedrag zijn
+  const diff = Math.round((inv.excl - rows.reduce((a, r) => a + r.amount, 0)) * 100) / 100;
+  if (diff) rows[0] = { ...rows[0], amount: Math.round((rows[0].amount + diff) * 100) / 100 };
+  return rows;
 }

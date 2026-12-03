@@ -18,12 +18,9 @@ database_id = "00000000-0000-0000-0000-000000000000"
 binding = "STATE"
 id = "00000000000000000000000000000000"
 
-# Elke ochtend om 9 uur (Belgische wintertijd): herinneringen voor late facturen.
+# Om de 3 uur overdag: nakijken in het facturatieprogramma wat betaald is.
 [triggers]
-crons = ["0 8 * * *"]
-
-[vars]
-MAIL_FROM = "noreply@ayb.agency"
+crons = ["0 6-18/3 * * *"]
 
 # Prijslijsten inlezen gebeurt alleen in de app.
 [alias]

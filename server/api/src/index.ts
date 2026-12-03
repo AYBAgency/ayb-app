@@ -1,24 +1,21 @@
 /// <reference types="@cloudflare/workers-types" />
 import type { Account, Customer } from '../../../src/store';
 import { applyEvent, crewCustomer, publicAccount, publicCustomer, type Ev } from '../../../src/sync/events';
-import { invoiceMail, invoiceState } from '../../../src/lib/invoice';
+import { BooksError, mock, PROVIDERS, providerById, withEnv, type BooksEnv, type Conn } from './books';
 
 /**
  * AYB-server (Cloudflare Worker, gratis plan):
  * - login van de vakman (e-mail + wachtwoord) en back-up van al zijn gegevens;
  * - login per ploeg (bedrijfscode + pincode);
  * - een vaste link per klant;
- * - mails (Resend) en sms (Twilio) die vanzelf vertrekken, en elke ochtend herinneringen voor late facturen.
+ * - koppeling met het facturatieprogramma van de vakman: facturen en herinneringen vertrekken daaruit, niet uit AYB.
+ * AYB verstuurt zelf geen mails of sms.
  */
-export interface Env {
+export interface Env extends BooksEnv {
   DB: D1Database;
   STATE: KVNamespace;
   ASSETS?: Fetcher;
-  MAIL_FROM: string;
-  RESEND_KEY?: string;
-  TWILIO_SID?: string;
-  TWILIO_TOKEN?: string;
-  TWILIO_FROM?: string; // nummer of afzendernaam (bv. "AYB")
+  BOOKS_KEY?: string; // versleutelt de sleutels van de facturatieprogramma's
 }
 interface Snapshot { rev: number; seen: number; account: Account; customers: Customer[] }
 interface Who { company: string; role: 'owner' | 'crew'; crew?: string }
@@ -74,86 +71,95 @@ async function addEvent(env: Env, company: string, ev: Ev, source: string) {
   await env.DB.prepare('INSERT INTO events (company, body, source, at) VALUES (?, ?, ?, ?)').bind(company, JSON.stringify(ev), source, Date.now()).run();
 }
 
-/* ---------------- mail en sms ---------------- */
-function phone(raw: string, country: string) {
-  let n = raw.replace(/[^\d+]/g, '');
-  if (n.startsWith('00')) n = '+' + n.slice(2);
-  if (n.startsWith('0')) n = (country === 'NL' ? '+31' : '+32') + n.slice(1);
-  return n;
+/* ---------------- facturatieprogramma ---------------- */
+async function aesKey(env: Env) {
+  if (!env.BOOKS_KEY) throw new BooksError('De server is nog niet klaar om te koppelen (BOOKS_KEY ontbreekt).', 503);
+  return crypto.subtle.importKey('raw', await crypto.subtle.digest('SHA-256', new TextEncoder().encode(env.BOOKS_KEY)), 'AES-GCM', false, ['encrypt', 'decrypt']);
 }
-/** mailto:-link uit de app omzetten naar een echte mail. */
-export function parseMailto(href: string) {
-  const [to, q = ''] = href.replace(/^mailto:/, '').split('?');
-  const p = new URLSearchParams(q.replace(/\+/g, '%2B'));
-  return { to: decodeURIComponent(to), subject: p.get('subject') ?? '', body: p.get('body') ?? '' };
+async function seal(env: Env, data: unknown) {
+  const iv = crypto.getRandomValues(new Uint8Array(12));
+  const ct = await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, await aesKey(env), new TextEncoder().encode(JSON.stringify(data)));
+  return `${b64u(iv)}.${b64u(ct)}`;
 }
-async function sendMail(env: Env, company: string, a: Account, to: string, subject: string, body: string) {
-  if (!to) return { ok: false, status: 'geen adres' };
-  let status = 'test';
-  if (env.RESEND_KEY) {
-    const r = await fetch('https://api.resend.com/emails', {
-      method: 'POST', headers: { authorization: `Bearer ${env.RESEND_KEY}`, 'content-type': 'application/json' },
-      body: JSON.stringify({ from: `${a.company} <${env.MAIL_FROM}>`, to: [to], reply_to: a.email || undefined, subject, text: body }),
-    });
-    status = r.ok ? 'verstuurd' : `fout ${r.status}`;
+const unb64u = (s: string) => Uint8Array.from(atob(s.replace(/-/g, '+').replace(/_/g, '/')), (c) => c.charCodeAt(0));
+async function unseal<T>(env: Env, s: string): Promise<T> {
+  const [iv, ct] = s.split('.');
+  return JSON.parse(new TextDecoder().decode(await crypto.subtle.decrypt({ name: 'AES-GCM', iv: unb64u(iv) }, await aesKey(env), unb64u(ct)))) as T;
+}
+interface BooksRow { provider: string; data: string; since: number; error: string | null }
+const booksRow = (env: Env, company: string) => env.DB.prepare('SELECT provider, data, since, error FROM books WHERE company = ?').bind(company).first<BooksRow>();
+const redirectFor = (origin: string, p: string) => `${origin}/api/books/${p}/callback`;
+
+/** De koppeling klaarzetten: sleutel vernieuwen als die (bijna) verlopen is. */
+async function conn(env: Env, company: string, row: BooksRow, origin: string) {
+  const p = withEnv(providerById(row.provider)!, env);
+  const c = await unseal<Conn & { origin?: string }>(env, row.data);
+  if (c.expires < Date.now() + 60000 && c.refresh) {
+    const t = await p.token(env, { refresh: c.refresh }, redirectFor(c.origin ?? origin, p.id));
+    Object.assign(c, t);
+    await env.DB.prepare('UPDATE books SET data = ? WHERE company = ?').bind(await seal(env, c), company).run();
   }
-  await env.DB.prepare('INSERT INTO outbox (company, kind, to_addr, subject, body, status, at) VALUES (?, ?, ?, ?, ?, ?, ?)').bind(company, 'mail', to, subject, body, status, Date.now()).run();
-  return { ok: status === 'verstuurd' || status === 'test', status };
-}
-async function sendSms(env: Env, company: string, a: Account, to: string, body: string) {
-  if (!to) return { ok: false, status: 'geen nummer' };
-  const nr = phone(to, a.country);
-  let status = 'test';
-  if (env.TWILIO_SID && env.TWILIO_TOKEN && env.TWILIO_FROM) {
-    const r = await fetch(`https://api.twilio.com/2010-04-01/Accounts/${env.TWILIO_SID}/Messages.json`, {
-      method: 'POST', headers: { authorization: 'Basic ' + btoa(`${env.TWILIO_SID}:${env.TWILIO_TOKEN}`), 'content-type': 'application/x-www-form-urlencoded' },
-      body: new URLSearchParams({ To: nr, From: env.TWILIO_FROM, Body: body }),
-    });
-    status = r.ok ? 'verstuurd' : `fout ${r.status}`;
-  }
-  await env.DB.prepare('INSERT INTO outbox (company, kind, to_addr, subject, body, status, at) VALUES (?, ?, ?, ?, ?, ?, ?)').bind(company, 'sms', nr, null, body, status, Date.now()).run();
-  return { ok: status === 'verstuurd' || status === 'test', status };
+  return { p, c };
 }
 
-/** Na een actie van de klant: de vakman verwittigen, en bij een handtekening meteen de voorschotfactuur sturen. */
-async function afterCustomer(env: Env, company: string, before: Snapshot, ev: Ev) {
-  const now = await current(env, company);
-  if (!now) return;
-  const a = now.account, c = now.customers.find((x) => x.id === ev.cid)!;
-  const tell = (what: string) => sendMail(env, company, a, a.email, `AYB: ${c.name} ${what}`, `${c.name} (${c.address}, ${c.city}) ${what}.\n\nOpen de AYB-app voor de details.`);
-  if (ev.t === 'sign-quote') {
-    await tell(`heeft offerte ${c.quote?.nr} getekend`);
-    const old = before.customers.find((x) => x.id === ev.cid)?.invoices?.length ?? 0;
-    const inv = c.invoices?.[old];
-    if (inv && a.auto?.mail !== false && c.email) {
-      const m = parseMailto(invoiceMail(a, c, inv));
-      const r = await sendMail(env, company, a, m.to, m.subject, m.body);
-      if (r.ok) await addEvent(env, company, { t: 'sent', cid: c.id, nr: inv.nr, at: Date.now() }, 'server');
+/** Nieuwe facturen naar het facturatieprogramma sturen, en nakijken wat intussen betaald is. */
+async function syncBooks(env: Env, company: string, origin = '', checkPaid = false) {
+  const row = await booksRow(env, company);
+  if (!row) return;
+  try {
+    const s = await current(env, company);
+    if (!s) return;
+    const { results: done } = await env.DB.prepare("SELECT local FROM book_refs WHERE company = ? AND provider = ? AND kind = 'invoice'").bind(company, row.provider).all<{ local: string }>();
+    const known = new Set(done.map((r) => r.local));
+    const todo = s.customers.flatMap((cu) => (cu.invoices ?? []).filter((inv) => !inv.paidAt && inv.at >= row.since && !known.has(`${cu.id}|${inv.nr}`)).map((inv) => ({ cu, inv })));
+    if (!todo.length && !checkPaid) return;
+    const { p, c } = await conn(env, company, row, origin);
+    for (const { cu, inv } of todo) {
+      const key = `${cu.id}|${inv.nr}`;
+      // eerst "reserveren", zodat twee gelijktijdige rondes dezelfde factuur niet twee keer maken
+      const claim = await env.DB.prepare('INSERT OR IGNORE INTO book_refs (company, provider, kind, local, ext, state, at) VALUES (?, ?, ?, ?, ?, ?, ?)').bind(company, p.id, 'invoice', key, '', 'busy', Date.now()).run();
+      if (!claim.meta.changes) continue;
+      try {
+        let contact = (await env.DB.prepare('SELECT ext FROM book_refs WHERE company = ? AND provider = ? AND kind = ? AND local = ?').bind(company, p.id, 'contact', cu.id).first<{ ext: string }>())?.ext;
+        if (contact === undefined) {
+          contact = await p.contact(c, s.account, cu);
+          await env.DB.prepare('INSERT OR REPLACE INTO book_refs (company, provider, kind, local, ext, state, at) VALUES (?, ?, ?, ?, ?, ?, ?)').bind(company, p.id, 'contact', cu.id, contact, 'ok', Date.now()).run();
+        }
+        const r = await p.invoice(c, s.account, cu, inv, contact);
+        await env.DB.prepare('UPDATE book_refs SET ext = ?, state = ? WHERE company = ? AND provider = ? AND kind = ? AND local = ?').bind(r.id, r.sent ? 'sent' : 'open', company, p.id, 'invoice', key).run();
+        if (r.sent) await addEvent(env, company, { t: 'sent', cid: cu.id, nr: inv.nr, at: Date.now(), via: p.name }, 'boekhouding');
+      } catch (e) {
+        await env.DB.prepare('DELETE FROM book_refs WHERE company = ? AND provider = ? AND kind = ? AND local = ?').bind(company, p.id, 'invoice', key).run();
+        throw e;
+      }
     }
+    if (checkPaid) {
+      const { results } = await env.DB.prepare("SELECT local, ext FROM book_refs WHERE company = ? AND provider = ? AND kind = 'invoice' AND state IN ('sent', 'open') AND ext != ''").bind(company, p.id).all<{ local: string; ext: string }>();
+      for (const r of results) {
+        if (!(await p.paid(c, r.ext))) continue;
+        const [cid, nr] = r.local.split('|');
+        await env.DB.prepare("UPDATE book_refs SET state = 'paid' WHERE company = ? AND provider = ? AND kind = 'invoice' AND local = ?").bind(company, p.id, r.local).run();
+        await addEvent(env, company, { t: 'paid', cid, nr, at: Date.now() }, 'boekhouding');
+      }
+    }
+    if (row.error) await env.DB.prepare('UPDATE books SET error = NULL WHERE company = ?').bind(company).run();
+  } catch (e) {
+    await env.DB.prepare('UPDATE books SET error = ? WHERE company = ?').bind((e as Error).message.slice(0, 300), company).run();
   }
-  if (ev.t === 'sign-extra') await tell('heeft meerwerk goedgekeurd');
-  if (ev.t === 'decline-extra') await tell('wil het meerwerk liever niet');
-  if (ev.t === 'change') await tell('vraagt een aanpassing');
 }
 
-/** Elke ochtend: herinneringen voor late facturen, voor wie dat aanzette. */
-async function reminders(env: Env) {
-  const { results } = await env.DB.prepare('SELECT id FROM companies').all<{ id: string }>();
-  for (const { id } of results) {
-    const s = await current(env, id);
-    if (!s || !s.account.auto?.reminders) continue;
-    for (const c of s.customers) for (const inv of c.invoices ?? []) {
-      const st = invoiceState(s.account, inv);
-      if (!st.next || !c.email) continue;
-      const m = parseMailto(invoiceMail(s.account, c, inv, st.next.step));
-      const r = await sendMail(env, id, s.account, m.to, m.subject, m.body);
-      if (r.ok) await addEvent(env, id, { t: 'reminder', cid: c.id, nr: inv.nr, at: Date.now() }, 'server');
-    }
-  }
+/** Elke ochtend en elke paar uur: betalingen nakijken bij iedereen die een programma koppelde. */
+async function cron(env: Env) {
+  const { results } = await env.DB.prepare('SELECT company FROM books').all<{ company: string }>();
+  for (const { company } of results) await syncBooks(env, company, '', true);
 }
+
+const page = (title: string, text: string) => new Response(`<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>AYB</title>
+<body style="margin:0;min-height:100vh;display:grid;place-items:center;background:#080B12;color:#E8EAED;font-family:system-ui,sans-serif;text-align:center">
+<div style="max-width:420px;padding:24px"><div style="font-size:32px;letter-spacing:.2em;margin-bottom:16px">A<span style="color:#C8A56B">Y</span>B</div><h2>${title}</h2><p style="color:#9EA5B0">${text}</p></div></body>`, { headers: { 'content-type': 'text/html; charset=utf-8' } });
 
 /* ---------------- routes ---------------- */
-async function api(req: Request, env: Env, url: URL): Promise<Response> {
+async function api(req: Request, env: Env, url: URL, ctx: ExecutionContext): Promise<Response> {
   const path = url.pathname.replace(/^\/api/, '');
   const body = async <T>() => (req.method === 'GET' ? ({} as T) : ((await req.json().catch(() => ({}))) as T));
 
@@ -209,9 +215,31 @@ async function api(req: Request, env: Env, url: URL): Promise<Response> {
     if (!['sign-quote', 'sign-extra', 'decline-extra', 'change', 'notify', 'lang'].includes(ev.t)) return fail('Niet toegelaten.', 403);
     ev.cid = l.customer; // een klant kan alleen zijn eigen werf aanpassen
     await addEvent(env, l.company, ev, 'klant');
-    await afterCustomer(env, l.company, s, ev);
+    if (ev.t === 'sign-quote') await syncBooks(env, l.company, url.origin); // voorschotfactuur meteen via het eigen programma
     const after = await current(env, l.company);
     return json({ account: publicAccount(after!.account), customer: publicCustomer(after!.customers.find((x) => x.id === l.customer)!) });
+  }
+
+  // --- terug van het facturatieprogramma na het koppelen (in de browser, zonder login)
+  const cb = path.match(/^\/books\/(\w+)\/callback$/);
+  if (cb && req.method === 'GET') {
+    const p = providerById(cb[1]);
+    const st = url.searchParams.get('state') ?? '';
+    const company = st && (await env.STATE.get(`oauth:${st}`));
+    if (!p || !company) return page('Koppelen mislukt', 'Deze link is verlopen. Probeer opnieuw vanuit AYB, bij Instellingen.');
+    await env.STATE.delete(`oauth:${st}`);
+    const code = url.searchParams.get('code');
+    if (!code) return page('Niet gekoppeld', `U gaf AYB geen toegang tot ${p.name}. U kan het later opnieuw proberen bij Instellingen.`);
+    try {
+      const pe = withEnv(p, env);
+      const t = await pe.token(env, { code }, redirectFor(url.origin, p.id));
+      const c: Conn & { origin: string } = { ...t, extra: {}, origin: url.origin };
+      c.extra = await pe.setup(c);
+      await env.DB.prepare('INSERT OR REPLACE INTO books (company, provider, data, since, error) VALUES (?, ?, ?, ?, NULL)').bind(company, p.id, await seal(env, c), Date.now()).run();
+    } catch (e) {
+      return page('Koppelen mislukt', `${p.name} gaf een fout: ${(e as Error).message.slice(0, 160)}`);
+    }
+    return page(`Gekoppeld met ${p.name}`, 'Vanaf nu vertrekken uw facturen en herinneringen uit uw eigen programma. U mag dit venster sluiten en teruggaan naar AYB.');
   }
 
   const me = await who(env, req);
@@ -249,6 +277,7 @@ async function api(req: Request, env: Env, url: URL): Promise<Response> {
     const old = await snapshot(env, me.company);
     if (old && b.rev < old.rev) return fail('Er is een nieuwere versie op de server. Haal die eerst op.', 409);
     await env.STATE.put(`state:${me.company}`, JSON.stringify({ rev: (old?.rev ?? 0) + 1, seen: b.seen ?? 0, account: b.account, customers: b.customers }));
+    ctx.waitUntil(syncBooks(env, me.company, url.origin));
     return json({ rev: (old?.rev ?? 0) + 1 });
   }
   if (path === '/events' && req.method === 'GET') {
@@ -280,18 +309,35 @@ async function api(req: Request, env: Env, url: URL): Promise<Response> {
     await env.DB.prepare('INSERT INTO links (token, company, customer, created) VALUES (?, ?, ?, ?)').bind(token, me.company, b.customer, Date.now()).run();
     return json({ token });
   }
-  if (path === '/send' && req.method === 'POST') {
-    const b = await body<{ kind: 'mail' | 'sms'; to: string; subject?: string; body: string }>();
-    const s = await snapshot(env, me.company);
-    const a = s?.account ?? ({ company: 'AYB', email: '', country: 'BE' } as Account);
-    const r = b.kind === 'sms' ? await sendSms(env, me.company, a, b.to, b.body) : await sendMail(env, me.company, a, b.to, b.subject ?? '', b.body);
-    return r.ok ? json(r) : fail(`Niet verstuurd: ${r.status}`, 502);
+  // --- facturatieprogramma
+  if (path === '/books' && req.method === 'GET') {
+    const row = await booksRow(env, me.company);
+    let connected;
+    if (row) {
+      const { results } = await env.DB.prepare("SELECT state, COUNT(*) AS n FROM book_refs WHERE company = ? AND provider = ? AND kind = 'invoice' GROUP BY state").bind(me.company, row.provider).all<{ state: string; n: number }>();
+      const n = (k: string) => results.find((r) => r.state === k)?.n ?? 0;
+      connected = { id: row.provider, name: providerById(row.provider)?.name ?? row.provider, since: row.since, error: row.error ?? undefined, sent: n('sent') + n('paid'), paid: n('paid') };
+    }
+    return json({ providers: PROVIDERS.map((p) => ({ id: p.id, name: p.name, countries: p.countries, ready: !!p.creds(env) && !!env.BOOKS_KEY })), connected });
   }
-  if (path === '/outbox' && req.method === 'GET') {
-    const { results } = await env.DB.prepare('SELECT kind, to_addr AS "to", subject, body, status, at FROM outbox WHERE company = ? ORDER BY id DESC LIMIT 50').bind(me.company).all();
-    return json(results);
+  const start = path.match(/^\/books\/(\w+)\/start$/);
+  if (start && req.method === 'POST') {
+    const p = providerById(start[1]);
+    if (!p || !p.creds(env)) return fail('Dit programma kan nog niet gekoppeld worden.', 400);
+    await aesKey(env);
+    const st = random(18);
+    await env.STATE.put(`oauth:${st}`, me.company, { expirationTtl: 900 });
+    return json({ url: withEnv(p, env).authUrl(env, st, redirectFor(url.origin, p.id)) });
   }
-  if (path === '/status' && req.method === 'GET') return json({ mail: !!env.RESEND_KEY, sms: !!(env.TWILIO_SID && env.TWILIO_TOKEN && env.TWILIO_FROM) });
+  if (path === '/books' && req.method === 'DELETE') {
+    await env.DB.prepare('DELETE FROM books WHERE company = ?').bind(me.company).run();
+    return json({ ok: true });
+  }
+  if (path === '/books/sync' && req.method === 'POST') {
+    await syncBooks(env, me.company, url.origin, true);
+    const row = await booksRow(env, me.company);
+    return row?.error ? fail(row.error, 502) : json({ ok: true });
+  }
   if (path === '/logout' && req.method === 'POST') {
     const t = req.headers.get('authorization')!.replace(/^Bearer /, '');
     await env.DB.prepare('DELETE FROM sessions WHERE token = ?').bind(await sha(t)).run();
@@ -301,13 +347,14 @@ async function api(req: Request, env: Env, url: URL): Promise<Response> {
 }
 
 export default {
-  async fetch(req: Request, env: Env): Promise<Response> {
+  async fetch(req: Request, env: Env, ctx: ExecutionContext): Promise<Response> {
     const url = new URL(req.url);
+    mock.base = env.BOOKS_MOCK ?? '';
     if (req.method === 'OPTIONS') return new Response(null, { headers: H });
     if (url.pathname.startsWith('/api/')) {
-      try { return await api(req, env, url); } catch (e) { return fail(`Serverfout: ${(e as Error).message}`, 500); }
+      try { return await api(req, env, url, ctx); } catch (e) { return e instanceof BooksError ? fail(e.message, e.status) : fail(`Serverfout: ${(e as Error).message}`, 500); }
     }
     return env.ASSETS ? env.ASSETS.fetch(req) : new Response('AYB', { status: 200 });
   },
-  async scheduled(_c: ScheduledController, env: Env) { await reminders(env); },
+  async scheduled(_c: ScheduledController, env: Env) { mock.base = env.BOOKS_MOCK ?? ''; await cron(env); },
 };

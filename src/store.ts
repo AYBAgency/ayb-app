@@ -47,7 +47,7 @@ export interface Account {
   lang?: Lang; // standaardtaal voor klanten
   accounting?: string; // boekhoudprogramma
   accountantEmail?: string;
-  auto?: { mail?: boolean; sms?: boolean; reminders?: boolean }; // vanzelf versturen (met online account)
+  books?: { id: string; name: string }; // gekoppeld facturatieprogramma: facturen en herinneringen vertrekken daaruit
   pricesSetAt?: number; // prijzen nagekeken bij Instellingen
   costHour?: number; // loonkost per uur (voor uren en winst)
   createdAt: number;

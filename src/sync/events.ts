@@ -19,7 +19,8 @@ export type Ev =
   | { t: 'shift'; cid: string; shift: Shift }
   | { t: 'report'; cid: string; report: Report }
   | { t: 'reminder'; cid: string; nr: string; at: number }
-  | { t: 'sent'; cid: string; nr: string; at: number };
+  | { t: 'sent'; cid: string; nr: string; at: number; via?: string }
+  | { t: 'paid'; cid: string; nr: string; at: number };
 
 export interface State { account: Account; customers: Customer[] }
 export type LinesFor = (a: Account, c: Customer) => QuoteLine[];
@@ -54,7 +55,9 @@ export function applyEvent(s: State, ev: Ev, linesFor: LinesFor = signedLines): 
     case 'reminder':
       return patch({ invoices: (c.invoices ?? []).map((i) => (i.nr === ev.nr && !i.reminders.includes(ev.at) ? { ...i, reminders: [...i.reminders, ev.at] } : i)) });
     case 'sent':
-      return patch({ invoices: (c.invoices ?? []).map((i) => (i.nr === ev.nr ? { ...i, sentAt: i.sentAt ?? ev.at } : i)) });
+      return patch({ invoices: (c.invoices ?? []).map((i) => (i.nr === ev.nr ? { ...i, sentAt: i.sentAt ?? ev.at, via: ev.via ?? i.via } : i)) });
+    case 'paid':
+      return patch({ invoices: (c.invoices ?? []).map((i) => (i.nr === ev.nr ? { ...i, paidAt: i.paidAt ?? ev.at } : i)) });
   }
 }
 
