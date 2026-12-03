@@ -7,6 +7,7 @@ import type { Account, Customer } from '../store';
 import { fmtM } from '../lib/survey';
 import { SignaturePad } from '../components/SignaturePad';
 import { QuoteExtras } from '../components/QuoteExtras';
+import { ClientLink } from '../components/ClientLink';
 import { dateL, LANGS, langOf, term, translator, unit, type Lang } from '../lib/i18n';
 import { calcDefaults, premie } from '../lib/premies';
 import { signQuote, finalInvoice, invoiceMail, KIND_LABEL } from '../lib/invoice';
@@ -52,6 +53,7 @@ export function Offerte() {
             {(Object.keys(LANGS) as Lang[]).map((l) => <option key={l} value={l}>{LANGS[l]}</option>)}
           </select>
           {!signed && <Link className="btn small" to={`/klant/${customer.id}/wensen`}>Wensen aanpassen</Link>}
+          <ClientLink account={account} c={customer} />
           <button className="btn small" onClick={() => window.print()}>Afdrukken / PDF</button>
           {!signed && <button className="btn small primary" disabled={!lines.length} onClick={() => setSigning(true)}>Laten tekenen</button>}
         </div>

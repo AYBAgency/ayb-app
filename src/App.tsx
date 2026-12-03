@@ -1,4 +1,8 @@
 import { HashRouter, Route, Routes, Navigate } from 'react-router-dom';
+import { useEffect, useState } from 'react';
+import { crewSess } from './sync/cloud';
+import { CrewApp, PublicPortal } from './screens/Remote';
+import { CloudSync } from './components/CloudSync';
 import { useStore } from './store';
 import { Onboarding } from './screens/Onboarding';
 import { Shell } from './components/Shell';
@@ -28,9 +32,16 @@ import { Boekhouding } from './screens/Boekhouding';
 
 export default function App() {
   const account = useStore((s) => s.account);
-  if (!account) return <Onboarding />;
+  const [hash, setHash] = useState(location.hash);
+  const [crew, setCrew] = useState(() => !!crewSess.get());
+  useEffect(() => { const f = () => setHash(location.hash); addEventListener('hashchange', f); return () => removeEventListener('hashchange', f); }, []);
+  const link = hash.match(/^#\/k\/([\w-]+)/);
+  if (link) return <PublicPortal token={link[1]} />; // klant via zijn link
+  if (crew) return <CrewApp onLogout={() => setCrew(false)} />; // ploeg met eigen login
+  if (!account) return <Onboarding onCrew={() => setCrew(true)} />;
   return (
     <HashRouter>
+      <CloudSync />
       <Routes>
         <Route path="ploeg" element={<Ploeg />} />
         <Route path="portaal" element={<Portaal />} />

@@ -1,0 +1,23 @@
+import { useState } from 'react';
+import type { Account, Customer } from '../store';
+import { cloudOn, customerLink, owner } from '../sync/cloud';
+import { langOf, translator } from '../lib/i18n';
+
+/** Vaste link voor de klant: offerte tekenen, meerwerk goedkeuren, iets aanpassen, facturen. */
+export function ClientLink({ account, c }: { account: Account; c: Customer }) {
+  const [url, setUrl] = useState('');
+  const [err, setErr] = useState('');
+  const [copied, setCopied] = useState(false);
+  if (!cloudOn || !owner.get()) return null;
+  const T = translator(langOf(account, c));
+  const text = `${T('Beste {n},', { n: c.name })}\n\n${account.company}: ${url}\n\n${T('Met vriendelijke groeten,')}\n${account.name}`;
+  if (!url) return <button className="btn small" onClick={() => customerLink(c.id).then(setUrl, (e) => setErr(e.message))}>Klantlink{err ? ` (${err})` : ''}</button>;
+  return (
+    <div className="linkbox">
+      <code>{url}</code>
+      <button className="btn small" onClick={() => navigator.clipboard?.writeText(url).then(() => { setCopied(true); setTimeout(() => setCopied(false), 1500); })}>{copied ? 'Gekopieerd' : 'Kopiëren'}</button>
+      {c.email && <a className="btn small" href={`mailto:${c.email}?subject=${encodeURIComponent(`${account.company} – ${c.address}`)}&body=${encodeURIComponent(text)}`}>Mailen</a>}
+      {c.phone && <a className="btn small" href={`sms:${c.phone}?&body=${encodeURIComponent(`${account.company}: ${url}`)}`}>Sms</a>}
+    </div>
+  );
+}

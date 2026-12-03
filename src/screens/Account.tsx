@@ -1,5 +1,6 @@
 import { useStore } from '../store';
 import { tradeById } from '../data/trades';
+import { CloudCard } from '../components/CloudCard';
 
 export function Account() {
   const a = useStore((s) => s.account)!;
@@ -13,6 +14,7 @@ export function Account() {
     <>
       <div><div className="eyebrow">Bedrijf</div><h1>Account</h1></div>
       <div className="list">{rows.map(([k, v]) => <div key={k}><span className="muted">{k}</span><span style={{ textAlign: 'right' }}>{v}</span></div>)}</div>
+      <CloudCard />
       <div><button className="btn" onClick={reset}>Opnieuw beginnen (alles wissen)</button></div>
     </>
   );

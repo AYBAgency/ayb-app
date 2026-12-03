@@ -3,11 +3,17 @@ import { TRADES, tradeById, type LabourRate, type TradeId, type LabourMode } fro
 import { useStore, type Country } from '../store';
 import { DeviceStep } from '../components/DeviceStep';
 import { newInboxCode } from '../lib/inbox';
+import { call, cloudOn, owner } from '../sync/cloud';
+import { CrewLogin, OwnerLogin } from './Remote';
 
 // Prijzen en percentages staan op gangbare waarden per vak; de vakman past ze later aan bij Instellingen.
 const STEPS = ['Uw vak', 'Uw bedrijf', 'Meettoestel'];
 
-export function Onboarding() {
+export function Onboarding({ onCrew }: { onCrew?: () => void }) {
+  const [other, setOther] = useState<'' | 'login' | 'crew'>('');
+  const [pass, setPass] = useState('');
+  const [err, setErr] = useState('');
+  const [busy, setBusy] = useState(false);
   const setAccount = useStore((s) => s.setAccount);
   const [step, setStep] = useState(0);
   const [trade, setTrade] = useState<TradeId | undefined>();
@@ -29,15 +35,30 @@ export function Onboarding() {
   };
   const f = (k: keyof typeof form) => (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => setForm({ ...form, [k]: e.target.value });
 
-  const canNext = [!!trade, !!form.name.trim() && !!form.company.trim(), !!deviceId][step];
+  const okEmail = /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(form.email.trim());
+  const canNext = [!!trade, !!form.name.trim() && !!form.company.trim() && (!cloudOn || (okEmail && pass.length >= 8)), !!deviceId][step];
 
-  const finish = () => {
+  const finish = async () => {
+    // met de server: meteen een online account, zodat de ploeg en de klanten kunnen meedoen
+    if (cloudOn) {
+      setBusy(true); setErr('');
+      try {
+        const r = await call<{ token: string; code: string }>('/register', { body: { email: form.email.trim(), password: pass, name: form.name.trim() } });
+        owner.set({ token: r.token, code: r.code, email: form.email.trim().toLowerCase(), rev: 0, seen: 0 });
+      } catch (e) {
+        setBusy(false);
+        if ((e as { status?: number }).status !== 0) { setErr((e as Error).message); setStep(1); return; }
+        // geen internet: gewoon verder, koppelen kan later bij Account
+      }
+    }
     setAccount({
       ...form, trade: trade!, labourMode: mode, hourly, rates, marginMaterial, marginLabour,
       deposit, travel, deviceId, inboxCode: newInboxCode(), createdAt: Date.now(),
     });
   };
 
+  if (other === 'login') return <OwnerLogin onBack={() => setOther('')} />;
+  if (other === 'crew') return <CrewLogin onDone={() => onCrew?.()} onBack={() => setOther('')} />;
   return (
     <div className="onb">
       <aside>
@@ -49,6 +70,10 @@ export function Onboarding() {
             </li>
           ))}
         </ol>
+        {cloudOn && <div style={{ display: 'grid', gap: 8, marginTop: 24 }}>
+          <button className="btn small" onClick={() => setOther('login')}>Ik heb al een account</button>
+          <button className="btn small" onClick={() => setOther('crew')}>Ik werk in een ploeg</button>
+        </div>}
         <p className="muted" style={{ fontSize: 13, marginTop: 'auto' }}>
           Alles wat u hier invult, kan u later altijd aanpassen bij Instellingen.
         </p>
@@ -86,7 +111,10 @@ export function Onboarding() {
                 </div></label>
               <label className="field"><span>E-mail</span><input className="input" type="email" value={form.email} onChange={f('email')} /></label>
               <label className="field"><span>Telefoon</span><input className="input" type="tel" value={form.phone} onChange={f('phone')} /></label>
+              {cloudOn && <label className="field"><span>Kies een wachtwoord (minstens 8 tekens)</span><input className="input" type="password" value={pass} onChange={(e) => setPass(e.target.value)} autoComplete="new-password" /></label>}
             </div>
+            {cloudOn && <span className="muted" style={{ fontSize: 13, marginTop: -8 }}>Met uw e-mail en wachtwoord meldt u zich ook aan op een ander toestel. Uw gegevens worden veilig bewaard.</span>}
+            {err && <div className="err">{err}</div>}
             <label className="field"><span>Wat doet u? (komt bovenaan uw offerte)</span><textarea className="input" value={form.service} onChange={f('service')} /></label>
           </>
         )}
@@ -103,7 +131,7 @@ export function Onboarding() {
           <button className="btn" onClick={() => setStep(step - 1)} style={{ visibility: step ? 'visible' : 'hidden' }}>Terug</button>
           {step < 2
             ? <button className="btn primary" disabled={!canNext} onClick={() => setStep(step + 1)}>Volgende</button>
-            : <button className="btn primary" disabled={!canNext} onClick={finish}>Account aanmaken</button>}
+            : <button className="btn primary" disabled={!canNext || busy} onClick={finish}>{busy ? 'Even geduld…' : 'Account aanmaken'}</button>}
         </div>
       </main>
     </div>

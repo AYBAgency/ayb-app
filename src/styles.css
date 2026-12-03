@@ -427,3 +427,10 @@ h1 em { text-transform: uppercase; }
 @keyframes introTag { from { opacity: 0; letter-spacing: .9em; } to { opacity: 1; letter-spacing: .42em; } }
 @keyframes introGlow { from { opacity: 0; transform: translate(-50%, -50%) scale(.6); } to { opacity: 1; transform: translate(-50%, -50%) scale(1); } }
 @media (prefers-reduced-motion: reduce) { .intro *, .intro { animation-duration: .01s !important; animation-delay: 0s !important; } }
+
+/* online account */
+.err { color: var(--bad); font-size: 14px; }
+.offline-bar { position: sticky; top: 0; z-index: 70; background: var(--warn); color: #111; padding: 8px 16px; font-size: 13px; text-align: center; }
+.code-box { display: grid; gap: 2px; text-align: right; } .code-box span { font-size: 11px; letter-spacing: .14em; text-transform: uppercase; color: var(--muted); } .code-box b { font-size: 24px; letter-spacing: .2em; color: var(--accent); }
+.tog { display: flex; gap: 10px; align-items: flex-start; font-size: 14px; } .tog input { width: 20px; height: 20px; accent-color: var(--accent); flex: none; margin-top: 1px; }
+.linkbox { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; } .linkbox code { font-size: 12px; word-break: break-all; background: var(--soft2, rgba(255,255,255,.05)); padding: 6px 8px; }

@@ -1,5 +1,5 @@
 import type { Account, Customer } from '../store';
-import { euro } from '../store';
+import { euro } from './format';
 import { buildLines } from './quote';
 import { langOf, translator } from './i18n';
 
