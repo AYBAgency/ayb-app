@@ -4,10 +4,11 @@ import { useStore, type Country } from '../store';
 import { DeviceStep } from '../components/DeviceStep';
 import { newInboxCode } from '../lib/inbox';
 import { call, cloudOn, owner } from '../sync/cloud';
+import { askCamera, askMicrophone, setMicMuted, type Perm } from '../lib/speech';
 
 
 // Prijzen en percentages staan op gangbare waarden per vak; de vakman past ze later aan bij Instellingen.
-const STEPS = ['Uw vak', 'Uw bedrijf', 'Meettoestel'];
+const STEPS = ['Uw vak', 'Uw bedrijf', 'Meettoestel', 'Toestemming'];
 
 export function Onboarding({ onBack }: { onBack?: () => void }) {
   const [pass, setPass] = useState('');
@@ -22,6 +23,14 @@ export function Onboarding({ onBack }: { onBack?: () => void }) {
   const [rates, setRates] = useState<LabourRate[]>([]);
   const marginMaterial = 25, marginLabour = 0, deposit = 30, travel = 45;
   const [deviceId, setDeviceId] = useState('sim-laser');
+  const [perm, setPerm] = useState<{ mic?: Perm; cam?: Perm; asking?: boolean }>({});
+  const askAll = async () => {
+    setPerm({ asking: true });
+    const mic = await askMicrophone();
+    const cam = await askCamera();
+    if (mic === 'granted') setMicMuted(false);
+    setPerm({ mic, cam });
+  };
 
   const t = tradeById(trade);
   const pickTrade = (id: TradeId) => {
@@ -35,7 +44,7 @@ export function Onboarding({ onBack }: { onBack?: () => void }) {
   const f = (k: keyof typeof form) => (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => setForm({ ...form, [k]: e.target.value });
 
   const okEmail = /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(form.email.trim());
-  const canNext = [!!trade, !!form.name.trim() && !!form.company.trim() && (!cloudOn || (okEmail && pass.length >= 8)), !!deviceId][step];
+  const canNext = [!!trade, !!form.name.trim() && !!form.company.trim() && (!cloudOn || (okEmail && pass.length >= 8)), !!deviceId, true][step];
 
   const finish = async () => {
     // met de server: meteen een online account, zodat de ploeg en de klanten kunnen meedoen
@@ -76,7 +85,7 @@ export function Onboarding({ onBack }: { onBack?: () => void }) {
       <main>
         {step === 0 && (
           <>
-            <div><div className="eyebrow">Stap 1 van 3</div><h1>Wat is uw vak?</h1>
+            <div><div className="eyebrow">Stap 1 van 4</div><h1>Wat is uw vak?</h1>
               <p className="muted">U krijgt enkel wat u nodig hebt. Een dakdekker ziet een 3D-dak, de andere vakken een plattegrond.</p></div>
             <div className="grid2">
               {TRADES.map((tr) => (
@@ -92,7 +101,7 @@ export function Onboarding({ onBack }: { onBack?: () => void }) {
 
         {step === 1 && (
           <>
-            <div><div className="eyebrow">Stap 2 van 3</div><h1>Uw bedrijf</h1>
+            <div><div className="eyebrow">Stap 2 van 4</div><h1>Uw bedrijf</h1>
               <p className="muted">Dit komt op uw offertes en facturen.</p></div>
             <div className="grid2">
               <label className="field"><span>Uw naam</span><input className="input" value={form.name} onChange={f('name')} placeholder="Jan Peeters" /></label>
@@ -115,15 +124,39 @@ export function Onboarding({ onBack }: { onBack?: () => void }) {
 
         {step === 2 && t && (
           <>
-            <div><div className="eyebrow">Stap 3 van 3</div><h1>Met welk toestel meet u?</h1>
+            <div><div className="eyebrow">Stap 3 van 4</div><h1>Met welk toestel meet u?</h1>
               <p className="muted">Elke laser met Bluetooth werkt met AYB. Hebt u nog geen toestel? Kies de testlaser of zelf ingeven: u kan later altijd een toestel toevoegen.</p></div>
             <DeviceStep trade={t} value={deviceId} onChange={setDeviceId} />
           </>
         )}
 
+        {step === 3 && (
+          <>
+            <div><div className="eyebrow">Stap 4 van 4</div><h1>Toestemming</h1>
+              <p className="muted">AYB vraagt één keer toegang tot de microfoon en de camera. Zo kan u tijdens het meten gewoon spreken: zeg de maat en ze staat erin, zonder te typen.</p></div>
+            <div className="perm-list">
+              {([['mic', '🎙️', 'Microfoon', 'Maten, wensen en afspraken inspreken. Bij het meten luistert AYB vanzelf; u kan de microfoon altijd uitzetten.'],
+                ['cam', '📷', 'Camera', "Ruimtes en meetmarkers herkennen bij het scannen. AYB neemt geen foto's."]] as const).map(([k, icon, title, sub]) => {
+                const v = perm[k];
+                return (
+                  <div key={k} className="perm">
+                    <span className="perm-icon">{icon}</span>
+                    <div><b>{title}</b><div className="muted" style={{ fontSize: 13 }}>{sub}</div></div>
+                    <span className={'tag' + (v === 'granted' ? ' ok' : v === 'denied' ? ' bad' : '')}>
+                      {v === 'granted' ? 'Toegestaan' : v === 'denied' ? 'Geweigerd' : v === 'unavailable' ? 'Niet beschikbaar' : perm.asking ? 'Even geduld…' : 'Nog vragen'}</span>
+                  </div>
+                );
+              })}
+            </div>
+            {!perm.mic && <button className="btn primary" disabled={perm.asking} onClick={askAll}>Toestemming geven</button>}
+            {(perm.mic === 'denied' || perm.cam === 'denied') && <span className="muted" style={{ fontSize: 13 }}>Geweigerd? U kan het later aanzetten bij de instellingen van de tablet, onder AYB.</span>}
+            {(perm.mic === 'unavailable' || perm.cam === 'unavailable') && <span className="muted" style={{ fontSize: 13 }}>{import.meta.env.VITE_DEMO ? 'In deze preview kan de app dit niet vragen. In de app op de tablet verschijnt hier de vraag van de tablet zelf.' : 'Dit toestel gaf geen toegang. U kan wel gewoon typen.'}</span>}
+          </>
+        )}
+
         <div className="onb-foot">
           <button className="btn" onClick={() => (step ? setStep(step - 1) : onBack?.())} style={{ visibility: step || onBack ? 'visible' : 'hidden' }}>Terug</button>
-          {step < 2
+          {step < 3
             ? <button className="btn primary" disabled={!canNext} onClick={() => setStep(step + 1)}>Volgende</button>
             : <button className="btn primary" disabled={!canNext || busy} onClick={finish}>{busy ? 'Even geduld…' : 'Account aanmaken'}</button>}
         </div>

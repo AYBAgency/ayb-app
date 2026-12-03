@@ -111,6 +111,8 @@ export function Offerte() {
         </section>
         <p className="sheet-intro">{account.service || tradeById(account.trade)?.serviceExample}</p>
 
+        {customer.note?.trim() && <p className="sheet-note"><b>{T('Afspraken')}:</b> {customer.note}</p>}
+
         <table>
           <thead><tr><th>{T('Omschrijving')}</th><th className="n">{T('Aantal')}</th><th className="n">{T('Materiaal')}</th><th className="n">{T('Arbeid')}</th><th className="n">{T('Totaal')}</th></tr></thead>
           <tbody>

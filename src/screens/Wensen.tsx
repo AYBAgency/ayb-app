@@ -4,6 +4,7 @@ import { CATALOG, BASIS_UNIT } from '../data/catalog';
 import { quantities, defaultVat, nextQuoteNr } from '../lib/quote';
 import { fmtM } from '../lib/survey';
 import { Viewer3D } from '../components/Viewer3D';
+import { MicButton } from '../components/MicButton';
 
 /** Aan tafel met de klant: stijl, kleur en details kiezen. Nog geen prijs. */
 export function Wensen() {
@@ -74,6 +75,21 @@ export function Wensen() {
           </section>
         );
       })}
+
+      {relevant.length > 0 && (
+        <section className="wish note-box">
+          <div><div className="eyebrow">In eigen woorden</div><h2>Andere wensen of afspraken</h2></div>
+          <textarea className="input" style={{ minHeight: 90 }} value={customer.note ?? ''} disabled={signed}
+            onChange={(e) => update(customer.id, { note: e.target.value })}
+            placeholder="Bv. klant wil de oude dakgoot behouden, steiger aan de achterkant, werken na de zomervakantie" />
+          {!signed && <MicButton label="Inspreken" onText={(t) => {
+            const cur = useStore.getState().customers.find((c) => c.id === customer.id)?.note?.trim() ?? '';
+            const add = t.charAt(0).toUpperCase() + t.slice(1) + (/[.!?]$/.test(t) ? '' : '.');
+            update(customer.id, { note: cur ? `${cur} ${add}` : add });
+          }} />}
+          <span className="muted" style={{ fontSize: 13 }}>Komt op de offerte onder "Afspraken".</span>
+        </section>
+      )}
 
       {relevant.length > 0 && (
         <div className="sticky-bar">

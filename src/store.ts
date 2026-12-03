@@ -67,6 +67,7 @@ export interface Customer {
   lon?: number;
   survey?: Survey;
   wishes?: Record<string, string>;
+  note?: string; // andere wensen en afspraken, in eigen woorden (mag ingesproken)
   quote?: Quote;
   email?: string;
   phone?: string;

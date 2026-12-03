@@ -10,6 +10,8 @@ import {
   type Area, type Room, type RoofFace, type Survey, type Opening, type Covering,
 } from '../lib/survey';
 import { PlanSvg } from '../components/PlanSvg';
+import { MicButton } from '../components/MicButton';
+import { spokenMeters, spokenDegrees } from '../lib/speech';
 
 export function Meten() {
   const { id } = useParams();
@@ -54,7 +56,8 @@ function useLaserInput(onValue: (m: Measurement) => void) {
   const lastAt = useRef(0);
   useEffect(() => onLaserReading((m) => { lastAt.current = Date.now(); cb.current(m); }), []);
   const account = useStore((s) => s.account)!;
-  const device = deviceById(account.deviceId);
+  // In de preview kan iedereen de testlaser gebruiken, ook als er een echte laser gekozen is.
+  const device = deviceById(account.deviceId === 'sim-laser' || import.meta.env.VITE_DEMO ? 'sim-laser' : account.deviceId);
   const [busy, setBusy] = useState(false);
   const simulate = device?.id === 'sim-laser' ? async () => {
     setBusy(true);
@@ -66,7 +69,7 @@ function useLaserInput(onValue: (m: Measurement) => void) {
 }
 
 function LaserButton({ simulate, busy }: { simulate?: () => void; busy: boolean }) {
-  if (!simulate) return <span className="muted" style={{ fontSize: 12 }}>Druk op de meetknop van uw laser, of typ de maat.</span>;
+  if (!simulate) return <span className="muted" style={{ fontSize: 12 }}>Druk op de meetknop van uw laser, typ de maat of spreek ze in.</span>;
   return <button className="btn small" disabled={busy} onClick={simulate}>{busy ? 'Meten…' : 'Meet met testlaser'}</button>;
 }
 
@@ -78,6 +81,7 @@ function PlanMeten({ survey, save, defaultArea, customer }: { survey: Survey; sa
   const [turn, setTurn] = useState(90);
   const [opening, setOpening] = useState<null | { kind: 'raam' | 'deur'; wallId: string; offset: string; width: string; height: string; field: 'offset' | 'width' | 'height' }>(null);
   const [flash, setFlash] = useState('');
+  const [heard, setHeard] = useState('');
   const room = survey.rooms.find((r) => r.id === roomId);
 
   const setRoom = (r: Room) => save({ ...survey, rooms: survey.rooms.map((x) => (x.id === r.id ? r : x)) });
@@ -101,6 +105,27 @@ function PlanMeten({ survey, save, defaultArea, customer }: { survey: Survey; sa
     if (opening) { setOpening({ ...opening, [opening.field]: fmtM(m.distance, 3) }); return; }
     addWall(m.distance);
   });
+
+  /** Inspreken: "vier meter twintig", "linksaf", "ruimte sluiten", bij raam/deur: "breedte 1,20". */
+  const voice = (t: string) => {
+    setHeard('');
+    if (!room) return;
+    const low = t.toLowerCase();
+    if (opening) {
+      const f = /vanaf|hoek/.test(low) ? 'offset' : /breed/.test(low) ? 'width' : /hoog/.test(low) ? 'height' : opening.field;
+      const v = spokenMeters(t.replace(/hoogte|breedte|vanaf|hoek/gi, ''));
+      if (v == null) { toast(`Niet verstaan: "${t}"`); return; }
+      const order = ['offset', 'width', 'height'] as const;
+      const next = order[Math.min(order.indexOf(f) + 1, 2)];
+      setOpening({ ...opening, [f]: fmtM(v, 3), field: next });
+      return;
+    }
+    if (/sluit/.test(low) && room.walls.length >= 2) { setRoom(closeRoom(room)); toast('Ruimte gesloten'); return; }
+    if (/links/.test(low)) setTurn(-90); else if (/rechts/.test(low)) setTurn(90);
+    const v = spokenMeters(t);
+    if (v != null) addWall(v);
+    else if (!/links|rechts/.test(low)) toast(`Niet verstaan: "${t}"`);
+  };
 
   const pending = parseMeters(len);
   const submit = () => { if (!laser.justMeasured() && pending) addWall(pending); };
@@ -163,6 +188,8 @@ function PlanMeten({ survey, save, defaultArea, customer }: { survey: Survey; sa
               </div>
               <LaserButton simulate={laser.simulate} busy={laser.busy} />
             </div>
+            <MicButton auto onText={voice} onPartial={setHeard} label="Maat inspreken" />
+            <span className="muted" style={{ fontSize: 12 }}>{heard ? `"${heard}"` : 'Spreek gewoon: "vier meter twintig", "linksaf" of "ruimte sluiten".'}</span>
           </div>
         )}
 
@@ -207,6 +234,8 @@ function PlanMeten({ survey, save, defaultArea, customer }: { survey: Survey; sa
                     onFocus={() => setOpening({ ...opening, field: f })} onChange={(e) => setOpening({ ...opening, [f]: e.target.value })} /></label>
               ))}
             </div>
+            <MicButton auto onText={voice} onPartial={setHeard} small label="Maat inspreken" />
+            {heard && <span className="muted" style={{ fontSize: 12 }}>"{heard}"</span>}
             <div className="row" style={{ justifyContent: 'space-between' }}>
               <LaserButton simulate={laser.simulate} busy={laser.busy} />
               <div className="row" style={{ gap: 8 }}>
@@ -250,6 +279,8 @@ function DakMeten({ survey, save }: { survey: Survey; save: (s: Survey) => void 
     if (field === 'width') setField('length');
   });
 
+  const [heard, setHeard] = useState('');
+  const [note, setNote] = useState('');
   const w = parseMeters(form.width), l = parseMeters(form.length), s = Number(form.slope.replace(',', '.'));
   const add = () => {
     if (!w || !l) return;
@@ -257,6 +288,37 @@ function DakMeten({ survey, save }: { survey: Survey; save: (s: Survey) => void 
     save({ ...survey, roof: [...survey.roof, f] });
     setForm({ ...blank, name: `Dakvlak ${survey.roof.length + 2}`, slope: form.slope, covering: form.covering });
     setField('width');
+  };
+  /** Inspreken: "breedte acht meter twintig", "lengte vijf meter", "35 graden", "leien", "toevoegen". Zonder woord vooraan vult het het actieve vak. */
+  const voice = (t: string) => {
+    setHeard('');
+    const low = t.toLowerCase();
+    let f = { ...form };
+    let target: 'width' | 'length' | null = /breed/.test(low) ? 'width' : /lengte|lang/.test(low) ? 'length' : null;
+    const deg = spokenDegrees(t);
+    if (deg != null && deg <= 70) f.slope = String(deg);
+    const cov = COVERINGS.find((c) => low.includes(c.id === 'plat' ? 'plat' : c.id === 'pannen' ? 'pan' : c.id === 'leien' ? 'lei' : 'zink'));
+    if (cov) f.covering = cov.id;
+    const rest = deg != null ? low.replace(/\S+\s*(graden|°)/, '') : low;
+    const v = spokenMeters(rest.replace(/breedte|lengte|lang/g, ''));
+    if (v != null) {
+      target ??= field;
+      f = { ...f, [target]: fmtM(v, 3) };
+      if (target === 'width') setField('length');
+    }
+    const said = [v != null && `${target === 'width' ? 'breedte' : 'lengte'} ${fmtM(v!, 3)} m`, deg != null && `${deg}°`, cov && cov.label.toLowerCase()].filter(Boolean).join(', ');
+    setNote(said ? `Verstaan: ${said}` : /toevoeg|klaar|volgende/.test(low) ? '' : `Niet verstaan: "${t}"`);
+    setForm(f);
+    if (/toevoeg|klaar|volgende/.test(low)) {
+      const fw = parseMeters(f.width), fl = parseMeters(f.length);
+      if (fw && fl) {
+        const face: RoofFace = { id: uid(), name: f.name, width: fw, length: fl, slope: Number(f.slope) || 0, covering: f.covering };
+        save({ ...survey, roof: [...survey.roof, face] });
+        setForm({ ...blank, name: `Dakvlak ${survey.roof.length + 2}`, slope: f.slope, covering: f.covering });
+        setField('width');
+        setNote(`${f.name} toegevoegd`);
+      }
+    }
   };
   const total = survey.roof.reduce((a, f) => a + faceArea(f), 0);
   const goot = survey.roof.filter((f) => f.covering !== 'plat').reduce((a, f) => a + f.width, 0);
@@ -319,6 +381,8 @@ function DakMeten({ survey, save }: { survey: Survey; save: (s: Survey) => void 
           <LaserButton simulate={laser.simulate} busy={laser.busy} />
           <button className="btn primary" disabled={!w || !l} onClick={add}>Dakvlak toevoegen</button>
         </div>
+        <MicButton auto onText={voice} onPartial={setHeard} label="Maten inspreken" />
+        <span className="muted" style={{ fontSize: 12 }}>{heard ? `"${heard}"` : note || 'Spreek gewoon: "breedte acht meter twintig", "lengte vijf meter", "35 graden, leien" en daarna "toevoegen".'}</span>
         {survey.roof.length > 0 && (
           <div className="list walls">{survey.roof.map((f) => (
             <div key={f.id}>

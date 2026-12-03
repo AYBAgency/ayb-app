@@ -2,9 +2,10 @@ import type { Country } from '../store';
 
 export interface LatLon { lat: number; lon: number }
 
-/** Adres -> coördinaten via de officiële adresregisters (Vlaanderen / PDOK). */
+/** Adres -> coördinaten via de officiële adresregisters (Vlaanderen / PDOK).
+ * null = adres niet gevonden; een fout (reject) = de kaartdienst is niet bereikbaar. */
 export async function geocode(label: string, country: Country): Promise<LatLon | null> {
-  try {
+  {
     if (country === 'NL') {
       const r = await fetch(`https://api.pdok.nl/bzk/locatieserver/search/v3_1/free?fq=type:adres&rows=1&q=${encodeURIComponent(label)}`);
       const p: string | undefined = (await r.json()).response?.docs?.[0]?.centroide_ll;
@@ -14,8 +15,6 @@ export async function geocode(label: string, country: Country): Promise<LatLon |
     const r = await fetch(`https://geo.api.vlaanderen.be/geolocation/v4/Location?q=${encodeURIComponent(label)}`);
     const l = (await r.json()).LocationResult?.[0]?.Location;
     return l ? { lat: l.Lat_WGS84, lon: l.Lon_WGS84 } : null;
-  } catch {
-    return null;
   }
 }
 
