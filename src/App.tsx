@@ -4,7 +4,7 @@ import { crewSess } from './sync/cloud';
 import { CrewApp, PublicPortal } from './screens/Remote';
 import { CloudSync } from './components/CloudSync';
 import { useStore } from './store';
-import { Onboarding } from './screens/Onboarding';
+import { Welkom } from './screens/Welkom';
 import { Shell } from './components/Shell';
 import { Start } from './screens/Start';
 import { Klanten } from './screens/Klanten';
@@ -38,7 +38,7 @@ export default function App() {
   const link = hash.match(/^#\/k\/([\w-]+)/);
   if (link) return <PublicPortal token={link[1]} />; // klant via zijn link
   if (crew) return <CrewApp onLogout={() => setCrew(false)} />; // ploeg met eigen login
-  if (!account) return <Onboarding onCrew={() => setCrew(true)} />;
+  if (!account) return <Welkom onCrew={() => setCrew(true)} />;
   return (
     <HashRouter>
       <CloudSync />
