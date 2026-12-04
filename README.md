@@ -12,6 +12,7 @@ SINGLE=1 npm run build   # één los HTML-bestand in dist/ (voorbeeld om te dele
 ## Opbouw
 - `src/data/trades.ts` – vakgebieden met standaardprijzen
 - `src/devices/` – adapterlaag voor meettoestellen (laser, scanner, drone, zelf ingeven). Nieuw merk = nieuwe adapter, de rest van de app blijft gelijk.
+- `src/devices/ble/` – rechtstreekse Bluetooth-lasers: protocollen per merk (Leica, Bosch, Mileseey en klonen, Stanley), leermodus voor onbekende merken, gesimuleerde lasers en tests (`npm test`)
 - `src/store.ts` – account en klanten (lokaal bewaard)
 - `src/screens/` – schermen: aanmelden, start, klanten, instellingen, account
 

@@ -30,6 +30,8 @@ export interface DeviceAdapter {
   connection: string; // "Bluetooth", "Bestand (E57/PLY)", "Wifi"
   status: DeviceStatus;
   explain: string;
+  /** Eerlijk: op welke toestellen dit al bevestigd is. */
+  tested?: string;
   connect(): Promise<void>;
   disconnect(): Promise<void>;
   /** Vraagt één meting. Lasers en manuele invoer ondersteunen dit. */
