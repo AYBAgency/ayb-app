@@ -103,7 +103,7 @@ export function Werf() {
               <div className="pin" />
               <div className="north">N</div>
               <div className="scale"><i style={{ width: `${(10 / CLOSE) * 100}cqw` }} /><span>10 m</span></div>
-              <div className="credit">{aerialSource(customer.country)}</div>
+              <div className="credit">{aerialSource(customer.country, pos)}</div>
             </>
           )}
         </div>

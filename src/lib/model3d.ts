@@ -58,7 +58,9 @@ function tree(x: number, z: number, s = 1) {
   g.position.set(x, 0, z); return g;
 }
 
-export interface Model { scene: THREE.Scene; size: number; target: THREE.Vector3; kind: 'huis' | 'ruimtes' | 'echt'; view?: THREE.Vector3 }
+export interface Model { scene: THREE.Scene; size: number; target: THREE.Vector3; kind: 'huis' | 'ruimtes' | 'echt'; view?: THREE.Vector3;
+  /** Alleen bij het echte huis: keuzes van de klant toepassen zonder het beeld opnieuw te bouwen. */
+  apply?: (c: Customer, nieuw: boolean) => void }
 
 /** Binnenwerk (vloer, schilder) toont de ruimtes; al de rest het echte huis als er een luchtfoto is. */
 export const wantsSite = (account: Account, c: Customer) => {
@@ -68,8 +70,9 @@ export const wantsSite = (account: Account, c: Customer) => {
 
 export function buildModel(account: Account, c: Customer, site?: PreparedSite | null, opts: { nieuw?: boolean } = {}): Model {
   if (site && wantsSite(account, c)) {
-    const m = buildSite(account, c, site, opts);
-    return { scene: m.scene, size: m.size * 1.5 + 16, target: m.target, kind: 'echt', view: m.view };
+    const m = buildSite(account, site);
+    m.apply(c, opts.nieuw !== false);
+    return { scene: m.scene, size: m.size * 1.5 + 16, target: m.target, kind: 'echt', view: m.view, apply: m.apply };
   }
   const scene = new THREE.Scene();
   scene.background = new THREE.Color('#bcd3e6');
