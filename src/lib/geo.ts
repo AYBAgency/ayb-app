@@ -24,8 +24,14 @@ const toMerc = ({ lat, lon }: LatLon) => ({
   y: Math.log(Math.tan(Math.PI / 4 + (lat * Math.PI / 180) / 2)) * R,
 });
 
+/** Alleen in de demo: verzonnen voorbeeldwijken hebben hun eigen (berekende) luchtfoto. */
+let bundledAerial: ((p: LatLon, meters: number) => string | null) | null = null;
+export function setBundledAerial(f: (p: LatLon, meters: number) => string | null) { bundledAerial = f; }
+export const isExample = (p: LatLon | null | undefined) => !!p && !!bundledAerial?.(p, 600);
+
 /** Officiële luchtfoto als beeld: `meters` = breedte op de grond. */
 export function aerialUrl(p: LatLon, country: Country, meters: number, px = 1024): string {
+  const own = bundledAerial?.(p, meters); if (own) return own;
   const c = toMerc(p);
   const half = (meters / 2) / Math.cos(p.lat * Math.PI / 180); // mercator-correctie
   const bbox = [c.x - half, c.y - half, c.x + half, c.y + half].map((v) => v.toFixed(1)).join(',');
@@ -35,5 +41,5 @@ export function aerialUrl(p: LatLon, country: Country, meters: number, px = 1024
   return `${base}&SERVICE=WMS&VERSION=1.3.0&REQUEST=GetMap&STYLES=&CRS=EPSG:3857&BBOX=${bbox}&WIDTH=${px}&HEIGHT=${px}&FORMAT=image/jpeg`;
 }
 
-export const aerialSource = (c: Country) =>
+export const aerialSource = (c: Country, p?: LatLon | null) => isExample(p) ? 'Voorbeeldwijk: verzonnen huis en luchtfoto' :
   c === 'NL' ? 'Luchtfoto: PDOK / Beeldmateriaal Nederland' : 'Luchtfoto: Digitaal Vlaanderen';

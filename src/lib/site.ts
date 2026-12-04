@@ -16,6 +16,8 @@ export type Ring = [number, number][]; // lokale meters: [oost, noord], adres = 
 export interface Footprint { rings: Ring[] } // eerste ring = buitenkant, rest = binnenplaatsen
 export interface SiteData {
   country: Country;
+  /** Verzonnen voorbeeldwijk (enkel in de demo). */
+  example?: boolean;
   n: number; // rastergrootte (n x n), rij 0 = noord
   dsm: Float32Array; // oppervlak (daken, bomen)
   dtm: Float32Array; // maaiveld
@@ -39,7 +41,7 @@ const SRC = {
   },
 };
 
-export const siteSource = (c: Country) => c === 'NL'
+export const siteSource = (c: Country, example?: boolean) => example ? 'Voorbeeldwijk: verzonnen huis, geen echte woning' : c === 'NL'
   ? 'Luchtfoto, hoogtes en gebouwen: PDOK (Beeldmateriaal NL, AHN, BAG)'
   : 'Luchtfoto, hoogtes en gebouwen: Digitaal Vlaanderen (Orthofoto, DHMV, GRB)';
 

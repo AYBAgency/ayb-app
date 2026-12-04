@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import * as THREE from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
-import { buildModel, camFor, wantsSite } from '../lib/model3d';
+import { buildModel, camFor, wantsSite, type Model } from '../lib/model3d';
 import { siteFor, type PreparedSite } from '../lib/site3d';
 import { siteSource } from '../lib/site';
 import type { Account, Customer } from '../store';
@@ -23,30 +23,40 @@ export function Viewer3D({ account, customer, height = 460 }: { account: Account
   }, [real, customer.lat, customer.lon, customer.country]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const hasRoofChoice = !!customer.wishes?.bedekking;
-  const key = JSON.stringify([customer.survey, customer.wishes, account.trade, nieuw, site ? 1 : 0]);
+  // Het echte huis wordt één keer gebouwd; een andere kleur of "Nu / Nieuw dak" past enkel de materialen aan,
+  // zodat het beeld (en de camera) gewoon doorloopt. Het eenvoudige model bouwt opnieuw bij elke keuze.
+  const isReal = !!site && real;
+  const key = JSON.stringify(isReal ? [account.trade, 'echt'] : [customer.survey, customer.wishes, account.trade, nieuw]);
+  const model = useRef<Model | null>(null);
+  const latest = useRef({ customer, nieuw }); latest.current = { customer, nieuw };
   useEffect(() => {
     if (site === undefined) return;
     const el = host.current!; let r: THREE.WebGLRenderer;
     try { r = new THREE.WebGLRenderer({ antialias: true }); } catch { el.insertAdjacentHTML('beforeend', '<p class="muted" style="padding:20px">3D werkt niet op dit toestel.</p>'); return; }
     r.setPixelRatio(Math.min(2, devicePixelRatio)); r.shadowMap.enabled = true; r.shadowMap.type = THREE.PCFSoftShadowMap;
+    r.toneMapping = THREE.ACESFilmicToneMapping; r.toneMappingExposure = 1.05;
     el.appendChild(r.domElement);
-    const m = buildModel(account, customer, site, { nieuw });
+    const m = buildModel(account, latest.current.customer, site, { nieuw: latest.current.nieuw }); model.current = m;
     const cam = camFor(m, el.clientWidth / height);
     const ctl = new OrbitControls(cam, r.domElement); ctl.target.copy(m.target); ctl.enableDamping = true;
     ctl.maxPolarAngle = m.kind === 'echt' ? Math.PI / 2.25 : Math.PI / 2.05; ctl.minDistance = 4; ctl.maxDistance = m.kind === 'echt' ? 75 : m.size * 3;
-    // bij een andere kleur blijft de camera staan waar de vakman hem zette
     if (camState.current && m.kind === 'echt') { cam.position.copy(camState.current.pos); ctl.target.copy(camState.current.target); }
     ctl.update();
     const size = () => { const w = el.clientWidth; r.setSize(w, height); cam.aspect = w / height; cam.updateProjectionMatrix(); };
     size(); const ro = new ResizeObserver(size); ro.observe(el);
     let raf = 0; const loop = () => { ctl.update(); r.render(m.scene, cam); raf = requestAnimationFrame(loop); }; loop();
     return () => {
+      model.current = null;
       camState.current = { pos: cam.position.clone(), target: ctl.target.clone() };
       cancelAnimationFrame(raf); ro.disconnect(); ctl.dispose(); r.dispose(); r.domElement.remove();
       m.scene.traverse((o) => { if (o instanceof THREE.Mesh || o instanceof THREE.Line) { o.geometry.dispose(); (o.material as THREE.Material).dispose(); } });
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [key, height, site]);
+
+  // keuzes van de klant op het echte huis leggen, zonder opnieuw te beginnen
+  const wishKey = JSON.stringify(customer.wishes ?? {});
+  useEffect(() => { model.current?.apply?.(customer, nieuw); }, [wishKey, nieuw]); // eslint-disable-line react-hooks/exhaustive-deps
 
   return (
     <div className="v3d" ref={host} style={{ height }}>
@@ -58,7 +68,7 @@ export function Viewer3D({ account, customer, height = 460 }: { account: Account
         </div>
       )}
       <span className="v3d-hint">Sleep om te draaien · knijp om te zoomen</span>
-      {site && <span className="v3d-src">{siteSource(customer.country)}</span>}
+      {site && <span className="v3d-src">{siteSource(customer.country, site.data.example)}</span>}
       {real && site === null && <span className="v3d-src">Geen luchtfoto-gegevens voor dit adres: vereenvoudigd model</span>}
     </div>
   );

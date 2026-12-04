@@ -27,3 +27,4 @@ dist-ssr
 server/api/node_modules
 .wrangler
 .dev.vars
+__pycache__/
