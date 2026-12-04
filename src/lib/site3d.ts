@@ -2,6 +2,7 @@
 // van het kadaster, met de echte luchtfoto op de grond en de echte dakkleuren. De keuzes van de klant
 // (dakbedekking, goten, raamkleur) worden op het echte huis gelegd, zonder dat het beeld opnieuw begint.
 import * as THREE from 'three';
+import { Sky } from 'three/examples/jsm/objects/Sky.js';
 import type { Account, Customer } from '../store';
 import { CATALOG } from '../data/catalog';
 import { loadSite, RADIUS, STEP, inside, type Ring, type SiteData } from './site';
@@ -118,6 +119,23 @@ function roofPattern(kind: 'pan' | 'lei') {
   roofCache.set(kind, out); return out;
 }
 
+/** Zon en lucht (zelfde zon als de schaduwen op de luchtfoto: zuidwest, ±46°). */
+export const SKY = { sun: new THREE.Vector3(-28, 46, 34), fog: '#d9e2ea', bg: 0.5, env: 0.6, hemi: 0.35, sunI: 2.6 };
+const skyCache = new WeakMap<THREE.WebGLRenderer, THREE.Texture>();
+function skyEnv(r: THREE.WebGLRenderer) {
+  const hit = skyCache.get(r); if (hit) return hit;
+  const sky = new Sky(); sky.scale.setScalar(900);
+  const u = sky.material.uniforms;
+  u.turbidity.value = 2.4; u.rayleigh.value = 2.6; u.mieCoefficient.value = 0.004; u.mieDirectionalG.value = 0.82;
+  u.sunPosition.value.copy(SKY.sun).normalize();
+  const sc = new THREE.Scene(); sc.add(sky);
+  // grond onder de horizon (anders weerspiegelen ramen een zwarte grond)
+  const ground = new THREE.Mesh(new THREE.CircleGeometry(800, 32), new THREE.MeshBasicMaterial({ color: new THREE.Color(0.22, 0.25, 0.2) }));
+  ground.rotation.x = -Math.PI / 2; ground.position.y = -5; sc.add(ground);
+  const pm = new THREE.PMREMGenerator(r); const tex = pm.fromScene(sc, 0, 0.1, 2000).texture; pm.dispose();
+  skyCache.set(r, tex); return tex;
+}
+
 /** Lucht: zachte blauwe gradiënt met wat nevel aan de horizon; ook gebruikt voor weerspiegelingen. */
 let skyTex: THREE.Texture | null = null;
 function sky() {
@@ -129,6 +147,119 @@ function sky() {
   });
   skyTex.mapping = THREE.EquirectangularReflectionMapping; skyTex.wrapS = THREE.ClampToEdgeWrapping;
   return skyTex;
+}
+
+/** Bladeren: een tak vol blaadjes (doorzichtig ertussen) voor de bomen, en een dicht bladerdek voor hagen. */
+let leafCache: { card: THREE.Texture; hedge: THREE.Texture; hedgeBump: THREE.Texture; bark: THREE.Texture } | null = null;
+function leafTex() {
+  if (leafCache) return leafCache;
+  const leaf = (g: CanvasRenderingContext2D, x: number, y: number, len: number, ang: number, l: number, bump: boolean) => {
+    g.save(); g.translate(x, y); g.rotate(ang);
+    g.fillStyle = bump ? `rgb(${l * 2.4},${l * 2.4},${l * 2.4})` : `hsl(${88 + (l % 7) * 3},${38 + (l % 5) * 4}%,${l}%)`;
+    g.beginPath(); g.ellipse(0, 0, len, len * 0.42, 0, 0, Math.PI * 2); g.fill();
+    if (!bump) { g.strokeStyle = 'rgba(20,35,10,.35)'; g.lineWidth = 0.8; g.beginPath(); g.moveTo(-len, 0); g.lineTo(len, 0); g.stroke(); }
+    g.restore();
+  };
+  const r = rng(17);
+  const card = canvasTex(256, 256, (g) => {
+    g.clearRect(0, 0, 256, 256);
+    // twijgjes
+    g.strokeStyle = 'rgba(80,65,45,.8)'; g.lineWidth = 1.5;
+    for (let k = 0; k < 2; k++) { g.beginPath(); g.moveTo(128, 250); g.quadraticCurveTo(128 + (r() - 0.5) * 120, 150, 40 + r() * 176, 20 + r() * 120); g.stroke(); }
+    for (let k = 0; k < 150; k++) {
+      const a = r() * Math.PI * 2, d = Math.sqrt(r()) * 108;
+      const x = 128 + Math.cos(a) * d, y = 122 + Math.sin(a) * d * 0.95;
+      leaf(g, x, y, 9 + r() * 8, r() * Math.PI, 36 + Math.floor(r() * 24), false);
+    }
+  });
+  card.wrapS = card.wrapT = THREE.ClampToEdgeWrapping;
+  const dense = (bump: boolean) => (g: CanvasRenderingContext2D) => {
+    g.fillStyle = bump ? '#202020' : '#2c3f1c'; g.fillRect(0, 0, 256, 256);
+    const rr = rng(23);
+    for (let k = 0; k < 1400; k++) {
+      const x = rr() * 256, y = rr() * 256, len = 4 + rr() * 5, ang = rr() * Math.PI, l = 22 + Math.floor(rr() * 26);
+      for (const [ox, oy] of [[0, 0], [256, 0], [-256, 0], [0, 256], [0, -256]]) leaf(g, x + ox, y + oy, len, ang, l, bump);
+    }
+  };
+  const hedge = canvasTex(256, 256, dense(false)), hedgeBump = canvasTex(256, 256, dense(true), false);
+  const bark = canvasTex(64, 256, (g) => {
+    g.fillStyle = '#4b3d31'; g.fillRect(0, 0, 64, 256);
+    for (let k = 0; k < 90; k++) { const v = 40 + r() * 50; g.fillStyle = `rgba(${v},${v * 0.85},${v * 0.7},.5)`; g.fillRect(r() * 64, r() * 256, 1 + r() * 3, 10 + r() * 50); }
+  });
+  leafCache = { card, hedge, hedgeBump, bark }; return leafCache;
+}
+
+/** Detailtextuur voor de grond: r = grassprietjes, g = korrel, b = grove vlekken. */
+let groundTex: THREE.Texture | null = null;
+function groundDetail() {
+  if (groundTex) return groundTex;
+  const r = rng(41), S = 256;
+  groundTex = canvasTex(S, S, (g) => {
+    const img = g.createImageData(S, S), d = img.data;
+    for (let i = 0; i < S * S; i++) { d[i * 4] = 128; d[i * 4 + 1] = 100 + r() * 60; d[i * 4 + 2] = 128; d[i * 4 + 3] = 255; }
+    g.putImageData(img, 0, 0);
+    // sprietjes
+    for (let k = 0; k < 5000; k++) {
+      const x = r() * S, y = r() * S, l = 3 + r() * 6, a = -Math.PI / 2 + (r() - 0.5) * 1.2, v = Math.floor(60 + r() * 150);
+      g.strokeStyle = `rgba(${v},128,128,.9)`; g.lineWidth = 1; g.beginPath(); g.moveTo(x, y); g.lineTo(x + Math.cos(a) * l, y + Math.sin(a) * l); g.stroke();
+    }
+    for (let k = 0; k < 40; k++) { const v = Math.floor(90 + r() * 80); g.fillStyle = `rgba(128,128,${v},.25)`; g.beginPath(); g.arc(r() * S, r() * S, 10 + r() * 30, 0, 7); g.fill(); }
+  }, false);
+  return groundTex;
+}
+
+const SUMMER = ['#7a9a45', '#6d8f3c', '#86a24e', '#7d9846', '#68873a', '#8fa957'];
+/** Bomen met stam, takken en een kruin uit honderden bladtakjes, met licht van buiten naar binnen. */
+function buildTrees(scene: THREE.Scene, trees: [number, number, number, number][]) {
+  if (!trees.length) return;
+  const lt = leafTex(), r = rng(31);
+  const pos: number[] = [], nor: number[] = [], uv: number[] = [], col: number[] = [], idx: number[] = [];
+  const wood: THREE.BufferGeometry[] = [];
+  const q = new THREE.Quaternion(), e = new THREE.Euler(), v = new THREE.Vector3(), nrm = new THREE.Vector3(), up = new THREE.Vector3(0, 1, 0);
+  for (const [x, y, h, g0] of trees) {
+    const cr = Math.min(4.6, Math.max(1.5, h * 0.34)), cyv = g0 + h - cr * 0.95, ryv = cr * 0.88;
+    const base = new THREE.Color(SUMMER[Math.floor(r() * SUMMER.length)]).offsetHSL((r() - 0.5) * 0.03, 0, (r() - 0.5) * 0.04);
+    // stam en takken
+    const tr = 0.1 + h * 0.014;
+    const trunk = new THREE.CylinderGeometry(tr * 0.6, tr, cyv - g0 + cr * 0.2, 8, 1, true); trunk.translate(x, g0 + (cyv - g0 + cr * 0.2) / 2, -y); wood.push(trunk);
+    for (let k = 0; k < 5; k++) {
+      const a = r() * Math.PI * 2, len = cr * (0.55 + r() * 0.3), y0 = cyv - cr * (0.35 - r() * 0.3);
+      const dir = new THREE.Vector3(Math.cos(a), 0.7 + r() * 0.5, Math.sin(a)).normalize();
+      const br = new THREE.CylinderGeometry(tr * 0.22, tr * 0.45, len, 5, 1, true); br.translate(0, len / 2, 0);
+      br.applyQuaternion(q.setFromUnitVectors(up, dir)); br.translate(x, y0, -y); wood.push(br);
+    }
+    // bladtakjes in een eivorm, meer aan de buitenkant
+    const count = Math.round(cr * cr * 16);
+    for (let k = 0; k < count; k++) {
+      const u = r() * 2 - 1, th = r() * Math.PI * 2, rad = 0.5 + 0.5 * Math.pow(r(), 0.6), s2 = Math.sqrt(1 - u * u);
+      const dx = Math.cos(th) * s2 * rad, dyv = u * rad, dz = Math.sin(th) * s2 * rad;
+      const px = x + dx * cr, py = cyv + dyv * ryv, pz = -y + dz * cr;
+      const size = 0.9 + r() * 0.7;
+      e.set(r() * Math.PI, r() * Math.PI * 2, r() * Math.PI); q.setFromEuler(e);
+      nrm.set(dx, dyv * 1.2 + 0.25, dz).normalize();
+      // licht: buiten en boven lichter, binnen en onder donkerder
+      const sh = 0.5 + 0.55 * rad * (0.75 + 0.25 * (dyv + 1) / 2) + (r() - 0.5) * 0.1;
+      const c = base.clone().offsetHSL((r() - 0.5) * 0.02, 0, (r() - 0.5) * 0.05);
+      const o = pos.length / 3;
+      for (const [cx, cy2, tu, tv] of [[-0.5, -0.5, 0, 0], [0.5, -0.5, 1, 0], [0.5, 0.5, 1, 1], [-0.5, 0.5, 0, 1]]) {
+        v.set(cx * size, cy2 * size, 0).applyQuaternion(q);
+        pos.push(px + v.x, py + v.y, pz + v.z); nor.push(nrm.x, nrm.y, nrm.z); uv.push(tu, tv); col.push(c.r * sh, c.g * sh, c.b * sh);
+      }
+      idx.push(o, o + 1, o + 2, o, o + 2, o + 3);
+    }
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3));
+  g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); g.setIndex(idx);
+  const leaves = new THREE.Mesh(g, new THREE.MeshStandardMaterial({ map: lt.card, alphaTest: 0.45, side: THREE.DoubleSide, vertexColors: true, roughness: 0.75, envMapIntensity: 0.6 }));
+  leaves.castShadow = true; leaves.receiveShadow = true; leaves.userData.noAO = true;
+  // stammen samenvoegen
+  const wp: number[] = [], wu: number[] = [];
+  for (const w of wood) { const nw = w.toNonIndexed(); wp.push(...(nw.getAttribute('position').array as Float32Array)); wu.push(...(nw.getAttribute('uv').array as Float32Array)); }
+  const wg = new THREE.BufferGeometry(); wg.setAttribute('position', new THREE.Float32BufferAttribute(wp, 3)); wg.setAttribute('uv', new THREE.Float32BufferAttribute(wu, 2)); wg.computeVertexNormals();
+  const trunks = new THREE.Mesh(wg, new THREE.MeshStandardMaterial({ map: lt.bark, roughness: 1, envMapIntensity: 0.3 }));
+  trunks.castShadow = true; trunks.receiveShadow = true;
+  scene.add(leaves, trunks);
 }
 
 /** Dakmateriaal: patroon x kleur (per hoekpunt of vast) x details en schaduwen van de luchtfoto. */
@@ -196,7 +327,49 @@ function roofPlanes(ring: Ring, dsm: (x: number, y: number) => number, base: num
   // platte bovenkant (mansarde, breed gebouw) alleen als veel punten op die hoogte liggen; anders spitse nok
   const top = zs.filter((z) => z > R - 0.3).length / zs.length;
   const ridge = top > 0.2 ? Math.max(R, e + 0.5) : Math.max(...zs) + 0.2;
-  return (x: number, y: number) => Math.max(base + 2.4, Math.min(e + s * d(x, y), ridge));
+  const fn = (x: number, y: number) => Math.max(base + 2.4, Math.min(e + s * d(x, y), ridge));
+  return Object.assign(fn, { exact: { edges: use.map(({ a, b }) => [a, b] as [[number, number], [number, number]]), e, s, ridge, floor: base + 2.4 } });
+}
+type Exact = { edges: [[number, number], [number, number]][]; e: number; s: number; ridge: number; floor: number };
+const isConvex = (r: Ring) => {
+  let sign = 0;
+  for (let i = 0; i < r.length; i++) {
+    const [ax, ay] = r[i], [bx, by] = r[(i + 1) % r.length], [cx, cy] = r[(i + 2) % r.length];
+    const cr = (bx - ax) * (cy - by) - (by - ay) * (cx - bx);
+    if (Math.abs(cr) < 0.05) continue;
+    if (sign && Math.sign(cr) !== sign) return false; sign = Math.sign(cr);
+  }
+  return true;
+};
+/** Halfvlak a*x + b*y + c <= 0 uit een veelhoek knippen. */
+function cutHalf(poly: Ring, a: number, b: number, c: number): Ring {
+  const out: Ring = [];
+  for (let i = 0; i < poly.length; i++) {
+    const p = poly[i], q = poly[(i + 1) % poly.length];
+    const fp = a * p[0] + b * p[1] + c, fq = a * q[0] + b * q[1] + c;
+    if (fp <= 0) out.push(p);
+    if ((fp < 0 && fq > 0) || (fp > 0 && fq < 0)) { const t = fp / (fp - fq); out.push([p[0] + (q[0] - p[0]) * t, p[1] + (q[1] - p[1]) * t]); }
+  }
+  return out;
+}
+/** Dakvlakken als veelhoeken: elk vlak hoort bij één gootrand, plus een platte strook als de nok afgeplat is. */
+function roofFaces(ring: Ring, x: Exact) {
+  // binnenwaartse normaal per rand (ring tegen de klok in)
+  const L = x.edges.map(([[ax, ay], [bx, by]]) => { const dx = bx - ax, dy = by - ay, l = Math.hypot(dx, dy) || 1; const nx = -dy / l, ny = dx / l; return { nx, ny, c: -(nx * ax + ny * ay) }; });
+  const dist = (k: number, px: number, py: number) => L[k].nx * px + L[k].ny * py + L[k].c;
+  const lim = (x.ridge - x.e) / x.s;
+  const faces: { poly: Ring; k: number }[] = [];
+  L.forEach((li, i) => {
+    let poly = ring.slice();
+    for (let j = 0; j < L.length && poly.length >= 3; j++) if (j !== i) poly = cutHalf(poly, li.nx - L[j].nx, li.ny - L[j].ny, li.c - L[j].c);
+    if (poly.length >= 3) poly = cutHalf(poly, li.nx, li.ny, li.c - lim);
+    if (poly.length >= 3 && Math.abs(area(poly)) > 0.01) faces.push({ poly, k: i });
+  });
+  let cap = ring.slice();
+  for (let j = 0; j < L.length && cap.length >= 3; j++) cap = cutHalf(cap, -L[j].nx, -L[j].ny, -L[j].c + lim);
+  if (cap.length >= 3 && Math.abs(area(cap)) > 0.01) faces.push({ poly: cap, k: -1 });
+  const h = (px: number, py: number) => { let m = Infinity; for (let k = 0; k < L.length; k++) m = Math.min(m, dist(k, px, py)); return Math.max(x.floor, Math.min(x.e + x.s * m, x.ridge)); };
+  return { faces, h, L };
 }
 function distToEdge(r: Ring, x: number, y: number) {
   let d = Infinity;
@@ -275,6 +448,8 @@ export interface SiteModel {
   scene: THREE.Scene; target: THREE.Vector3; view: THREE.Vector3; size: number; found: boolean;
   /** Keuzes van de klant toepassen zonder iets opnieuw te bouwen (camera en beeld lopen door). */
   apply: (c: Customer, nieuw: boolean) => void;
+  /** Lucht en weerspiegelingen maken met deze renderer (eenmalig). */
+  setup: (r: THREE.WebGLRenderer) => void;
 }
 
 export function buildSite(account: Account, ps: PreparedSite): SiteModel {
@@ -282,12 +457,13 @@ export function buildSite(account: Account, ps: PreparedSite): SiteModel {
   const dsm = sampler(data.dsm, n), dtm = sampler(data.dtm, n);
   const h0 = dtm(0, 0);
   const scene = new THREE.Scene();
+  // lucht en licht: tot de renderer de echte lucht maakt (setup), een eenvoudige verloop-lucht
   const skyT = sky();
   scene.background = skyT; scene.environment = skyT;
-  scene.fog = new THREE.Fog('#dfe6ea', 80, 190);
-  scene.add(new THREE.HemisphereLight('#eef4ff', '#6b6655', 1.35));
-  const sun = new THREE.DirectionalLight('#fff1da', 2.1); sun.position.set(-28, 46, 34);
-  sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048); sun.shadow.bias = -0.0004; sun.shadow.normalBias = 0.04;
+  scene.fog = new THREE.Fog(SKY.fog, 90, 210);
+  const hemi = new THREE.HemisphereLight('#eef4ff', '#6b6655', 1.35); scene.add(hemi);
+  const sun = new THREE.DirectionalLight('#fff3e2', 2.1); sun.position.copy(SKY.sun);
+  sun.castShadow = true; sun.shadow.mapSize.set(4096, 4096); sun.shadow.bias = -0.0003; sun.shadow.normalBias = 0.05; sun.shadow.radius = 3;
   Object.assign(sun.shadow.camera, { left: -55, right: 55, top: 55, bottom: -55, near: 1, far: 160 });
   scene.add(sun);
 
@@ -326,7 +502,17 @@ export function buildSite(account: Account, ps: PreparedSite): SiteModel {
     const pos = new Float32Array(n * n * 3), uv = new Float32Array(n * n * 2), col = new Float32Array(n * n * 3), idx: number[] = [];
     for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) {
       const k = j * n + i, x = -RADIUS + (i + 0.5) * STEP, y = RADIUS - (j + 0.5) * STEP;
-      pos.set([x, data.dtm[k] - h0, -y], k * 3); uv.set(photoUv(x, y), k * 2);
+      pos.set([x, data.dtm[k] - h0, -y], k * 3);
+      // vlak naast een muur toont de luchtfoto nog de dakrand: daar de grond van iets verder gebruiken
+      let su = x, sv = y;
+      if (dist[k] <= 2) {
+        let bd = Infinity;
+        for (let dj = -5; dj <= 5; dj++) for (let di = -5; di <= 5; di++) {
+          const ii = i + di, jj = j + dj; if (ii < 0 || jj < 0 || ii >= n || jj >= n || dist[jj * n + ii] < 3) continue;
+          const dd = di * di + dj * dj; if (dd < bd) { bd = dd; su = x + di * STEP; sv = y - dj * STEP; }
+        }
+      }
+      uv.set(photoUv(su, sv), k * 2);
       const d = dist[k] * STEP, ao = d <= 0 ? 0.7 : 1 - 0.3 * Math.exp(-d / 0.9);
       col.set([ao, ao, ao], k * 3);
       if (i < n - 1 && j < n - 1) idx.push(k, k + n, k + 1, k + 1, k + n, k + n + 1);
@@ -334,7 +520,22 @@ export function buildSite(account: Account, ps: PreparedSite): SiteModel {
     const g = new THREE.BufferGeometry();
     g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
     g.setAttribute('color', new THREE.BufferAttribute(col, 3)); g.setIndex(idx); g.computeVertexNormals();
-    scene.add(new THREE.Mesh(g, new THREE.MeshBasicMaterial({ map: photo, vertexColors: true })));
+    const gm = new THREE.MeshBasicMaterial({ map: photo, vertexColors: true });
+    // van dichtbij: grassprietjes en korrel in asfalt en klinkers (de luchtfoto is ±9 cm per pixel)
+    const det = groundDetail();
+    gm.onBeforeCompile = (sh) => {
+      sh.uniforms.detail = { value: det };
+      sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform sampler2D detail;')
+        .replace('#include <map_fragment>', `#include <map_fragment>
+          vec3 dd = texture2D(detail, vMapUv * 80.0).rgb, d2 = texture2D(detail, vMapUv * 23.0 + 0.37).rgb;
+          float green = smoothstep(0.0, 0.06, diffuseColor.g - max(diffuseColor.r, diffuseColor.b) * 0.92);
+          float lg = dot(diffuseColor.rgb, vec3(0.3, 0.59, 0.11));
+          diffuseColor.rgb = mix(diffuseColor.rgb, vec3(lg) * vec3(0.92, 1.05, 0.82), 0.22 * green);
+          diffuseColor.rgb *= mix(vec3(0.9 + 0.2 * d2.b), (0.5 + 1.0 * dd.rrr) * (0.85 + 0.3 * d2.b) * vec3(0.95, 1.06, 0.88), green);
+          diffuseColor.rgb *= mix(1.0, 0.82 + 0.36 * dd.g, 1.0 - green);`);
+    };
+    gm.customProgramCacheKey = () => 'ground-detail';
+    scene.add(new THREE.Mesh(g, gm));
     // schaduwen van huizen en bomen op de grond
     const shadow = new THREE.Mesh(g, new THREE.ShadowMaterial({ opacity: 0.32 }));
     shadow.receiveShadow = true; shadow.position.y = 0.02; scene.add(shadow);
@@ -359,43 +560,46 @@ export function buildSite(account: Account, ps: PreparedSite): SiteModel {
       let top = true; for (const [dx, dy] of [[1.5, 0], [-1.5, 0], [0, 1.5], [0, -1.5], [1.5, 1.5], [-1.5, -1.5], [1.5, -1.5], [-1.5, 1.5]]) if (ndsm(x + dx, y + dy) > h) top = false;
       if (top && trees.every(([tx, ty]) => Math.hypot(tx - x, ty - y) > 3.5)) trees.push([x, y, h]);
     }
-    const crowns: THREE.BufferGeometry[] = [];
-    const r = rng(11);
-    for (const [x, y, h] of trees.slice(0, 90)) {
-      const g0 = dtm(x, y) - h0, cr = Math.min(4.2, Math.max(1.6, h * 0.32));
-      const t = new THREE.CylinderGeometry(0.14, 0.24, h * 0.6, 6); t.translate(x, g0 + h * 0.3, -y); crowns.push(t.toNonIndexed());
-      const [pr, pg, pb] = ps.px(x, y);
-      // winterfoto: kruin groener maken dan de kale takken op de foto
-      const base = new THREE.Color().setRGB(pr * 0.35 + 0.12, pg * 0.45 + 0.24, pb * 0.3 + 0.08, THREE.SRGBColorSpace);
-      for (let k = 0; k < 5; k++) {
-        const s = new THREE.IcosahedronGeometry(cr * (0.55 + r() * 0.3), 2).toNonIndexed();
-        // onregelmatig bladerdek: elk hoekpunt een beetje in of uit (zelfde punt = zelfde verschuiving, geen gaten)
-        { const pa0 = s.getAttribute('position'), v = new THREE.Vector3();
-          for (let q = 0; q < pa0.count; q++) { v.fromBufferAttribute(pa0, q); const nse = 1 + 0.16 * Math.sin(v.x * 3.1 + v.y * 1.7) * Math.cos(v.z * 2.3 - v.y * 2.9); v.multiplyScalar(nse); pa0.setXYZ(q, v.x, v.y, v.z); }
-          // zachte belichting: normaal naar buiten vanuit het midden van de kruin
-          const nr = new Float32Array(pa0.count * 3); for (let q = 0; q < pa0.count; q++) { v.fromBufferAttribute(pa0, q).normalize(); nr.set([v.x, v.y, v.z], q * 3); }
-          s.setAttribute('normal', new THREE.BufferAttribute(nr, 3)); }
-        const a = r() * Math.PI * 2, rr = k ? cr * 0.45 : 0;
-        s.translate(x + Math.cos(a) * rr, g0 + h - cr * (0.75 + r() * 0.35), -(y + Math.sin(a) * rr));
-        const c = base.clone().offsetHSL(0, 0, (r() - 0.5) * 0.08); const cc: number[] = [];
-        const pa = s.getAttribute('position');
-        for (let v = 0; v < pa.count; v++) { const sh = 0.8 + 0.25 * ((pa.getY(v) - (g0 + h - cr)) / cr); cc.push(c.r * sh, c.g * sh, c.b * sh); }
-        s.setAttribute('color', new THREE.Float32BufferAttribute(cc, 3)); s.deleteAttribute('uv');
-        crowns.push(s);
-      }
+    buildTrees(scene, trees.slice(0, 110).map(([x, y, h]) => [x, y, h, dtm(x, y) - h0]));
+  }
+
+  /* ----- hagen: smalle, lage groene stroken op de hoogtekaart (niet bij gebouwen of bomen) ----- */
+  {
+    const hedge = new Uint8Array(n * n), hh = new Float32Array(n * n);
+    for (let j = 1; j < n - 1; j++) for (let i = 1; i < n - 1; i++) {
+      const k = j * n + i; if (mask[k]) continue;
+      const h = data.dsm[k] - data.dtm[k]; if (h < 0.7 || h > 2.6) continue;
+      const x = -RADIUS + (i + 0.5) * STEP, y = RADIUS - (j + 0.5) * STEP, [pr, pg, pb] = ps.px(x, y);
+      if (!(pg >= pr * 0.98 && pg >= pb)) continue; // groen op de luchtfoto (geen auto of tuinhuis)
+      // geen deel van een boomkruin: rondom niet veel hoger
+      let tall = false; for (const [di, dj] of [[3, 0], [-3, 0], [0, 3], [0, -3]]) if (data.dsm[(j + dj) * n + i + di] - data.dtm[(j + dj) * n + i + di] > 3.2) tall = true;
+      if (tall) continue;
+      hedge[k] = 1; hh[k] = Math.min(2.2, h);
     }
-    // stammen en kruinen samenvoegen tot één vorm
-    if (crowns.length) {
-      const leaves = crowns.filter((g) => g.getAttribute('color')), stems = crowns.filter((g) => !g.getAttribute('color'));
-      const merge = (gs: THREE.BufferGeometry[], withCol: boolean) => {
-        const pos: number[] = [], col: number[] = [], nor: number[] = [];
-        for (const g of gs) { pos.push(...(g.getAttribute('position').array as Float32Array)); if (withCol) { col.push(...(g.getAttribute('color').array as Float32Array)); nor.push(...(g.getAttribute('normal').array as Float32Array)); } }
-        const m = new THREE.BufferGeometry(); m.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
-        if (withCol) m.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); if (withCol) m.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3)); else m.computeVertexNormals(); return m;
-      };
-      const lm = new THREE.Mesh(merge(leaves, true), new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.95, envMapIntensity: 0.4 }));
-      const sm = new THREE.Mesh(merge(stems, false), new THREE.MeshLambertMaterial({ color: '#4d3a2b' }));
-      lm.castShadow = sm.castShadow = true; scene.add(lm, sm);
+    // enkel lange stroken houden (een haag), geen losse struiken of ruis in de hoogtekaart
+    { const seen = new Uint8Array(n * n);
+      for (let k0 = 0; k0 < n * n; k0++) {
+        if (!hedge[k0] || seen[k0]) continue;
+        const comp: number[] = [k0]; seen[k0] = 1;
+        for (let q = 0; q < comp.length; q++) { const k = comp[q]; for (const nk of [k + 1, k - 1, k + n, k - n]) if (nk >= 0 && nk < n * n && hedge[nk] && !seen[nk]) { seen[nk] = 1; comp.push(nk); } }
+        const is = comp.map((k) => k % n), js = comp.map((k) => Math.floor(k / n));
+        const len = Math.max(Math.max(...is) - Math.min(...is), Math.max(...js) - Math.min(...js)) * STEP;
+        if (comp.length < 10 || len < 4 || comp.length * STEP * STEP > len * 1.6) for (const k of comp) hedge[k] = 0;
+      } }
+    const b = new Buf(); const r = rng(5);
+    for (let j = 1; j < n - 1; j++) for (let i = 1; i < n - 1; i++) {
+      const k = j * n + i; if (!hedge[k]) continue;
+      const x = -RADIUS + i * STEP, y = RADIUS - j * STEP, z0 = data.dtm[k] - h0, z1 = z0 + hh[k] * (0.92 + r() * 0.12);
+      const X0 = x, X1 = x + STEP, Y0 = y - STEP, Y1 = y;
+      b.quad([X0, z1, -Y1], [X1, z1, -Y1], [X1, z1, -Y0], [X0, z1, -Y0], [X0 / 1.5, Y1 / 1.5, X1 / 1.5, Y1 / 1.5, X1 / 1.5, Y0 / 1.5, X0 / 1.5, Y0 / 1.5]);
+      const side = (nk: number, a: number[], c: number[], u0: number, u1: number) => { if (!hedge[nk]) b.quad([a[0], z0, -a[1]], [c[0], z0, -c[1]], [c[0], z1, -c[1]], [a[0], z1, -a[1]], [u0, z0 / 1.5, u1, z0 / 1.5, u1, z1 / 1.5, u0, z1 / 1.5]); };
+      side(k + n, [X0, Y0], [X1, Y0], X0 / 1.5, X1 / 1.5); side(k - n, [X1, Y1], [X0, Y1], X1 / 1.5, X0 / 1.5);
+      side(k - 1, [X0, Y1], [X0, Y0], Y1 / 1.5, Y0 / 1.5); side(k + 1, [X1, Y0], [X1, Y1], Y0 / 1.5, Y1 / 1.5);
+    }
+    if (b.pos.length) {
+      const lt = leafTex();
+      const m = new THREE.Mesh(b.geo(), new THREE.MeshStandardMaterial({ map: lt.hedge, bumpMap: lt.hedgeBump, bumpScale: 3, color: '#7d9a58', roughness: 0.9, envMapIntensity: 0.4, side: THREE.DoubleSide }));
+      m.castShadow = m.receiveShadow = true; scene.add(m);
     }
   }
 
@@ -439,6 +643,7 @@ export function buildSite(account: Account, ps: PreparedSite): SiteModel {
   let target = new THREE.Vector3(0, 4, 0), view: THREE.Vector3 | null = null, size = 14;
   const gutterMeshes: THREE.Mesh[] = [];
   const gutterMat = new THREE.MeshStandardMaterial({ color: '#8d949b', metalness: 0.7, roughness: 0.35 });
+  const nbGutterMat = [gutterMat.clone(), new THREE.MeshStandardMaterial({ color: '#3b3f43', metalness: 0.2, roughness: 0.5 })];
   fps.forEach((ring0, bi) => {
     if (ring0.length < 3 || Math.abs(area(ring0)) < 4) return;
     if (ring0.some(([x, y]) => Math.abs(x) > RADIUS - 0.5 || Math.abs(y) > RADIUS - 0.5)) return; // buiten de luchtfoto
@@ -452,7 +657,9 @@ export function buildSite(account: Account, ps: PreparedSite): SiteModel {
     });
     const xs = ring0.map((p) => p[0]), ys = ring0.map((p) => p[1]);
     const fit = roofPlanes(ring0, dsm, base + h0);
-    const roofH = (x: number, y: number) => fit(x, y) - h0;
+    // rechthoekig of bol grondplan: dakvlakken als echte vlakken (rechte nok en kepers); anders per rastervak
+    const ex = 'exact' in fit && isConvex(ring0) && fit.exact.edges.length <= 8 ? roofFaces(clean(ring0), fit.exact) : null;
+    const roofH = (x: number, y: number) => (ex ? ex.h(x, y) : fit(x, y)) - h0;
     const keyOf = (x: number, y: number) => `${x.toFixed(3)},${y.toFixed(3)}`;
     const edgeTop = new Map<string, number>();
     ring.forEach(([x, y]) => edgeTop.set(keyOf(x, y), roofH(x, y)));
@@ -535,8 +742,20 @@ export function buildSite(account: Account, ps: PreparedSite): SiteModel {
     // dak: per rastervak geknipt en gevuld; pannen volgen de helling
     const steepest = { g: 0 };
     const pushRoof = (b: Buf, x: number, y: number, h: number, uvx: number, uvy: number) => { b.pos.push(x, h, -y); b.uv.push(uvx, uvy); b.uv2.push(...photoUv(x, y)); b.col.push(...tint); b.tl.push(tl); };
+    if (ex) for (const { poly, k } of ex.faces) {
+      const flat = k < 0, L = flat ? null : ex.L[k];
+      const dx = L ? L.nx : 0, dy = L ? L.ny : 1, stretch = L ? Math.sqrt(1 + fit.exact.s ** 2) : 1;
+      if (!flat) steepest.g = Math.max(steepest.g, fit.exact.s);
+      for (let t = 1; t < poly.length - 1; t++) for (const [x, y] of [poly[0], poly[t], poly[t + 1]]) {
+        const h = roofH(x, y);
+        const uu = flat ? x / 1.2 : (-dy * x + dx * y) / 1.2, vv = flat ? y / 1.2 : ((dx * x + dy * y) * stretch) / 1.2;
+        if (isT) { pushRoof(tNow, x, y, h, uu, vv); pushRoof(tNew, x, y, h, uu, vv); }
+        else if (flat && fit.exact.ridge - fit.exact.e < 0.3) pushRoof(roofFlat, x, y, h, ...photoUv(x, y));
+        else pushRoof(kind === 'pan' ? roofPan : roofLei, x, y, h, uu, vv);
+      }
+    }
     const x0 = Math.floor(Math.min(...xs) / C) * C, y0 = Math.floor(Math.min(...ys) / C) * C;
-    for (let cy = y0; cy < Math.max(...ys); cy += C) for (let cx = x0; cx < Math.max(...xs); cx += C) {
+    if (!ex) for (let cy = y0; cy < Math.max(...ys); cy += C) for (let cx = x0; cx < Math.max(...xs); cx += C) {
       const corners: [number, number][] = [[cx, cy], [cx + C, cy], [cx + C, cy + C], [cx, cy + C]];
       let piece: Ring;
       if (corners.every(([x, y]) => inside(ring0, x, y)) && !ring.some(([x, y]) => x > cx && x < cx + C && y > cy && y < cy + C)) piece = corners;
@@ -561,7 +780,7 @@ export function buildSite(account: Account, ps: PreparedSite): SiteModel {
       tNowKind = kind;
       const cxm = xs.reduce((a, b) => a + b, 0) / xs.length, cym = ys.reduce((a, b) => a + b, 0) / ys.length;
       const tops = ring.map(([x, y]) => edgeTop.get(keyOf(x, y))!);
-      const hi = Math.max(...tops), lo = Math.min(...tops);
+      const hi = Math.max(...tops);
       size = Math.max(Math.max(...xs) - Math.min(...xs), Math.max(...ys) - Math.min(...ys), 8);
       target = new THREE.Vector3(cxm, (base + hi) / 2, -cym);
       // camera aan de straatkant: het adrespunt ligt meestal aan de voorgevel
@@ -583,20 +802,55 @@ export function buildSite(account: Account, ps: PreparedSite): SiteModel {
       // goudlijn rond het huis van de klant
       const line = ring0.concat([ring0[0]]).map(([x, y]) => new THREE.Vector3(x, dtm(x, y) - h0 + 0.08, -y));
       scene.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints(line), new THREE.LineBasicMaterial({ color: '#C9A86A' })));
-      // dakgoten langs de laagste dakranden (zichtbaar zodra de klant goten kiest)
+    }
+    // dakgoten met regenpijpen langs de lage dakranden (niet tegen de buren)
+    {
+      const tops = ring.map(([x, y]) => edgeTop.get(keyOf(x, y))!);
+      const hi = Math.max(...tops), lo = Math.min(...tops);
       if (hi - lo > 1.2) {
-        let run: THREE.Vector3[] = [];
+        const mat = isT ? gutterMat : nbGutterMat[bi % 2];
+        let run: THREE.Vector3[] = [], grounds: number[] = [];
         const flush = () => {
           if (run.length > 1 && run[0].distanceTo(run[run.length - 1]) > 1.5) {
-            const m = new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(run, false, 'catmullrom', 0), Math.max(4, run.length * 2), 0.09, 10, false), gutterMat);
-            m.castShadow = true; m.visible = false; gutterMeshes.push(m); scene.add(m);
+            const gm = new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(run, false, 'catmullrom', 0), Math.max(4, run.length * 2), 0.075, 8, false), mat);
+            gm.castShadow = true; scene.add(gm); if (isT) gutterMeshes.push(gm);
+            // regenpijp aan één uiteinde, tegen de muur naar beneden
+            const end = run[run.length - 1], gz = grounds[grounds.length - 1];
+            const len = end.y - gz; if (len > 1) {
+              const pipe = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.045, len, 8), mat);
+              pipe.position.set(end.x, gz + len / 2, end.z); pipe.castShadow = true; scene.add(pipe); if (isT) gutterMeshes.push(pipe);
+            }
           }
-          run = [];
+          run = []; grounds = [];
         };
-        ring.forEach(([x, y], i) => {
-          if (tops[i] < lo + 0.7) { const [nx, ny] = inward[i]; run.push(new THREE.Vector3(x - nx * 0.22, tops[i] - 0.12, -(y - ny * 0.22))); } else flush();
-        });
+        // begin bij een hoge hoek, zodat een goot niet in twee stukken valt
+        const st = tops.indexOf(hi);
+        for (let q = 0; q <= ring.length; q++) {
+          const i = (st + q) % ring.length, [x, y] = ring[i], [nx, ny] = inward[i];
+          const nb = ownerAt(x - nx * 0.8, y - ny * 0.8);
+          if (tops[i] < lo + 0.7 && !(nb >= 0 && nb !== bi)) { run.push(new THREE.Vector3(x - nx * 0.24, tops[i] - 0.1, -(y - ny * 0.24))); grounds.push(dtm(x - nx * 0.3, y - ny * 0.3) - h0); } else flush();
+        }
         flush();
+      }
+      // schoorsteen (enkel in de verzonnen voorbeeldwijk: bij echte huizen weten we niet waar hij staat)
+      if (data.example && hi - lo > 2 && (isT || bi % 3 === 0)) {
+        let best: [number, number] = [0, 0], bh = -Infinity;
+        const cxm = xs.reduce((p, q) => p + q, 0) / xs.length, cym = ys.reduce((p, q) => p + q, 0) / ys.length;
+        for (let y = Math.min(...ys) + 1; y < Math.max(...ys) - 1; y += 0.25) for (let x = Math.min(...xs) + 1; x < Math.max(...xs) - 1; x += 0.25) {
+          if (!inside(ring0, x, y)) continue;
+          const v = roofH(x, y) * 10 + Math.hypot(x - cxm, y - cym) * 0.3; // op de nok, naar het uiteinde toe
+          if (v > bh && roofH(x, y) > hi - 0.4 && distToEdge(ring0, x, y) > 1.4) { bh = v; best = [x, y]; }
+        }
+        if (bh > -Infinity) {
+          const [x, y] = best, ch = roofH(x, y), w = 0.36, top = ch + 1.0, bot = ch - 1.2;
+          const wb2 = walls[fi];
+          for (const [ax, ay, bx, by] of [[-w, -w, w, -w], [w, -w, w, w], [w, w, -w, w], [-w, w, -w, -w]])
+            wb2.quad([x + ax, bot, -(y + ay)], [x + bx, bot, -(y + by)], [x + bx, top, -(y + by)], [x + ax, top, -(y + ay)], [0, bot / 2, 0.36, bot / 2, 0.36, top / 2, 0, top / 2]);
+          const c = w + 0.06;
+          stone.quad([x - c, top + 0.08, -(y - c)], [x + c, top + 0.08, -(y - c)], [x + c, top + 0.08, -(y + c)], [x - c, top + 0.08, -(y + c)]);
+          for (const [ax, ay, bx, by] of [[-c, -c, c, -c], [c, -c, c, c], [c, c, -c, c], [-c, c, -c, -c]])
+            stone.quad([x + ax, top, -(y + ay)], [x + bx, top, -(y + by)], [x + bx, top + 0.08, -(y + by)], [x + ax, top + 0.08, -(y + ay)]);
+        }
       }
     }
   });
@@ -613,7 +867,7 @@ export function buildSite(account: Account, ps: PreparedSite): SiteModel {
   add(frames[1], new THREE.MeshStandardMaterial({ color: '#33373b', roughness: 0.5, envMapIntensity: 0.6, side: THREE.DoubleSide }), false);
   const tFrameMat = new THREE.MeshStandardMaterial({ color: '#efeee9', roughness: 0.45, envMapIntensity: 0.6, side: THREE.DoubleSide });
   add(tFrame, tFrameMat, false);
-  add(glassB, new THREE.MeshStandardMaterial({ color: '#1c262e', roughness: 0.04, metalness: 0.9, envMapIntensity: 1.3, side: THREE.DoubleSide }), false);
+  add(glassB, new THREE.MeshStandardMaterial({ color: '#6f8291', roughness: 0.05, metalness: 0.8, envMapIntensity: 1.7, side: THREE.DoubleSide }), false);
   add(stone, new THREE.MeshStandardMaterial({ color: '#5d6367', roughness: 0.7, envMapIntensity: 0.4, side: THREE.DoubleSide }), false);
   add(fascia, new THREE.MeshStandardMaterial({ color: '#2f3337', roughness: 0.6, envMapIntensity: 0.5, side: THREE.DoubleSide }));
   add(door, new THREE.MeshStandardMaterial({ color: '#3a2a1f', roughness: 0.6, envMapIntensity: 0.5, side: THREE.DoubleSide }), false);
@@ -635,10 +889,18 @@ export function buildSite(account: Account, ps: PreparedSite): SiteModel {
     }
     if (newMesh) newMesh.visible = showNew;
     if (nowMesh) nowMesh.visible = !showNew;
-    for (const g of gutterMeshes) g.visible = !!goot?.swatch;
-    if (goot?.swatch) gutterMat.color.set(goot.swatch);
+    // bestaande goten in zink; een nieuwe keuze toont meteen de nieuwe kleur
+    gutterMat.color.set(goot?.swatch ?? '#8d949b'); gutterMat.metalness = goot?.id === 'pvc' ? 0.1 : 0.7;
     tFrameMat.color.set(kleur?.swatch ?? '#efeee9');
   };
 
-  return { scene, target, view: view ?? new THREE.Vector3(25, 30, 35), size, found: data.target >= 0, apply };
+  /** Met de renderer erbij: echte lucht (zon, nevel aan de horizon) als achtergrond en als weerspiegeling. */
+  const setup = (r: THREE.WebGLRenderer) => {
+    const env = skyEnv(r);
+    scene.background = env; scene.backgroundIntensity = SKY.bg; scene.backgroundBlurriness = 0.02;
+    scene.environment = env; scene.environmentIntensity = SKY.env;
+    hemi.intensity = SKY.hemi; sun.intensity = SKY.sunI;
+  };
+
+  return { scene, target, view: view ?? new THREE.Vector3(25, 30, 35), size, found: data.target >= 0, apply, setup };
 }

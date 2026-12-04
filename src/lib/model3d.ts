@@ -60,7 +60,9 @@ function tree(x: number, z: number, s = 1) {
 
 export interface Model { scene: THREE.Scene; size: number; target: THREE.Vector3; kind: 'huis' | 'ruimtes' | 'echt'; view?: THREE.Vector3;
   /** Alleen bij het echte huis: keuzes van de klant toepassen zonder het beeld opnieuw te bouwen. */
-  apply?: (c: Customer, nieuw: boolean) => void }
+  apply?: (c: Customer, nieuw: boolean) => void;
+  /** Alleen bij het echte huis: lucht en weerspiegelingen met deze renderer maken. */
+  setup?: (r: THREE.WebGLRenderer) => void }
 
 /** Binnenwerk (vloer, schilder) toont de ruimtes; al de rest het echte huis als er een luchtfoto is. */
 export const wantsSite = (account: Account, c: Customer) => {
@@ -72,7 +74,7 @@ export function buildModel(account: Account, c: Customer, site?: PreparedSite | 
   if (site && wantsSite(account, c)) {
     const m = buildSite(account, site);
     m.apply(c, opts.nieuw !== false);
-    return { scene: m.scene, size: m.size * 1.5 + 16, target: m.target, kind: 'echt', view: m.view, apply: m.apply };
+    return { scene: m.scene, size: m.size * 1.5 + 16, target: m.target, kind: 'echt', view: m.view, apply: m.apply, setup: m.setup };
   }
   const scene = new THREE.Scene();
   scene.background = new THREE.Color('#bcd3e6');
@@ -209,7 +211,8 @@ export async function thumbnail(account: Account, c: Customer, w = 480, h = 300)
     const site = wantsSite(account, c) ? await siteFor(c) : null;
     thumbR ??= new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
     thumbR.setSize(w, h, false); thumbR.shadowMap.enabled = true;
-    const m = buildModel(account, c, site);
+    thumbR.toneMapping = THREE.ACESFilmicToneMapping;
+    const m = buildModel(account, c, site); m.setup?.(thumbR);
     thumbR.render(m.scene, camFor(m, w / h));
     const url = thumbR.domElement.toDataURL('image/jpeg', 0.85);
     m.scene.traverse((o) => { if (o instanceof THREE.Mesh) { o.geometry.dispose(); (o.material as THREE.Material).dispose(); } });
