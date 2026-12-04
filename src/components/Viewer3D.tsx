@@ -1,6 +1,10 @@
 import { useEffect, useRef, useState } from 'react';
 import * as THREE from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
+import { EffectComposer } from 'three/examples/jsm/postprocessing/EffectComposer.js';
+import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js';
+import { GTAOPass } from 'three/examples/jsm/postprocessing/GTAOPass.js';
+import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
 import { buildModel, camFor, wantsSite, type Model } from '../lib/model3d';
 import { siteFor, type PreparedSite } from '../lib/site3d';
 import { siteSource } from '../lib/site';
@@ -37,18 +41,34 @@ export function Viewer3D({ account, customer, height = 460 }: { account: Account
     r.toneMapping = THREE.ACESFilmicToneMapping; r.toneMappingExposure = 1.05;
     el.appendChild(r.domElement);
     const m = buildModel(account, latest.current.customer, site, { nieuw: latest.current.nieuw }); model.current = m;
+    m.setup?.(r);
     const cam = camFor(m, el.clientWidth / height);
+    // echt huis: schaduw in hoeken en tegen muren (ambient occlusion), randen glad (MSAA)
+    let comp: EffectComposer | null = null, ao: GTAOPass | null = null;
+    if (m.kind === 'echt') {
+      try {
+        comp = new EffectComposer(r, new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType, samples: 4 }));
+        comp.addPass(new RenderPass(m.scene, cam));
+        ao = new GTAOPass(m.scene, cam, 1, 1);
+        ao.updateGtaoMaterial({ radius: 1.1, distanceExponent: 1.4, thickness: 1.5, scale: 1.25, samples: 16 });
+        ao.updatePdMaterial({ lumaPhi: 10, depthPhi: 2, normalPhi: 3, radius: 5, rings: 2, samples: 16 });
+        // bladeren (doorzichtig tussen de blaadjes) niet meetellen
+        const hide = ao.overrideVisibility.bind(ao);
+        ao.overrideVisibility = () => { hide(); m.scene.traverse((o) => { if (o.userData.noAO) o.visible = false; }); };
+        comp.addPass(ao); comp.addPass(new OutputPass());
+      } catch (e) { console.warn('[3d] zonder nabewerking', e); comp = null; }
+    }
     const ctl = new OrbitControls(cam, r.domElement); ctl.target.copy(m.target); ctl.enableDamping = true;
     ctl.maxPolarAngle = m.kind === 'echt' ? Math.PI / 2.25 : Math.PI / 2.05; ctl.minDistance = 4; ctl.maxDistance = m.kind === 'echt' ? 75 : m.size * 3;
     if (camState.current && m.kind === 'echt') { cam.position.copy(camState.current.pos); ctl.target.copy(camState.current.target); }
     ctl.update();
-    const size = () => { const w = el.clientWidth; r.setSize(w, height); cam.aspect = w / height; cam.updateProjectionMatrix(); };
+    const size = () => { const w = el.clientWidth; r.setSize(w, height); comp?.setSize(w, height); cam.aspect = w / height; cam.updateProjectionMatrix(); };
     size(); const ro = new ResizeObserver(size); ro.observe(el);
-    let raf = 0; const loop = () => { ctl.update(); r.render(m.scene, cam); raf = requestAnimationFrame(loop); }; loop();
+    let raf = 0; const loop = () => { ctl.update(); if (comp) comp.render(); else r.render(m.scene, cam); raf = requestAnimationFrame(loop); }; loop();
     return () => {
       model.current = null;
       camState.current = { pos: cam.position.clone(), target: ctl.target.clone() };
-      cancelAnimationFrame(raf); ro.disconnect(); ctl.dispose(); r.dispose(); r.domElement.remove();
+      cancelAnimationFrame(raf); ro.disconnect(); ctl.dispose(); ao?.dispose(); comp?.dispose(); r.dispose(); r.domElement.remove();
       m.scene.traverse((o) => { if (o instanceof THREE.Mesh || o instanceof THREE.Line) { o.geometry.dispose(); (o.material as THREE.Material).dispose(); } });
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
