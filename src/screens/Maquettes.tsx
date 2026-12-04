@@ -1,7 +1,8 @@
 import { useEffect, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { useStore, euro } from '../store';
-import { thumbnail } from '../lib/model3d';
+import { thumbnail, wantsSite } from '../lib/model3d';
+import { siteFor } from '../lib/site3d';
 import { Viewer3D } from '../components/Viewer3D';
 import { fmtDate, quoteLines } from '../lib/stats';
 import { totals } from '../lib/quote';
@@ -16,8 +17,9 @@ export function Maquettes() {
   const [thumbs, setThumbs] = useState<Record<string, string | null>>({});
   useEffect(() => {
     let stop = false; const out: Record<string, string | null> = {};
-    // één voor één, zodat het scherm meteen verschijnt
-    (async () => { for (const c of list) { if (stop) return; await new Promise((r) => setTimeout(r, 0)); out[c.id] = thumbnail(account, c); setThumbs({ ...out }); } })();
+    // omgevingen alvast samen ophalen; daarna één voor één tekenen, zodat het scherm meteen verschijnt
+    for (const c of list) if (wantsSite(account, c)) void siteFor(c);
+    (async () => { for (const c of list) { if (stop) return; await new Promise((r) => setTimeout(r, 0)); out[c.id] = await thumbnail(account, c); setThumbs({ ...out }); } })();
     return () => { stop = true; };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [customers, account]);

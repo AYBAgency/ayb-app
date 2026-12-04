@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import type { Account, Customer } from '../store';
 import { CATALOG } from '../data/catalog';
 import { points, type Room } from './survey';
+import { buildSite, siteFor, type PreparedSite } from './site3d';
 
 /* ---------- textuurtjes, getekend op een canvas ---------- */
 function canvasTex(w: number, h: number, draw: (g: CanvasRenderingContext2D) => void, repeat: [number, number]) {
@@ -57,9 +58,19 @@ function tree(x: number, z: number, s = 1) {
   g.position.set(x, 0, z); return g;
 }
 
-export interface Model { scene: THREE.Scene; size: number; target: THREE.Vector3; kind: 'huis' | 'ruimtes' }
+export interface Model { scene: THREE.Scene; size: number; target: THREE.Vector3; kind: 'huis' | 'ruimtes' | 'echt'; view?: THREE.Vector3 }
 
-export function buildModel(account: Account, c: Customer): Model {
+/** Binnenwerk (vloer, schilder) toont de ruimtes; al de rest het echte huis als er een luchtfoto is. */
+export const wantsSite = (account: Account, c: Customer) => {
+  const inside = (c.survey?.rooms ?? []).some((r) => r.closed && r.walls.length >= 3 && r.area === 'binnen');
+  return !(account.trade !== 'dak' && inside) && c.lat != null && c.lon != null;
+};
+
+export function buildModel(account: Account, c: Customer, site?: PreparedSite | null, opts: { nieuw?: boolean } = {}): Model {
+  if (site && wantsSite(account, c)) {
+    const m = buildSite(account, c, site, opts);
+    return { scene: m.scene, size: m.size * 1.5 + 16, target: m.target, kind: 'echt', view: m.view };
+  }
   const scene = new THREE.Scene();
   scene.background = new THREE.Color('#bcd3e6');
   scene.fog = new THREE.Fog('#bcd3e6', 60, 140);
@@ -181,7 +192,8 @@ function roomsModel(account: Account, c: Customer, scene: THREE.Scene, rooms: Ro
 }
 
 export function camFor(m: Model, aspect: number) {
-  const cam = new THREE.PerspectiveCamera(40, aspect, 0.1, 500);
+  const cam = new THREE.PerspectiveCamera(40, aspect, 0.1, 2000);
+  if (m.view) { cam.position.copy(m.view); cam.lookAt(m.target); return cam; }
   const d = m.size * (m.kind === 'huis' ? 1.05 : 1.2);
   cam.position.set(m.target.x + d * 0.75, d * (m.kind === 'huis' ? 0.62 : 1.05), m.target.z + d * 0.95);
   cam.lookAt(m.target); return cam;
@@ -189,11 +201,12 @@ export function camFor(m: Model, aspect: number) {
 
 /** Eén gedeelde renderer voor de kleine voorbeelden (anders raakt de tablet zijn WebGL kwijt). */
 let thumbR: THREE.WebGLRenderer | null = null;
-export function thumbnail(account: Account, c: Customer, w = 480, h = 300): string | null {
+export async function thumbnail(account: Account, c: Customer, w = 480, h = 300): Promise<string | null> {
   try {
+    const site = wantsSite(account, c) ? await siteFor(c) : null;
     thumbR ??= new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
     thumbR.setSize(w, h, false); thumbR.shadowMap.enabled = true;
-    const m = buildModel(account, c);
+    const m = buildModel(account, c, site);
     thumbR.render(m.scene, camFor(m, w / h));
     const url = thumbR.domElement.toDataURL('image/jpeg', 0.85);
     m.scene.traverse((o) => { if (o instanceof THREE.Mesh) { o.geometry.dispose(); (o.material as THREE.Material).dispose(); } });
