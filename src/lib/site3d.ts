@@ -3,11 +3,37 @@
 // (dakbedekking, goten, raamkleur) worden op het echte huis gelegd, zonder dat het beeld opnieuw begint.
 import * as THREE from 'three';
 import { Sky } from 'three/examples/jsm/objects/Sky.js';
+import { EXRLoader } from 'three/examples/jsm/loaders/EXRLoader.js';
+import brickRood from '../assets/tex/baksteen-rood.jpg';
+import brickBruin from '../assets/tex/baksteen-bruin.jpg';
+import brickGeel from '../assets/tex/baksteen-geel.jpg';
+import brickRelief from '../assets/tex/baksteen-relief.jpg';
+import grassJpg from '../assets/tex/gras.jpg';
 import type { Account, Customer } from '../store';
 import { CATALOG } from '../data/catalog';
 import { loadSite, RADIUS, STEP, inside, type Ring, type SiteData } from './site';
 
-export interface PreparedSite { data: SiteData; photo: THREE.Texture; avg: THREE.Color; px: (x: number, y: number) => [number, number, number] }
+export interface PreparedSite { data: SiteData; photo: THREE.Texture; avg: THREE.Color; px: (x: number, y: number) => [number, number, number]; looks: Looks }
+
+/** Echte foto-texturen (baksteen, gras) en een foto van de lucht (HDRI, Poly Haven, CC0) voor licht en weerspiegeling. */
+export interface Looks { bricks: THREE.Texture[]; brickBump: THREE.Texture; grass: THREE.Texture; hdr: THREE.DataTexture | null }
+let looksP: Promise<Looks> | null = null;
+function loadLooks(): Promise<Looks> {
+  return (looksP ??= (async () => {
+    const tl = new THREE.TextureLoader();
+    const tex = async (url: string, srgb = true) => {
+      const t = await tl.loadAsync(url); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 16;
+      if (srgb) t.colorSpace = THREE.SRGBColorSpace; return t;
+    };
+    const [r, b, g, bump, grass] = await Promise.all([tex(brickRood), tex(brickBruin), tex(brickGeel), tex(brickRelief, false), tex(grassJpg)]);
+    let hdr: THREE.DataTexture | null = null;
+    try {
+      const url = (await import('@pmndrs/assets/hdri/park.exr.js')).default as string;
+      hdr = await new EXRLoader().loadAsync(url); hdr.mapping = THREE.EquirectangularReflectionMapping;
+    } catch { hdr = null; }
+    return { bricks: [r, b, g], brickBump: bump, grass, hdr };
+  })());
+}
 
 const prepared = new Map<SiteData, Promise<PreparedSite>>();
 /** Luchtfoto omzetten naar een textuur (één keer per werf). */
@@ -30,7 +56,8 @@ export function prepare(data: SiteData): Promise<PreparedSite> {
         const j = Math.max(0, Math.min(W - 1, Math.floor(((RADIUS - y) / (2 * RADIUS)) * W)));
         const o = (j * W + i) * 4; return [d[o] / 255, d[o + 1] / 255, d[o + 2] / 255];
       };
-      return { data, photo, px, avg: new THREE.Color().setRGB(r / k / 255, gg / k / 255, b / k / 255, THREE.SRGBColorSpace) };
+      const looks = await loadLooks();
+      return { data, photo, px, looks, avg: new THREE.Color().setRGB(r / k / 255, gg / k / 255, b / k / 255, THREE.SRGBColorSpace) };
     })();
     prepared.set(data, p);
   }
@@ -64,33 +91,6 @@ function canvasTex(w: number, h: number, draw: (g: CanvasRenderingContext2D) => 
 }
 function rng(seed: number) { let s = (seed * 9301 + 49297) % 233280; return () => ((s = (s * 9301 + 49297) % 233280) / 233280); }
 
-/** Gevelsteen met voegen, 1 textuur = 2 x 2 m (Belgisch formaat ±19 x 6,5 cm). Plus reliëfkaart. */
-const brickCache = new Map<string, { map: THREE.Texture; bump: THREE.Texture }>();
-function brick(base: [number, number, number], seed: number) {
-  const key = base.join(',') + seed; const hit = brickCache.get(key); if (hit) return hit;
-  const S = 512, rows = 30, cols = 10, bh = S / rows, bw = S / cols;
-  const layout: [number, number, number, number, number][] = []; const r = rng(seed);
-  for (let row = 0; row < rows; row++) for (let i = -1; i <= cols; i++) {
-    const x = i * bw + (row % 2 ? bw / 2 : 0);
-    layout.push([x + 1.2, row * bh + 1.2, bw - 2.4, bh - 2.4, r()]);
-  }
-  const map = canvasTex(S, S, (g) => {
-    g.fillStyle = `hsl(${base[0] + 10},12%,${Math.min(82, base[2] + 30)}%)`; g.fillRect(0, 0, S, S); // voeg
-    const [h, sa, l] = base;
-    for (const [x, y, w, hh, q] of layout) {
-      g.fillStyle = `hsl(${h + (q - 0.5) * 10},${sa + (q * 7919 % 1 - 0.5) * 14}%,${l + (q * 104729 % 1 - 0.5) * 12}%)`;
-      g.fillRect(x, y, w, hh);
-      // gebakken randen en vlekjes
-      g.fillStyle = 'rgba(0,0,0,.08)'; g.fillRect(x, y + hh - 1.5, w, 1.5);
-      for (let k = 0; k < 6; k++) { g.fillStyle = `rgba(${q > 0.5 ? '0,0,0' : '255,255,255'},.06)`; g.fillRect(x + ((q * 31 * (k + 1)) % 1) * w, y + ((q * 17 * (k + 3)) % 1) * hh, 2, 1.5); }
-    }
-  });
-  const bump = canvasTex(S, S, (g) => {
-    g.fillStyle = '#222'; g.fillRect(0, 0, S, S);
-    for (const [x, y, w, hh] of layout) { g.fillStyle = '#d8d8d8'; g.fillRect(x, y, w, hh); }
-  }, false);
-  const out = { map, bump }; brickCache.set(key, out); return out;
-}
 const FACADES: [number, number, number][] = [[14, 46, 36], [18, 40, 43], [9, 38, 30], [24, 30, 50], [20, 24, 58], [12, 30, 40]];
 
 /** Dakpatroon in neutraal grijs (kleur komt uit de luchtfoto of de keuze van de klant). 1 textuur = 1,2 x 1,2 m. */
@@ -120,7 +120,13 @@ function roofPattern(kind: 'pan' | 'lei') {
 }
 
 /** Zon en lucht (zelfde zon als de schaduwen op de luchtfoto: zuidwest, ±46°). */
-export const SKY = { sun: new THREE.Vector3(-28, 46, 34), fog: '#d9e2ea', bg: 0.5, env: 0.6, hemi: 0.35, sunI: 2.6 };
+export const SKY = { sun: new THREE.Vector3(-28, 46, 34), fog: '#d9e2ea', bg: 0.5, env: 0.6, hdr: 0.28, hemi: 0.5, sunI: 2.9 };
+const hdrCache = new WeakMap<THREE.WebGLRenderer, THREE.Texture>();
+function hdrEnv(r: THREE.WebGLRenderer, hdr: THREE.DataTexture) {
+  const hit = hdrCache.get(r); if (hit) return hit;
+  const pm = new THREE.PMREMGenerator(r); const t = pm.fromEquirectangular(hdr).texture; pm.dispose();
+  hdrCache.set(r, t); return t;
+}
 const skyCache = new WeakMap<THREE.WebGLRenderer, THREE.Texture>();
 function skyEnv(r: THREE.WebGLRenderer) {
   const hit = skyCache.get(r); if (hit) return hit;
@@ -228,18 +234,26 @@ function buildTrees(scene: THREE.Scene, trees: [number, number, number, number][
       const br = new THREE.CylinderGeometry(tr * 0.22, tr * 0.45, len, 5, 1, true); br.translate(0, len / 2, 0);
       br.applyQuaternion(q.setFromUnitVectors(up, dir)); br.translate(x, y0, -y); wood.push(br);
     }
-    // bladtakjes in een eivorm, meer aan de buitenkant
-    const count = Math.round(cr * cr * 16);
+    // kruin uit 5 à 8 bolle bladmassa's (zoals een echte boom), bladtakjes vooral aan de buitenkant
+    const nCl = 5 + Math.floor(r() * 4);
+    const cls = Array.from({ length: nCl }, (_v, k) => {
+      const a = (k / nCl) * Math.PI * 2 + r() * 0.8, rr = k === 0 ? 0 : cr * (0.35 + r() * 0.3), up = k === 0 ? 0.35 : (r() - 0.45) * 0.8;
+      return [Math.cos(a) * rr, up * ryv, Math.sin(a) * rr, cr * (0.5 + r() * 0.22)] as const;
+    });
+    const count = Math.round(cr * cr * 22);
     for (let k = 0; k < count; k++) {
-      const u = r() * 2 - 1, th = r() * Math.PI * 2, rad = 0.5 + 0.5 * Math.pow(r(), 0.6), s2 = Math.sqrt(1 - u * u);
-      const dx = Math.cos(th) * s2 * rad, dyv = u * rad, dz = Math.sin(th) * s2 * rad;
-      const px = x + dx * cr, py = cyv + dyv * ryv, pz = -y + dz * cr;
-      const size = 0.9 + r() * 0.7;
+      const [ox, oy, oz, cR] = cls[Math.floor(r() * nCl)];
+      const u = r() * 2 - 1, th = r() * Math.PI * 2, rad = 0.45 + 0.55 * Math.pow(r(), 0.5), s2 = Math.sqrt(1 - u * u);
+      const lx = Math.cos(th) * s2 * rad, ly = u * rad * 0.85, lz = Math.sin(th) * s2 * rad;
+      const px = x + ox + lx * cR, py = cyv + oy + ly * cR, pz = -y + oz + lz * cR;
+      const dx = (px - x) / cr, dyv = (py - cyv) / ryv, dz = (pz + y) / cr;
+      const size = 0.7 + r() * 0.55;
       e.set(r() * Math.PI, r() * Math.PI * 2, r() * Math.PI); q.setFromEuler(e);
-      nrm.set(dx, dyv * 1.2 + 0.25, dz).normalize();
-      // licht: buiten en boven lichter, binnen en onder donkerder
-      const sh = 0.5 + 0.55 * rad * (0.75 + 0.25 * (dyv + 1) / 2) + (r() - 0.5) * 0.1;
-      const c = base.clone().offsetHSL((r() - 0.5) * 0.02, 0, (r() - 0.5) * 0.05);
+      nrm.set(lx + dx * 0.6, ly + dyv * 0.6 + 0.3, lz + dz * 0.6).normalize();
+      // licht: buiten en boven lichter, binnen en onder donkerder (eigen schaduw in de kruin)
+      const outer = Math.min(1, Math.hypot(dx, dyv, dz));
+      const sh = 0.38 + 0.55 * rad * outer * (0.7 + 0.3 * (dyv + 1) / 2) + (r() - 0.5) * 0.12;
+      const c = base.clone().offsetHSL((r() - 0.5) * 0.025, (r() - 0.5) * 0.05, (r() - 0.5) * 0.06);
       const o = pos.length / 3;
       for (const [cx, cy2, tu, tv] of [[-0.5, -0.5, 0, 0], [0.5, -0.5, 1, 0], [0.5, 0.5, 1, 1], [-0.5, 0.5, 0, 1]]) {
         v.set(cx * size, cy2 * size, 0).applyQuaternion(q);
@@ -251,7 +265,7 @@ function buildTrees(scene: THREE.Scene, trees: [number, number, number, number][
   const g = new THREE.BufferGeometry();
   g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3));
   g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); g.setIndex(idx);
-  const leaves = new THREE.Mesh(g, new THREE.MeshStandardMaterial({ map: lt.card, alphaTest: 0.45, side: THREE.DoubleSide, vertexColors: true, roughness: 0.75, envMapIntensity: 0.6 }));
+  const leaves = new THREE.Mesh(g, new THREE.MeshStandardMaterial({ map: lt.card, alphaTest: 0.45, side: THREE.DoubleSide, vertexColors: true, roughness: 0.85, envMapIntensity: 0.2 }));
   leaves.castShadow = true; leaves.receiveShadow = true; leaves.userData.noAO = true;
   // stammen samenvoegen
   const wp: number[] = [], wu: number[] = [];
@@ -522,19 +536,22 @@ export function buildSite(account: Account, ps: PreparedSite): SiteModel {
     g.setAttribute('color', new THREE.BufferAttribute(col, 3)); g.setIndex(idx); g.computeVertexNormals();
     const gm = new THREE.MeshBasicMaterial({ map: photo, vertexColors: true });
     // van dichtbij: grassprietjes en korrel in asfalt en klinkers (de luchtfoto is ±9 cm per pixel)
-    const det = groundDetail();
+    const det = groundDetail(), grass = ps.looks.grass;
     gm.onBeforeCompile = (sh) => {
-      sh.uniforms.detail = { value: det };
-      sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform sampler2D detail;')
+      sh.uniforms.detail = { value: det }; sh.uniforms.grass = { value: grass };
+      sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform sampler2D detail; uniform sampler2D grass;')
         .replace('#include <map_fragment>', `#include <map_fragment>
           vec3 dd = texture2D(detail, vMapUv * 80.0).rgb, d2 = texture2D(detail, vMapUv * 23.0 + 0.37).rgb;
           float green = smoothstep(0.0, 0.06, diffuseColor.g - max(diffuseColor.r, diffuseColor.b) * 0.92);
-          float lg = dot(diffuseColor.rgb, vec3(0.3, 0.59, 0.11));
-          diffuseColor.rgb = mix(diffuseColor.rgb, vec3(lg) * vec3(0.92, 1.05, 0.82), 0.22 * green);
-          diffuseColor.rgb *= mix(vec3(0.9 + 0.2 * d2.b), (0.5 + 1.0 * dd.rrr) * (0.85 + 0.3 * d2.b) * vec3(0.95, 1.06, 0.88), green);
+          // gras: echte grasfoto (2,5 m), in de helderheid en kleur van de luchtfoto, twee schalen tegen herhaling
+          vec3 g1 = texture2D(grass, vMapUv * 48.0).rgb, g2 = texture2D(grass, vMapUv * 13.0 + 0.21).rgb;
+          vec3 gt = mix(g1, g2, 0.35);
+          float la = dot(diffuseColor.rgb, vec3(0.3, 0.59, 0.11)), lt = dot(gt, vec3(0.3, 0.59, 0.11));
+          vec3 lawn = mix(diffuseColor.rgb * (lt / 0.38), gt * (la / 0.38), 0.25) * (0.88 + 0.24 * d2.b);
+          diffuseColor.rgb = mix(diffuseColor.rgb, lawn, green * 0.9);
           diffuseColor.rgb *= mix(1.0, 0.82 + 0.36 * dd.g, 1.0 - green);`);
     };
-    gm.customProgramCacheKey = () => 'ground-detail';
+    gm.customProgramCacheKey = () => 'ground-grass';
     scene.add(new THREE.Mesh(g, gm));
     // schaduwen van huizen en bomen op de grond
     const shadow = new THREE.Mesh(g, new THREE.ShadowMaterial({ opacity: 0.32 }));
@@ -862,7 +879,9 @@ export function buildSite(account: Account, ps: PreparedSite): SiteModel {
   };
   add(roofPan, roofMaterial('pan', photo)); add(roofLei, roofMaterial('lei', photo));
   add(roofFlat, new THREE.MeshBasicMaterial({ map: photo, side: THREE.DoubleSide }));
-  walls.forEach((w, i) => { const br = brick(FACADES[i], i + 1); add(w, new THREE.MeshStandardMaterial({ map: br.map, bumpMap: br.bump, bumpScale: 1.5, roughness: 0.92, envMapIntensity: 0.3, side: THREE.DoubleSide })); });
+  // gevels: echte baksteenfoto (rood, bruin, geel), met een lichte tint per huis
+  const TINTS = ['#ffffff', '#ffffff', '#f4efe6', '#e9ddd6', '#ddd3cc', '#efe8dc'];
+  walls.forEach((w, i) => add(w, new THREE.MeshStandardMaterial({ map: ps.looks.bricks[i % 3], color: TINTS[i], bumpMap: ps.looks.brickBump, bumpScale: 2.2, roughness: 0.93, envMapIntensity: 0.3, side: THREE.DoubleSide })));
   add(plinth, new THREE.MeshStandardMaterial({ color: '#4a4c4f', roughness: 0.9, envMapIntensity: 0.3, side: THREE.DoubleSide }));
   add(frames[0], new THREE.MeshStandardMaterial({ color: '#efeee9', roughness: 0.5, envMapIntensity: 0.6, side: THREE.DoubleSide }), false);
   add(frames[1], new THREE.MeshStandardMaterial({ color: '#33373b', roughness: 0.5, envMapIntensity: 0.6, side: THREE.DoubleSide }), false);
@@ -899,7 +918,9 @@ export function buildSite(account: Account, ps: PreparedSite): SiteModel {
   const setup = (r: THREE.WebGLRenderer) => {
     const env = skyEnv(r);
     scene.background = env; scene.backgroundIntensity = SKY.bg; scene.backgroundBlurriness = 0.02;
-    scene.environment = env; scene.environmentIntensity = SKY.env;
+    // licht en weerspiegeling uit een echte luchtfoto (HDRI van een park), anders uit de berekende lucht
+    const hdr = ps.looks.hdr ? hdrEnv(r, ps.looks.hdr) : null;
+    scene.environment = hdr ?? env; scene.environmentIntensity = hdr ? SKY.hdr : SKY.env;
     hemi.intensity = SKY.hemi; sun.intensity = SKY.sunI;
   };
 

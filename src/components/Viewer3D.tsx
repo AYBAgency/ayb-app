@@ -50,7 +50,7 @@ export function Viewer3D({ account, customer, height = 460 }: { account: Account
         comp = new EffectComposer(r, new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType, samples: 4 }));
         comp.addPass(new RenderPass(m.scene, cam));
         ao = new GTAOPass(m.scene, cam, 1, 1);
-        ao.updateGtaoMaterial({ radius: 1.1, distanceExponent: 1.4, thickness: 1.5, scale: 1.25, samples: 16 });
+        ao.updateGtaoMaterial({ radius: 1.1, distanceExponent: 1.4, thickness: 1.5, scale: 1.25, samples: 12 });
         ao.updatePdMaterial({ lumaPhi: 10, depthPhi: 2, normalPhi: 3, radius: 5, rings: 2, samples: 16 });
         // bladeren (doorzichtig tussen de blaadjes) niet meetellen
         const hide = ao.overrideVisibility.bind(ao);
