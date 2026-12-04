@@ -23,6 +23,8 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci
+      - name: Lasertests (gesimuleerde lasers)
+        run: npm test
       - name: Server nakijken
         run: npm ci --prefix server/api && npx tsc --noEmit -p server/api
       - name: Server online zetten

@@ -3,7 +3,7 @@ import { Link, useParams, useSearchParams } from 'react-router-dom';
 import { useStore, type Customer } from '../store';
 import { tradeById } from '../data/trades';
 import { deviceById } from '../devices/registry';
-import { onLaserReading, pushReading } from '../devices/detect';
+import { currentSession, onLaserReading, pushReading, useLaser } from '../devices/detect';
 import type { Measurement } from '../devices/types';
 import {
   emptySurvey, uid, parseMeters, fmtM, closeRoom, floorArea, perimeter, wallArea, closingGap, faceArea,
@@ -69,6 +69,14 @@ function useLaserInput(onValue: (m: Measurement) => void) {
 }
 
 function LaserButton({ simulate, busy }: { simulate?: () => void; busy: boolean }) {
+  const direct = useLaser((s) => s.direct && !s.needsLearning);
+  const [waiting, setWaiting] = useState(false);
+  const s = direct ? currentSession() : null;
+  if (!simulate && s?.canTrigger) {
+    // De laser kan vanaf de tablet meten (Leica, Bosch): de maat komt binnen zoals bij de knop op de laser.
+    const go = async () => { setWaiting(true); try { await s.measure(15000); } catch { /* knop op de laser werkt ook */ } finally { setWaiting(false); } };
+    return <button className="btn small" disabled={waiting} onClick={go}>{waiting ? 'Meten…' : 'Meet vanaf tablet'}</button>;
+  }
   if (!simulate) return <span className="muted" style={{ fontSize: 12 }}>Druk op de meetknop van uw laser, typ de maat of spreek ze in.</span>;
   return <button className="btn small" disabled={busy} onClick={simulate}>{busy ? 'Meten…' : 'Meet met testlaser'}</button>;
 }
