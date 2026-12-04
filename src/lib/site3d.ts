@@ -282,7 +282,7 @@ function roofMaterial(kind: 'pan' | 'lei', photo: THREE.Texture, color?: string)
 }
 
 /* ---------- dakvorm uit de hoogtekaart ---------- */
-function roofPlanes(ring: Ring, dsm: (x: number, y: number) => number, base: number): (x: number, y: number) => number {
+function roofPlanes(ring: Ring, dsm: (x: number, y: number) => number, base: number): ((x: number, y: number) => number) & { exact?: Exact } {
   // Dak zoals een dakdekker het ziet: goten op één hoogte, één helling, nok en hoekkepers waar de vlakken
   // elkaar raken (schilddak). Randen waar het dak hoog tegen de muur komt, zijn topgevels (zadeldak) of
   // gemene muren met de buren. Helling en hoogtes komen uit de hoogtekaart.
@@ -658,7 +658,8 @@ export function buildSite(account: Account, ps: PreparedSite): SiteModel {
     const xs = ring0.map((p) => p[0]), ys = ring0.map((p) => p[1]);
     const fit = roofPlanes(ring0, dsm, base + h0);
     // rechthoekig of bol grondplan: dakvlakken als echte vlakken (rechte nok en kepers); anders per rastervak
-    const ex = 'exact' in fit && isConvex(ring0) && fit.exact.edges.length <= 8 ? roofFaces(clean(ring0), fit.exact) : null;
+    const fx = fit.exact && isConvex(ring0) && fit.exact.edges.length <= 8 ? fit.exact : null;
+    const ex = fx ? roofFaces(clean(ring0), fx) : null;
     const roofH = (x: number, y: number) => (ex ? ex.h(x, y) : fit(x, y)) - h0;
     const keyOf = (x: number, y: number) => `${x.toFixed(3)},${y.toFixed(3)}`;
     const edgeTop = new Map<string, number>();
@@ -742,15 +743,15 @@ export function buildSite(account: Account, ps: PreparedSite): SiteModel {
     // dak: per rastervak geknipt en gevuld; pannen volgen de helling
     const steepest = { g: 0 };
     const pushRoof = (b: Buf, x: number, y: number, h: number, uvx: number, uvy: number) => { b.pos.push(x, h, -y); b.uv.push(uvx, uvy); b.uv2.push(...photoUv(x, y)); b.col.push(...tint); b.tl.push(tl); };
-    if (ex) for (const { poly, k } of ex.faces) {
+    if (ex && fx) for (const { poly, k } of ex.faces) {
       const flat = k < 0, L = flat ? null : ex.L[k];
-      const dx = L ? L.nx : 0, dy = L ? L.ny : 1, stretch = L ? Math.sqrt(1 + fit.exact.s ** 2) : 1;
-      if (!flat) steepest.g = Math.max(steepest.g, fit.exact.s);
+      const dx = L ? L.nx : 0, dy = L ? L.ny : 1, stretch = L ? Math.sqrt(1 + fx.s ** 2) : 1;
+      if (!flat) steepest.g = Math.max(steepest.g, fx.s);
       for (let t = 1; t < poly.length - 1; t++) for (const [x, y] of [poly[0], poly[t], poly[t + 1]]) {
         const h = roofH(x, y);
         const uu = flat ? x / 1.2 : (-dy * x + dx * y) / 1.2, vv = flat ? y / 1.2 : ((dx * x + dy * y) * stretch) / 1.2;
         if (isT) { pushRoof(tNow, x, y, h, uu, vv); pushRoof(tNew, x, y, h, uu, vv); }
-        else if (flat && fit.exact.ridge - fit.exact.e < 0.3) pushRoof(roofFlat, x, y, h, ...photoUv(x, y));
+        else if (flat && fx.ridge - fx.e < 0.3) pushRoof(roofFlat, x, y, h, ...photoUv(x, y));
         else pushRoof(kind === 'pan' ? roofPan : roofLei, x, y, h, uu, vv);
       }
     }
