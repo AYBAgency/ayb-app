@@ -4,6 +4,7 @@ import { useStore } from '../store';
 import { tradeById } from '../data/trades';
 import { DEVICES, KIND_LABEL } from '../devices/registry';
 import { geocode, aerialUrl, aerialSource } from '../lib/geo';
+import { loadSite } from '../lib/site';
 
 type Phase = 'zoeken' | 'inzoomen' | 'klaar' | 'niet-gevonden' | 'geen-net';
 const WIDE = 600; // m op de grond
@@ -34,6 +35,10 @@ export function Werf() {
     }, () => { if (!stop) setPhase('geen-net'); });
     return () => { stop = true; };
   }, [customer, pos, updateCustomer]);
+
+  // het echte huis en de straat alvast ophalen en op de tablet bewaren: aan tafel werkt de 3D dan ook zonder internet
+  const country = customer?.country;
+  useEffect(() => { if (pos && country) void loadSite(pos.lat, pos.lon, country); }, [pos, country]);
 
 
   useEffect(() => {

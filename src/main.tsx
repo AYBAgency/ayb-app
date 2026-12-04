@@ -5,10 +5,13 @@ import App from './App';
 import { Intro } from './components/Intro';
 import { startLaserDetection } from './devices/detect';
 import { useStore } from './store';
+import { setBundledSites } from './lib/site';
 
 startLaserDetection();
 // demo: elke keer opnieuw van bij het begin (animatie, aanmelden, dashboard)
 if (import.meta.env.VITE_DEMO) useStore.getState().reset();
+// demo: luchtfoto en hoogtes van de voorbeeldklanten zitten in de app (de preview mag niet naar buiten)
+if (import.meta.env.VITE_DEMO) setBundledSites(import('./lib/demoSites').then((m) => m.loadDemoSite));
 
 function Root() {
   // bij elke start van de app; niet opnieuw bij herladen binnen dezelfde sessie

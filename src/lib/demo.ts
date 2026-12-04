@@ -33,10 +33,10 @@ export function demoCustomers(): Customer[] {
 
   return [
     // open offerte, wensen gekozen: zo ziet u wensen, 3D en de offerte live
-    { ...base('Jan Peeters', 'Kerkstraat 14', '9000', 'Gent', 51.0543, 3.7174, 2), survey: roof(10, 6, 'pannen'), wishes: { bedekking: 'pan-rood', isolatie: 'pir16' },
+    { ...base('Jan Peeters', 'Bilzersteenweg 300', '3700', 'Tongeren', 50.796870, 5.465027, 2), survey: roof(10, 6, 'pannen'), wishes: { bedekking: 'pan-rood', isolatie: 'pir16' },
       quote: { nr: '2026-008', vat: 6, createdAt: now - 2 * d, lines: [] } },
     // getekend, ploeg is vandaag aan het werk, meerwerk wacht op de klant
-    { ...base('Els Maes', 'Molenstraat 3', '9820', 'Merelbeke', 51.0, 3.75, 25), survey: roof(9, 5, 'leien'), wishes: { bedekking: 'natuurleien' },
+    { ...base('Els Maes', 'Hasseltsesteenweg 300', '3700', 'Tongeren', 50.790320, 5.450383, 25), survey: roof(9, 5, 'leien'), wishes: { bedekking: 'natuurleien' },
       quote: { nr: '2026-007', vat: 6, createdAt: now - 25 * d, lines: elsLines, signedAt: now - 15 * d, signerName: 'Els Maes' },
       invoices: [inv('V-2026-002', 'voorschot', now - 15 * d, excl(elsLines) * 0.3, { paidAt: now - 9 * d })],
       job: { start: today, days: 3, crewId: 'p1', smsAt: now - 5 * d },
@@ -44,19 +44,19 @@ export function demoCustomers(): Customer[] {
       reports: [{ id: id(), at: today + 9 * 3600000, crewId: 'p1', kind: 'meerwerk' as const, text: 'Twee panlatten zijn rot, die moeten vervangen worden' }],
       extras: [{ id: id(), label: 'Rotte panlatten vervangen', qty: 2, unit: 'stuk', price: 85, at: today + 9.5 * 3600000, from: 'ploeg' as const }] },
     // klaar, eindfactuur te laat: herinnering klaar om te sturen
-    { ...base('Wim De Smet', 'Brugsesteenweg 210', '9030', 'Mariakerke', 51.07, 3.68, 70), survey: roof(12, 6, 'pannen'),
+    { ...base('Wim De Smet', 'Sint-Truiderstraat 50', '3700', 'Tongeren', 50.780142, 5.461126, 70), survey: roof(12, 6, 'pannen'),
       quote: { nr: '2026-006', vat: 6, createdAt: now - 70 * d, lines: wimLines, signedAt: now - 60 * d, signerName: 'Wim De Smet' },
       invoices: [inv('V-2026-001', 'voorschot', now - 60 * d, excl(wimLines) * 0.3, { paidAt: now - 55 * d }), inv('F-2026-001', 'eind', now - 30 * d, excl(wimLines) * 0.7)],
       job: { start: now - 35 * d, days: 3, crewId: 'p2', smsAt: now - 45 * d, doneAt: now - 31 * d } },
     // open offerte, nog te meten
     { ...base('Sofie Willems', 'Dorpstraat 8', '9090', 'Melle', 51.0, 3.8, 1) },
     // lang geleden klaar en betaald: komt op de nazorglijst
-    { ...base('An Vermeulen', 'Stationsstraat 51', '9090', 'Melle', 51.0, 3.79, 400), survey: roof(8, 5, 'leien'),
+    { ...base('An Vermeulen', 'Molenstraat 30', '9820', 'Merelbeke', 50.967203, 3.731916, 400), survey: roof(8, 5, 'leien'),
       quote: { nr: '2025-031', vat: 6, createdAt: now - 400 * d, lines: anLines, signedAt: now - 390 * d, signerName: 'An Vermeulen' },
       invoices: [inv('V-2025-014', 'voorschot', now - 390 * d, excl(anLines) * 0.3, { paidAt: now - 385 * d }), inv('F-2025-014', 'eind', now - 360 * d, excl(anLines) * 0.7, { paidAt: now - 350 * d })],
       job: { start: now - 370 * d, days: 2, crewId: 'p1', doneAt: now - 365 * d }, callAt: now - 2 * d },
     // getekend en ingepland binnen twee weken
-    { ...base('Pieter Claes', 'Kortrijksesteenweg 88', '9000', 'Gent', 51.04, 3.71, 12), survey: roof(11, 7, 'pannen'), wishes: { bedekking: 'pan-rood' },
+    { ...base('Pieter Claes', 'Kortrijksesteenweg 88', '9000', 'Gent', 51.041036, 3.717649, 12), survey: roof(11, 7, 'pannen'), wishes: { bedekking: 'pan-rood' },
       quote: { nr: '2026-009', vat: 6, createdAt: now - 12 * d, lines: wimLines.map((l) => ({ ...l, id: id(), qty: 154 })), signedAt: now - 4 * d, signerName: 'Pieter Claes' },
       invoices: [inv('V-2026-003', 'voorschot', now - 4 * d, excl(wimLines) * 1.1 * 0.3)],
       job: { start: today + 8 * d, days: 4, crewId: 'p2' } },
