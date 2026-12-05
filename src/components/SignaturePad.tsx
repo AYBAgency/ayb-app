@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
+import { tr, type Lang } from '../lib/i18n';
 
 /** Handtekening met vinger of pen. Geeft een afbeelding (data-URL) terug. */
-export function SignaturePad({ onChange }: { onChange: (dataUrl: string | null) => void }) {
+export function SignaturePad({ onChange, lang = 'nl' }: { onChange: (dataUrl: string | null) => void; lang?: Lang }) {
   const ref = useRef<HTMLCanvasElement>(null);
   const drawing = useRef(false);
   const [empty, setEmpty] = useState(true);
@@ -33,7 +34,7 @@ export function SignaturePad({ onChange }: { onChange: (dataUrl: string | null) 
   return (
     <div className="sigpad">
       <canvas ref={ref} onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerLeave={up} />
-      {empty ? <span className="sig-hint">Teken hier uw handtekening</span> : <button className="btn small" onClick={clear}>Opnieuw</button>}
+      {empty ? <span className="sig-hint">{tr(lang, 'Teken hier uw handtekening')}</span> : <button className="btn small" onClick={clear}>{tr(lang, 'Opnieuw')}</button>}
     </div>
   );
 }

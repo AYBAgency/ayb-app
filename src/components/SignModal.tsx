@@ -17,7 +17,7 @@ export function SignModal({ eyebrow, title, agreeText, defaultName = '', onSign,
         <div className="eyebrow">{eyebrow}</div>
         <h2>{title}</h2>
         {children}
-        <SignaturePad onChange={setSig} />
+        <SignaturePad onChange={setSig} lang={lang} />
         <input className="input" placeholder={tr(lang, 'Naam')} value={name} onChange={(e) => setName(e.target.value)} />
         <label className="row" style={{ gap: 10, alignItems: 'flex-start', fontSize: 14 }}>
           <input type="checkbox" checked={agree} onChange={(e) => setAgree(e.target.checked)} style={{ width: 22, height: 22, accentColor: 'var(--accent)' }} />
