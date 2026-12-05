@@ -1,4 +1,4 @@
-import { NavLink, Outlet } from 'react-router-dom';
+import { NavLink, Outlet, useLocation } from 'react-router-dom';
 import { useEffect, useState } from 'react';
 import { Icon } from './icons';
 import { useStore } from '../store';
@@ -42,6 +42,7 @@ function useOnline() {
 }
 
 export function Shell() {
+  const { pathname } = useLocation();
   const account = useStore((s) => s.account)!;
   const open = useStore((s) => s.customers.filter((c) => c.quote && !c.quote.signedAt).length);
   const late = useStore((s) => s.customers.flatMap((c) => c.invoices ?? []).filter((i) => !i.paidAt && i.due < Date.now()).length);
@@ -84,7 +85,7 @@ export function Shell() {
           </div>
         </header>
         <div className="mobile-status"><LaserStatus compact /></div>
-        <Outlet />
+        <div className="route" key={pathname}><Outlet /></div>
       </div>
       <nav className="tabbar">
         {all.filter((n) => TABS.includes(n.to)).map((n) => (
