@@ -1,5 +1,6 @@
 import { useStore, euro, euro0 } from '../store';
 import { overview, cheaper, MONTHS } from '../lib/stats';
+import { HouseHero } from '../components/House3D';
 
 const pct = (n: number) => `${(n * 100).toFixed(1).replace('.', ',').replace(',0', '')}%`;
 
@@ -14,7 +15,8 @@ export function Dashboard() {
 
   return (
     <section className="panel">
-      <div>
+      <div className="dash-head">
+        <HouseHero words={['Opmeten', 'Offerte', 'Getekend', 'Gefactureerd']} />
         <div className="lbl">Dashboard</div>
         <h1>Hoe draait <em>uw zaak?</em></h1>
         <p className="muted" style={{ margin: '8px 0 0', maxWidth: 640 }}>Omzet, marge, slaagkans van uw offertes en waar u goedkoper kan inkopen. Rechtstreeks uit uw offertes en prijslijsten.</p>
