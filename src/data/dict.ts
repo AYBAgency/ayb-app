@@ -33,6 +33,8 @@ export const DICT: Record<string, [string, string, string]> = {
   'Naam': ['Nom', 'Name', 'Name'],
   'Annuleren': ['Annuler', 'Cancel', 'Abbrechen'],
   'Ondertekenen': ['Signer', 'Sign', 'Unterschreiben'],
+  'Opnieuw': ['Effacer', 'Clear', 'Löschen'],
+  'Teken hier uw handtekening': ['Signez ici', 'Sign here', 'Hier unterschreiben'],
   'Niet mogelijk': ['Pas possible', 'Not possible', 'Nicht möglich'],
   'Offerte getekend': ['Devis signé', 'Quote signed', 'Angebot unterschrieben'],
   'Offerte klaar om te tekenen': ['Devis prêt à signer', 'Quote ready to sign', 'Angebot bereit zur Unterschrift'],
