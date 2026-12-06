@@ -5,10 +5,11 @@ import { DeviceStep } from '../components/DeviceStep';
 import { newInboxCode } from '../lib/inbox';
 import { call, cloudOn, owner } from '../sync/cloud';
 import { askMicrophone, setMicMuted, type Perm } from '../lib/speech';
+import { t as tx } from '../lib/ui';
 
 
 // Prijzen en percentages staan op gangbare waarden per vak; de vakman past ze later aan bij Instellingen.
-const STEPS = ['Uw vak', 'Uw bedrijf', 'Meettoestel', 'Toestemming'];
+const STEPS = [tx('Uw vak'), tx('Uw bedrijf'), tx('Meettoestel'), tx('Toestemming')];
 
 export function Onboarding({ onBack }: { onBack?: () => void }) {
   const [pass, setPass] = useState('');
@@ -75,21 +76,19 @@ export function Onboarding({ onBack }: { onBack?: () => void }) {
             </li>
           ))}
         </ol>
-        {onBack && <button className="linkbtn" style={{ justifySelf: 'start', textAlign: 'left' }} onClick={onBack}>← Terug naar aanmelden</button>}
-        <p className="muted" style={{ fontSize: 13, marginTop: 'auto' }}>
-          Alles wat u hier invult, kan u later altijd aanpassen bij Instellingen.
-        </p>
+        {onBack && <button className="linkbtn" style={{ justifySelf: 'start', textAlign: 'left' }} onClick={onBack}>{tx('← Terug naar aanmelden')}</button>}
+        <p className="muted" style={{ fontSize: 13, marginTop: 'auto' }}>{tx('Alles wat u hier invult, kan u later altijd aanpassen bij Instellingen.')}</p>
       </aside>
 
       <main>
         {step === 0 && (
           <>
-            <div><div className="eyebrow">Stap 1 van 4</div><h1>Wat is uw vak?</h1>
-              <p className="muted">U krijgt enkel wat u nodig hebt. Een dakdekker ziet een 3D-dak, de andere vakken een plattegrond.</p></div>
+            <div><div className="eyebrow">{tx('Stap 1 van 4')}</div><h1>{tx('Wat is uw vak?')}</h1>
+              <p className="muted">{tx('U krijgt enkel wat u nodig hebt. Een dakdekker ziet een 3D-dak, de andere vakken een plattegrond.')}</p></div>
             <div className="grid2">
               {TRADES.map((tr) => (
                 <button key={tr.id} className={'choice' + (trade === tr.id ? ' on' : '')} onClick={() => pickTrade(tr.id)}>
-                  <span className="tag gold">{tr.module === '3d-dak' ? '3D-dak' : 'Plattegrond'}</span>
+                  <span className="tag gold">{tr.module === '3d-dak' ? tx('3D-dak') : tx('Plattegrond')}</span>
                   <h3>{tr.name}</h3>
                   <span className="muted">{tr.description}</span>
                 </button>
@@ -100,41 +99,41 @@ export function Onboarding({ onBack }: { onBack?: () => void }) {
 
         {step === 1 && (
           <>
-            <div><div className="eyebrow">Stap 2 van 4</div><h1>Uw bedrijf</h1>
-              <p className="muted">Dit komt op uw offertes en facturen.</p></div>
+            <div><div className="eyebrow">{tx('Stap 2 van 4')}</div><h1>{tx('Uw bedrijf')}</h1>
+              <p className="muted">{tx('Dit komt op uw offertes en facturen.')}</p></div>
             <div className="grid2">
-              <label className="field"><span>Uw naam</span><input className="input" value={form.name} onChange={f('name')} placeholder="Jan Peeters" /></label>
-              <label className="field"><span>Bedrijfsnaam</span><input className="input" value={form.company} onChange={f('company')} placeholder={`Peeters ${t?.name ?? ''}`} /></label>
-              <label className="field"><span>{form.country === 'BE' ? 'Ondernemingsnummer' : 'KvK- of btw-nummer'}</span>
-                <input className="input" value={form.vat} onChange={f('vat')} placeholder={form.country === 'BE' ? 'BE 0123.456.789' : 'NL123456789B01'} /></label>
-              <label className="field"><span>Land</span>
+              <label className="field"><span>{tx('Uw naam')}</span><input className="input" value={form.name} onChange={f('name')} placeholder={tx('Jan Peeters')} /></label>
+              <label className="field"><span>{tx('Bedrijfsnaam')}</span><input className="input" value={form.company} onChange={f('company')} placeholder={tx('Peeters {v}', { v: t?.name ?? '' })} /></label>
+              <label className="field"><span>{form.country === 'BE' ? tx('Ondernemingsnummer') : tx('KvK- of btw-nummer')}</span>
+                <input className="input" value={form.vat} onChange={f('vat')} placeholder={form.country === 'BE' ? tx('BE 0123.456.789') : tx('NL123456789B01')} /></label>
+              <label className="field"><span>{tx('Land')}</span>
                 <div className="seg">{(['BE', 'NL'] as Country[]).map((c) => (
-                  <button key={c} className={form.country === c ? 'on' : ''} onClick={() => setForm({ ...form, country: c })}>{c === 'BE' ? 'België' : 'Nederland'}</button>))}
+                  <button key={c} className={form.country === c ? 'on' : ''} onClick={() => setForm({ ...form, country: c })}>{c === 'BE' ? tx('België') : tx('Nederland')}</button>))}
                 </div></label>
-              <label className="field"><span>E-mail</span><input className="input" type="email" value={form.email} onChange={f('email')} /></label>
-              <label className="field"><span>Telefoon</span><input className="input" type="tel" value={form.phone} onChange={f('phone')} /></label>
-              {cloudOn && <label className="field"><span>Kies een wachtwoord (minstens 8 tekens)</span><input className="input" type="password" value={pass} onChange={(e) => setPass(e.target.value)} autoComplete="new-password" /></label>}
+              <label className="field"><span>{tx('E-mail')}</span><input className="input" type="email" value={form.email} onChange={f('email')} /></label>
+              <label className="field"><span>{tx('Telefoon')}</span><input className="input" type="tel" value={form.phone} onChange={f('phone')} /></label>
+              {cloudOn && <label className="field"><span>{tx('Kies een wachtwoord (minstens 8 tekens)')}</span><input className="input" type="password" value={pass} onChange={(e) => setPass(e.target.value)} autoComplete="new-password" /></label>}
             </div>
-            {cloudOn && <span className="muted" style={{ fontSize: 13, marginTop: -8 }}>Met uw e-mail en wachtwoord meldt u zich ook aan op een ander toestel. Uw gegevens worden veilig bewaard.</span>}
+            {cloudOn && <span className="muted" style={{ fontSize: 13, marginTop: -8 }}>{tx('Met uw e-mail en wachtwoord meldt u zich ook aan op een ander toestel. Uw gegevens worden veilig bewaard.')}</span>}
             {err && <div className="err">{err}</div>}
-            <label className="field"><span>Wat doet u? (komt bovenaan uw offerte)</span><textarea className="input" value={form.service} onChange={f('service')} /></label>
+            <label className="field"><span>{tx('Wat doet u? (komt bovenaan uw offerte)')}</span><textarea className="input" value={form.service} onChange={f('service')} /></label>
           </>
         )}
 
         {step === 2 && t && (
           <>
-            <div><div className="eyebrow">Stap 3 van 4</div><h1>Met welk toestel meet u?</h1>
-              <p className="muted">Elke laser met Bluetooth werkt met AYB. Hebt u nog geen toestel? Kies de testlaser of zelf ingeven: u kan later altijd een toestel toevoegen.</p></div>
+            <div><div className="eyebrow">{tx('Stap 3 van 4')}</div><h1>{tx('Met welk toestel meet u?')}</h1>
+              <p className="muted">{tx('Elke laser met Bluetooth werkt met AYB. Hebt u nog geen toestel? Kies de testlaser of zelf ingeven: u kan later altijd een toestel toevoegen.')}</p></div>
             <DeviceStep trade={t} value={deviceId} onChange={setDeviceId} />
           </>
         )}
 
         {step === 3 && (
           <>
-            <div><div className="eyebrow">Stap 4 van 4</div><h1>Toestemming</h1>
-              <p className="muted">AYB vraagt één keer toegang tot de microfoon. Zo kan u tijdens het meten gewoon spreken: zeg de maat en ze staat erin, zonder te typen.</p></div>
+            <div><div className="eyebrow">{tx('Stap 4 van 4')}</div><h1>{tx('Toestemming')}</h1>
+              <p className="muted">{tx('AYB vraagt één keer toegang tot de microfoon. Zo kan u tijdens het meten gewoon spreken: zeg de maat en ze staat erin, zonder te typen.')}</p></div>
             <div className="perm-list">
-              {([['mic', '🎙️', 'Microfoon', 'Maten, wensen en afspraken inspreken. Bij het meten luistert AYB vanzelf; u kan de microfoon altijd uitzetten.'],
+              {([['mic', '🎙️', tx('Microfoon'), tx('Maten, wensen en afspraken inspreken. Bij het meten luistert AYB vanzelf; u kan de microfoon altijd uitzetten.')],
 ] as const).map(([k, icon, title, sub]) => {
                 const v = perm[k];
                 return (
@@ -142,22 +141,22 @@ export function Onboarding({ onBack }: { onBack?: () => void }) {
                     <span className="perm-icon">{icon}</span>
                     <div><b>{title}</b><div className="muted" style={{ fontSize: 13 }}>{sub}</div></div>
                     <span className={'tag' + (v === 'granted' ? ' ok' : v === 'denied' ? ' bad' : '')}>
-                      {v === 'granted' ? 'Toegestaan' : v === 'denied' ? 'Geweigerd' : v === 'unavailable' ? 'Niet beschikbaar' : perm.asking ? 'Even geduld…' : 'Nog vragen'}</span>
+                      {v === 'granted' ? tx('Toegestaan') : v === 'denied' ? tx('Geweigerd') : v === 'unavailable' ? tx('Niet beschikbaar') : perm.asking ? tx('Even geduld…') : tx('Nog vragen')}</span>
                   </div>
                 );
               })}
             </div>
-            {!perm.mic && <button className="btn primary" disabled={perm.asking} onClick={askAll}>Toestemming geven</button>}
-            {perm.mic === 'denied' && <span className="muted" style={{ fontSize: 13 }}>Geweigerd? U kan het later aanzetten bij de instellingen van de tablet, onder AYB.</span>}
-            {perm.mic === 'unavailable' && <span className="muted" style={{ fontSize: 13 }}>{import.meta.env.VITE_DEMO ? 'In deze preview kan de app dit niet vragen. In de app op de tablet verschijnt hier de vraag van de tablet zelf.' : 'Dit toestel gaf geen toegang. U kan wel gewoon typen.'}</span>}
+            {!perm.mic && <button className="btn primary" disabled={perm.asking} onClick={askAll}>{tx('Toestemming geven')}</button>}
+            {perm.mic === 'denied' && <span className="muted" style={{ fontSize: 13 }}>{tx('Geweigerd? U kan het later aanzetten bij de instellingen van de tablet, onder AYB.')}</span>}
+            {perm.mic === 'unavailable' && <span className="muted" style={{ fontSize: 13 }}>{import.meta.env.VITE_DEMO ? tx('In deze preview kan de app dit niet vragen. In de app op de tablet verschijnt hier de vraag van de tablet zelf.') : tx('Dit toestel gaf geen toegang. U kan wel gewoon typen.')}</span>}
           </>
         )}
 
         <div className="onb-foot">
-          <button className="btn" onClick={() => (step ? setStep(step - 1) : onBack?.())} style={{ visibility: step || onBack ? 'visible' : 'hidden' }}>Terug</button>
+          <button className="btn" onClick={() => (step ? setStep(step - 1) : onBack?.())} style={{ visibility: step || onBack ? 'visible' : 'hidden' }}>{tx('Terug')}</button>
           {step < 3
-            ? <button className="btn primary" disabled={!canNext} onClick={() => setStep(step + 1)}>Volgende</button>
-            : <button className="btn primary" disabled={!canNext || busy} onClick={finish}>{busy ? 'Even geduld…' : 'Account aanmaken'}</button>}
+            ? <button className="btn primary" disabled={!canNext} onClick={() => setStep(step + 1)}>{tx('Volgende')}</button>
+            : <button className="btn primary" disabled={!canNext || busy} onClick={finish}>{busy ? tx('Even geduld…') : tx('Account aanmaken')}</button>}
         </div>
       </main>
     </div>

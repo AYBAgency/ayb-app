@@ -9,6 +9,7 @@ import { buildModel, camFor, wantsSite, type Model } from '../lib/model3d';
 import { siteFor, type PreparedSite } from '../lib/site3d';
 import { siteSource } from '../lib/site';
 import type { Account, Customer } from '../store';
+import { t } from '../lib/ui';
 
 /** Draaibare 3D-maquette: slepen om te draaien, knijpen of scrollen om te zoomen.
  * Met een adres: het echte huis en de straat, uit de luchtfoto en de hoogtekaart van de overheid. */
@@ -36,7 +37,7 @@ export function Viewer3D({ account, customer, height = 460 }: { account: Account
   useEffect(() => {
     if (site === undefined) return;
     const el = host.current!; let r: THREE.WebGLRenderer;
-    try { r = new THREE.WebGLRenderer({ antialias: true }); } catch { el.insertAdjacentHTML('beforeend', '<p class="muted" style="padding:20px">3D werkt niet op dit toestel.</p>'); return; }
+    try { r = new THREE.WebGLRenderer({ antialias: true }); } catch { el.insertAdjacentHTML('beforeend', t('<p class="muted" style="padding:20px">3D werkt niet op dit toestel.</p>')); return; }
     r.setPixelRatio(Math.min(2, devicePixelRatio)); r.shadowMap.enabled = true; r.shadowMap.type = THREE.PCFSoftShadowMap;
     r.toneMapping = THREE.ACESFilmicToneMapping; r.toneMappingExposure = 1.05;
     el.appendChild(r.domElement);
@@ -80,16 +81,16 @@ export function Viewer3D({ account, customer, height = 460 }: { account: Account
 
   return (
     <div className="v3d" ref={host} style={{ height }}>
-      {site === undefined && <div className="v3d-load"><div className="globe-mini" /><span>Luchtfoto en hoogtes van het huis ophalen…</span></div>}
+      {site === undefined && <div className="v3d-load"><div className="globe-mini" /><span>{t('Luchtfoto en hoogtes van het huis ophalen…')}</span></div>}
       {site && hasRoofChoice && (
-        <div className="v3d-toggle" role="group" aria-label="Dak tonen">
-          <button className={!nieuw ? 'on' : ''} onClick={() => setNieuw(false)}>Nu</button>
-          <button className={nieuw ? 'on' : ''} onClick={() => setNieuw(true)}>Nieuw dak</button>
+        <div className="v3d-toggle" role="group" aria-label={t('Dak tonen')}>
+          <button className={!nieuw ? 'on' : ''} onClick={() => setNieuw(false)}>{t('Nu')}</button>
+          <button className={nieuw ? 'on' : ''} onClick={() => setNieuw(true)}>{t('Nieuw dak')}</button>
         </div>
       )}
-      <span className="v3d-hint">Sleep om te draaien · knijp om te zoomen</span>
+      <span className="v3d-hint">{t('Sleep om te draaien · knijp om te zoomen')}</span>
       {site && <span className="v3d-src">{siteSource(customer.country, site.data.example)}</span>}
-      {real && site === null && <span className="v3d-src">Geen luchtfoto-gegevens voor dit adres: vereenvoudigd model</span>}
+      {real && site === null && <span className="v3d-src">{t('Geen luchtfoto-gegevens voor dit adres: vereenvoudigd model')}</span>}
     </div>
   );
 }

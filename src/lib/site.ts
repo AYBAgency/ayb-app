@@ -4,6 +4,7 @@
 import proj4 from 'proj4';
 import { fromArrayBuffer } from 'geotiff';
 import type { Country } from '../store';
+import { t as tx } from './ui';
 
 proj4.defs('EPSG:31370', '+proj=lcc +lat_1=51.16666723333333 +lat_2=49.8333339 +lat_0=90 +lon_0=4.367486666666666 +x_0=150000.013 +y_0=5400088.438 +ellps=intl +towgs84=-106.8686,52.2978,-103.7239,0.3366,-0.457,1.8422,-1.2747 +units=m +no_defs');
 proj4.defs('EPSG:28992', '+proj=sterea +lat_0=52.15616055555555 +lon_0=5.38763888888889 +k=0.9999079 +x_0=155000 +y_0=463000 +ellps=bessel +towgs84=565.417,50.3319,465.552,-0.398957,0.343988,-1.8774,4.0725 +units=m +no_defs');
@@ -41,9 +42,9 @@ const SRC = {
   },
 };
 
-export const siteSource = (c: Country, example?: boolean) => example ? 'Voorbeeldwijk: verzonnen huis, geen echte woning' : c === 'NL'
-  ? 'Luchtfoto, hoogtes en gebouwen: PDOK (Beeldmateriaal NL, AHN, BAG)'
-  : 'Luchtfoto, hoogtes en gebouwen: Digitaal Vlaanderen (Orthofoto, DHMV, GRB)';
+export const siteSource = (c: Country, example?: boolean) => example ? tx('Voorbeeldwijk: verzonnen huis, geen echte woning') : c === tx('NL')
+  ? tx('Luchtfoto, hoogtes en gebouwen: PDOK (Beeldmateriaal NL, AHN, BAG)')
+  : tx('Luchtfoto, hoogtes en gebouwen: Digitaal Vlaanderen (Orthofoto, DHMV, GRB)');
 
 /** Kaartdiensten geven soms even 'bezet' (503): dan nog twee keer proberen. */
 async function get(url: string, what: string): Promise<Response> {

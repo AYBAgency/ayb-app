@@ -4,6 +4,7 @@ import { useStore, type Country } from '../store';
 import { suggestAddress, split, type AddressHit } from '../lib/address';
 import { tradeById } from '../data/trades';
 import { deviceById } from '../devices/registry';
+import { t } from '../lib/ui';
 
 export function NieuweKlus() {
   const account = useStore((s) => s.account)!;
@@ -41,27 +42,24 @@ export function NieuweKlus() {
         <div className="globe" />
         <div style={{ position: 'relative', display: 'grid', gap: 22 }}>
           <div>
-            <div className="eyebrow">Nieuwe klus</div>
-            <h1 style={{ maxWidth: 640 }}>Waar gaan we <em>meten?</em></h1>
+            <div className="eyebrow">{t('Nieuwe klus')}</div>
+            <h1 style={{ maxWidth: 640 }}>{t('Waar gaan we')}{' '}<em>{t('meten?')}</em></h1>
           </div>
           <div className="seg" style={{ justifySelf: 'start' }}>
             {(['BE', 'NL'] as Country[]).map((c) => (
-              <button key={c} className={country === c ? 'on' : ''} onClick={() => { setCountry(c); setHits([]); }}>{c === 'BE' ? 'België' : 'Nederland'}</button>
+              <button key={c} className={country === c ? 'on' : ''} onClick={() => { setCountry(c); setHits([]); }}>{c === 'BE' ? t('België') : t('Nederland')}</button>
             ))}
           </div>
           <div className="addr">
             <input className="input" value={q} onChange={(e) => { setQ(e.target.value); setPicked(null); }}
-              placeholder={country === 'BE' ? 'Straat en nummer, gemeente' : 'Straat en huisnummer, plaats'} autoFocus />
-            <button className="btn primary" disabled={q.trim().length < 5} onClick={go}>Start</button>
+              placeholder={country === 'BE' ? t('Straat en nummer, gemeente') : t('Straat en huisnummer, plaats')} autoFocus />
+            <button className="btn primary" disabled={q.trim().length < 5} onClick={go}>{t('Start')}</button>
             {hits.length > 0 && (
               <div className="sugg">{hits.map((h) => <button key={h.label} onClick={() => choose(h)}>{h.label}</button>)}</div>
             )}
           </div>
-          <input className="input" style={{ maxWidth: 340 }} value={name} onChange={(e) => setName(e.target.value)} placeholder="Naam klant (mag ook later)" />
-          <span className="muted" style={{ fontSize: 13 }}>
-            {trade.module === '3d-dak' ? 'Na het adres zoekt AYB de luchtfoto en de hoogtedata van het dak op.' : 'Na het adres ziet u de luchtfoto en kiest u hoe u meet.'}
-            {' '}Meettoestel: {device?.model ?? 'niet gekozen'}.
-          </span>
+          <input className="input" style={{ maxWidth: 340 }} value={name} onChange={(e) => setName(e.target.value)} placeholder={t('Naam klant (mag ook later)')} />
+          <span className="muted" style={{ fontSize: 13 }}>{t('{v}{v2}Meettoestel: {v3}.', { v: trade.module === '3d-dak' ? t('Na het adres zoekt AYB de luchtfoto en de hoogtedata van het dak op.') : t('Na het adres ziet u de luchtfoto en kiest u hoe u meet.'), v2: ' ', v3: device?.model ?? t('niet gekozen') })}</span>
         </div>
       </section>
 

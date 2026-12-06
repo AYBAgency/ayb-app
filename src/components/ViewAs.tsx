@@ -1,5 +1,6 @@
 import { Link, useLocation } from 'react-router-dom';
 import { useStore } from '../store';
+import { t } from '../lib/ui';
 
 /** "Bekijk als": schakel tussen de vakman, de ploeg en de klant. */
 export function ViewAs() {
@@ -9,10 +10,10 @@ export function ViewAs() {
   const role = pathname.startsWith('/ploeg') ? 'ploeg' : pathname.startsWith('/portaal') ? 'klant' : 'vakman';
   return (
     <div className="viewas">
-      <span>Bekijk als</span>
-      <Link to="/" className={role === 'vakman' ? 'on' : ''}>Vakman</Link>
-      <Link to="/ploeg" className={role === 'ploeg' ? 'on' : ''}>Ploeg</Link>
-      <Link to={first ? `/portaal/${first.id}` : '/portaal'} className={role === 'klant' ? 'on' : ''}>Klant</Link>
+      <span>{t('Bekijk als')}</span>
+      <Link to="/" className={role === 'vakman' ? 'on' : ''}>{t('Vakman')}</Link>
+      <Link to="/ploeg" className={role === 'ploeg' ? 'on' : ''}>{t('Ploeg')}</Link>
+      <Link to={first ? `/portaal/${first.id}` : '/portaal'} className={role === 'klant' ? 'on' : ''}>{t('Klant')}</Link>
     </div>
   );
 }

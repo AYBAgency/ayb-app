@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { useStore } from '../store';
 import { call, cloudOn, owner, snapshotOf, ApiError } from '../sync/cloud';
 import type { Ev } from '../sync/events';
+import { t as tx } from '../lib/ui';
 
 /**
  * Houdt de app van de vakman gelijk met de server (alleen als hij online aangemeld is):
@@ -57,11 +58,11 @@ export function CloudSync() {
 }
 
 function message(evs: Ev[]) {
-  const name = (cid: string) => useStore.getState().customers.find((c) => c.id === cid)?.name ?? 'een klant';
-  if (evs.length > 1) return `${evs.length} nieuwe meldingen`;
+  const name = (cid: string) => useStore.getState().customers.find((c) => c.id === cid)?.name ?? tx('een klant');
+  if (evs.length > 1) return tx('{length} nieuwe meldingen', { length: evs.length });
   const e = evs[0];
-  if (e.t === 'paid') return `${name(e.cid)} heeft factuur ${e.nr} betaald`;
-  if (e.t === 'sent') return `Factuur ${e.nr} verstuurd${e.via ? ` via ${e.via}` : ''}`;
-  if (e.t === 'sign-quote') return `${name(e.cid)} heeft de offerte getekend`;
-  return 'Nieuw van de ploeg of een klant';
+  if (e.t === 'paid') return tx('{v} heeft factuur {nr} betaald', { v: name(e.cid), nr: e.nr });
+  if (e.t === 'sent') return tx('Factuur {nr} verstuurd{v}', { nr: e.nr, v: e.via ? tx(' via {via}', { via: e.via }) : '' });
+  if (e.t === 'sign-quote') return tx('{v} heeft de offerte getekend', { v: name(e.cid) });
+  return tx('Nieuw van de ploeg of een klant');
 }

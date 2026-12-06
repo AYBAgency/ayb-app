@@ -12,6 +12,7 @@
 import type { Measurement } from '../types';
 import { fullUuid, matchProtocol, toHex, type Channel, type Decoder, type GattService, type LaserProtocol, type Reading } from './protocols';
 import { applyRecipe, bestRecipe, confirmRecipes, findRecipes, learnedFor, saveLearned, type Recipe } from './learn';
+import { t as tx } from '../../lib/ui';
 
 export interface GattLink {
   getServices(): Promise<GattService[]>;
@@ -140,7 +141,7 @@ export async function openSession(link: GattLink, name: string, opts: { pollMs?:
     onWarning(cb) { warners.add(cb); return () => warners.delete(cb); },
     measure(timeoutMs = 60000) {
       return new Promise<Measurement>((resolve, reject) => {
-        const t = setTimeout(() => { off(); reject(new Error('Geen meting ontvangen. Druk op de meetknop van uw laser.')); }, timeoutMs);
+        const t = setTimeout(() => { off(); reject(new Error(tx('Geen meting ontvangen. Druk op de meetknop van uw laser.'))); }, timeoutMs);
         const off = session.onReading((m) => { clearTimeout(t); off(); resolve(m); });
         if (canTrigger && channel?.command) {
           void link.write(channel.service, channel.command, protocol!.trigger!, !!commandProps?.writeWithoutResponse && !commandProps?.write).catch(() => { /* dan maar met de knop */ });

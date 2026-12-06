@@ -1,4 +1,5 @@
 import type { Country } from '../store';
+import { t } from './ui';
 
 export interface LatLon { lat: number; lon: number }
 
@@ -41,5 +42,5 @@ export function aerialUrl(p: LatLon, country: Country, meters: number, px = 1024
   return `${base}&SERVICE=WMS&VERSION=1.3.0&REQUEST=GetMap&STYLES=&CRS=EPSG:3857&BBOX=${bbox}&WIDTH=${px}&HEIGHT=${px}&FORMAT=image/jpeg`;
 }
 
-export const aerialSource = (c: Country, p?: LatLon | null) => isExample(p) ? 'Voorbeeldwijk: verzonnen huis en luchtfoto' :
-  c === 'NL' ? 'Luchtfoto: PDOK / Beeldmateriaal Nederland' : 'Luchtfoto: Digitaal Vlaanderen';
+export const aerialSource = (c: Country, p?: LatLon | null) => isExample(p) ? t('Voorbeeldwijk: verzonnen huis en luchtfoto') :
+  c === t('NL') ? t('Luchtfoto: PDOK / Beeldmateriaal Nederland') : t('Luchtfoto: Digitaal Vlaanderen');

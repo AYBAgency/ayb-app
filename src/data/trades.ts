@@ -1,3 +1,4 @@
+import { t as tx } from '../lib/ui';
 // Vakgebieden. Elke vakman krijgt enkel de module van zijn eigen vak.
 export type TradeId = 'dak' | 'ramen' | 'afwerking' | 'tuin';
 export type LabourMode = 'uur' | 'stuk';
@@ -25,11 +26,11 @@ export interface Trade {
 export const TRADES: Trade[] = [
   {
     id: 'dak',
-    name: 'Dakwerken',
-    short: 'Dakdekker',
+    name: tx('Dakwerken'),
+    short: tx('Dakdekker'),
     module: '3d-dak',
-    description: '3D-dak uit online hoogtedata en drone, met automatische materiaallijst.',
-    serviceExample: 'Hellende daken: pannen, leien, isolatie, goten en dakramen.',
+    description: tx('3D-dak uit online hoogtedata en drone, met automatische materiaallijst.'),
+    serviceExample: tx('Hellende daken: pannen, leien, isolatie, goten en dakramen.'),
     defaultMode: 'stuk',
     hourly: 55,
     rates: [
@@ -42,11 +43,11 @@ export const TRADES: Trade[] = [
   },
   {
     id: 'ramen',
-    name: 'Ramen en deuren',
-    short: 'Schrijnwerker',
+    name: tx('Ramen en deuren'),
+    short: tx('Schrijnwerker'),
     module: 'plattegrond',
-    description: 'Plattegrond van binnen en buiten, elk raam en elke deur op maat.',
-    serviceExample: 'PVC, aluminium en houten ramen en deuren, plaatsing en afwerking.',
+    description: tx('Plattegrond van binnen en buiten, elk raam en elke deur op maat.'),
+    serviceExample: tx('PVC, aluminium en houten ramen en deuren, plaatsing en afwerking.'),
     defaultMode: 'stuk',
     hourly: 52,
     rates: [
@@ -59,11 +60,11 @@ export const TRADES: Trade[] = [
   },
   {
     id: 'afwerking',
-    name: 'Afwerking',
-    short: 'Afwerker',
+    name: tx('Afwerking'),
+    short: tx('Afwerker'),
     module: 'plattegrond',
-    description: 'Plattegrond van elke ruimte voor vloeren, wanden en plafonds.',
-    serviceExample: 'Vloeren, tegels, pleisterwerk, schilderwerk en gyproc.',
+    description: tx('Plattegrond van elke ruimte voor vloeren, wanden en plafonds.'),
+    serviceExample: tx('Vloeren, tegels, pleisterwerk, schilderwerk en gyproc.'),
     defaultMode: 'uur',
     hourly: 48,
     rates: [
@@ -76,11 +77,11 @@ export const TRADES: Trade[] = [
   },
   {
     id: 'tuin',
-    name: 'Tuinaanleg',
-    short: 'Hovenier',
+    name: tx('Tuinaanleg'),
+    short: tx('Hovenier'),
     module: 'plattegrond',
-    description: 'Plattegrond van de tuin met terras, paden en beplanting.',
-    serviceExample: 'Terrassen, opritten, gazon, beplanting en afsluitingen.',
+    description: tx('Plattegrond van de tuin met terras, paden en beplanting.'),
+    serviceExample: tx('Terrassen, opritten, gazon, beplanting en afsluitingen.'),
     defaultMode: 'uur',
     hourly: 45,
     rates: [

@@ -1,9 +1,10 @@
+import { uiLocale } from './ui';
 import type { Account, Customer } from '../store';
 import { buildLines, totals, type QuoteLine } from './quote';
 import { purchasePrice, suggest, tradeOptions } from './suppliers';
 
 export const MONTHS = ['jan', 'feb', 'mrt', 'apr', 'mei', 'jun', 'jul', 'aug', 'sep', 'okt', 'nov', 'dec'];
-export const fmtDate = (t: number) => new Date(t).toLocaleDateString('nl-BE', { day: 'numeric', month: 'short', year: 'numeric' });
+export const fmtDate = (t: number) => new Date(t).toLocaleDateString(uiLocale(), { day: 'numeric', month: 'short', year: 'numeric' });
 
 export type QuoteState = 'concept' | 'open' | 'getekend';
 export const quoteState = (c: Customer): QuoteState => (!c.quote ? 'concept' : c.quote.signedAt ? 'getekend' : 'open');

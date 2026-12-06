@@ -554,3 +554,8 @@ h1 em { text-transform: uppercase; }
   .route *, .route, .page::before { animation: none !important; }
   .hh-marquee > div, .house3d { animation: none !important; transform: rotateX(-16deg) rotateY(-30deg); }
 }
+
+/* taalkeuze */
+.welkom-lang { display: flex; justify-content: flex-end; }
+.lang-pick { justify-self: start; }
+.lang-pick button { letter-spacing: .04em; }

@@ -3,6 +3,7 @@ import { useStore, euro } from '../store';
 import { invoiceMail, invoiceState, KIND_LABEL, ogm } from '../lib/invoice';
 import { signedExtras, extraTotal } from '../lib/werf';
 import { dateL, langOf, term, translator, unit } from '../lib/i18n';
+import { t as tx } from '../lib/ui';
 
 export function Factuur() {
   const { id, nr } = useParams();
@@ -10,7 +11,7 @@ export function Factuur() {
   const c = useStore((s) => s.customers.find((x) => x.id === id));
   const update = useStore((s) => s.updateCustomer);
   const inv = c?.invoices?.find((i) => i.nr === nr);
-  if (!c || !inv || !c.quote) return <div className="empty">Factuur niet gevonden. <Link to="/betalingen">Naar betalingen</Link></div>;
+  if (!c || !inv || !c.quote) return <div className="empty">{tx('Factuur niet gevonden.')}{' '}<Link to="/betalingen">{tx('Naar betalingen')}</Link></div>;
   const st = invoiceState(account, inv);
   const set = (p: Partial<typeof inv>) => update(c.id, { invoices: c.invoices!.map((i) => (i.nr === inv.nr ? { ...i, ...p } : i)) });
   const L = langOf(account, c), T = translator(L);
@@ -27,12 +28,12 @@ export function Factuur() {
         <div className="row" style={{ gap: 8, flexWrap: 'wrap' }}>
           <span className={`tag inv-${st.cls}`}>{st.label}</span>
           {inv.via || (account.books && !inv.sentAt)
-            ? <span className="muted" style={{ fontSize: 13 }}>{inv.via ? `Verstuurd via ${inv.via}` : `Gaat naar de klant via ${account.books!.name}`}</span>
-            : <a className="btn small" href={invoiceMail(account, c, inv)} onClick={() => !inv.sentAt && set({ sentAt: Date.now() })}>Mailen naar klant</a>}
-          <button className="btn small" onClick={() => window.print()}>Afdrukken / PDF</button>
+            ? <span className="muted" style={{ fontSize: 13 }}>{inv.via ? tx('Verstuurd via {via}', { via: inv.via }) : tx('Gaat naar de klant via {name}', { name: account.books!.name })}</span>
+            : <a className="btn small" href={invoiceMail(account, c, inv)} onClick={() => !inv.sentAt && set({ sentAt: Date.now() })}>{tx('Mailen naar klant')}</a>}
+          <button className="btn small" onClick={() => window.print()}>{tx('Afdrukken / PDF')}</button>
           {!inv.paidAt
-            ? <button className="btn small primary" onClick={() => set({ paidAt: Date.now() })}>Betaald</button>
-            : <button className="btn small" onClick={() => set({ paidAt: undefined })}>Toch niet betaald</button>}
+            ? <button className="btn small primary" onClick={() => set({ paidAt: Date.now() })}>{tx('Betaald')}</button>
+            : <button className="btn small" onClick={() => set({ paidAt: undefined })}>{tx('Toch niet betaald')}</button>}
         </div>
       </div>
       <article className="sheet">
@@ -75,11 +76,11 @@ export function Factuur() {
           <div>{account.iban
             ? T('Graag te betalen voor {d} op rekening {i}, met mededeling {m}.', { d: fmt(inv.due), i: account.iban, m: account.country === 'BE' ? ogm(inv.nr) : inv.nr })
             : T('Graag te betalen voor {d}, met mededeling {m}.', { d: fmt(inv.due), m: account.country === 'BE' ? ogm(inv.nr) : inv.nr })}</div>
-          {!account.iban && <div className="sheet-small no-print">Vul uw rekeningnummer in bij Instellingen, dan staat het op elke factuur.</div>}
+          {!account.iban && <div className="sheet-small no-print">{tx('Vul uw rekeningnummer in bij Instellingen, dan staat het op elke factuur.')}</div>}
         </div>
         {c.country === 'BE' && inv.vat === 6 && <p className="sheet-small">{T('Btw-tarief 6%: renovatie van een privéwoning ouder dan 10 jaar, zoals bevestigd door de klant bij de handtekening.')}</p>}
       </article>
-      <div className="no-print"><Link to={`/klant/${c.id}/offerte`} className="btn small">Terug naar de offerte</Link></div>
+      <div className="no-print"><Link to={`/klant/${c.id}/offerte`} className="btn small">{tx('Terug naar de offerte')}</Link></div>
     </>
   );
 }

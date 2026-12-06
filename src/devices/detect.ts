@@ -4,6 +4,7 @@ import { parseLaserValue } from './registry';
 import type { Measurement } from './types';
 import type { LaserSession } from './ble/session';
 import { learnedFor } from './ble/learn';
+import { t } from '../lib/ui';
 
 /**
  * Laser herkennen zodra hij aanstaat.
@@ -163,7 +164,7 @@ async function watchKnownBluetooth() {
 
 /** Eenmalig koppelen: toont de lijst met Bluetooth-toestellen in de buurt en verbindt rechtstreeks. */
 export async function pairBluetoothLaser(): Promise<KnownLaser> {
-  if (!Capacitor.isNativePlatform() && !bt()) throw new Error('Op dit toestel koppelt u de laser via de Bluetooth-instellingen van de tablet (toetsenbordmodus).');
+  if (!Capacitor.isNativePlatform() && !bt()) throw new Error(t('Op dit toestel koppelt u de laser via de Bluetooth-instellingen van de tablet (toetsenbordmodus).'));
   await connectDirect();
   return useLaser.getState().laser!;
 }
@@ -180,7 +181,7 @@ export const currentSession = () => session;
  * Zonder deviceId toont de tablet eerst de lijst met toestellen in de buurt.
  */
 export async function connectDirect(deviceId?: string, name?: string): Promise<LaserSession> {
-  if (connecting) throw new Error('Even geduld, de laser wordt al verbonden.');
+  if (connecting) throw new Error(t('Even geduld, de laser wordt al verbonden.'));
   connecting = true;
   try {
     const { chooseLaser, connectLaser } = await import('./ble/link');
@@ -213,12 +214,12 @@ export async function connectDirect(deviceId?: string, name?: string): Promise<L
 /** Foutmeldingen van Bluetooth in gewone taal. */
 export function dutchBleError(e: unknown): string {
   const m = String((e as Error)?.message ?? e);
-  if (/not available|not supported|unsupported/i.test(m)) return 'Deze browser kan geen Bluetooth gebruiken. In de AYB-app op de tablet werkt het wel.';
-  if (/cancel|NotFoundError|no device selected/i.test(m)) return 'Geen laser gekozen. Zet de laser aan en probeer opnieuw.';
-  if (/disabled|powered off|not enabled|turned off/i.test(m)) return 'Zet Bluetooth aan op de tablet.';
-  if (/permission|denied|unauthori/i.test(m)) return 'AYB mag Bluetooth nog niet gebruiken. Geef toestemming in de instellingen van de tablet.';
-  if (/timeout|timed out/i.test(m)) return 'Kon niet verbinden. Staat de laser aan en ligt hij dichtbij?';
-  return m || 'Verbinden lukte niet.';
+  if (/not available|not supported|unsupported/i.test(m)) return t('Deze browser kan geen Bluetooth gebruiken. In de AYB-app op de tablet werkt het wel.');
+  if (/cancel|NotFoundError|no device selected/i.test(m)) return t('Geen laser gekozen. Zet de laser aan en probeer opnieuw.');
+  if (/disabled|powered off|not enabled|turned off/i.test(m)) return t('Zet Bluetooth aan op de tablet.');
+  if (/permission|denied|unauthori/i.test(m)) return t('AYB mag Bluetooth nog niet gebruiken. Geef toestemming in de instellingen van de tablet.');
+  if (/timeout|timed out/i.test(m)) return t('Kon niet verbinden. Staat de laser aan en ligt hij dichtbij?');
+  return m || t('Verbinden lukte niet.');
 }
 
 export async function disconnectDirect() {

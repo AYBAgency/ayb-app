@@ -6,8 +6,10 @@ import { DeviceStep } from '../components/DeviceStep';
 import { payDays } from '../lib/invoice';
 import { crewsOf } from '../lib/planning';
 import { LANGS, type Lang } from '../lib/i18n';
+import { LangPicker } from '../components/LangPicker';
 import { call, cloudOn, owner } from '../sync/cloud';
 import { BooksCard } from '../components/BooksCard';
+import { t, uiLang } from '../lib/ui';
 
 export function Instellingen() {
   const account = useStore((s) => s.account)!;
@@ -26,50 +28,54 @@ export function Instellingen() {
   return (
     <section className="panel settings">
       <div>
-        <div className="lbl">Instellingen</div>
-        <h1>Bedrijf, prijzen en <em>facturatie</em></h1>
-        <p className="muted" style={{ margin: '8px 0 0', maxWidth: 640 }}>Dit stelt u één keer in. Elke offerte rekent ermee: de prijs van uw leverancier plus uw percentages, en uw arbeidsprijzen. Uw leveranciers kiest u onder <Link to="/leveranciers">Leveranciers</Link>.</p>
+        <div className="lbl">{t('Instellingen')}</div>
+        <h1>{t('Bedrijf, prijzen en')}{' '}<em>{t('facturatie')}</em></h1>
+        <p className="muted" style={{ margin: '8px 0 0', maxWidth: 640 }}>{t('Dit stelt u één keer in. Elke offerte rekent ermee: de prijs van uw leverancier plus uw percentages, en uw arbeidsprijzen. Uw leveranciers kiest u onder')}{' '}<Link to="/leveranciers">{t('Leveranciers')}</Link>.</p>
       </div>
 
-      <div className="lbl">Uw bedrijf</div>
+      <div className="lbl">{t('Uw bedrijf')}</div>
       <div className="grid2">
-        <label className="field"><span>Bedrijfsnaam</span><input className="input" value={account.company} onChange={txt('company')} /></label>
-        <label className="field"><span>{account.country === 'BE' ? 'Btw-nummer' : 'Btw- of KvK-nummer'}</span><input className="input" value={account.vat} onChange={txt('vat')} placeholder={account.country === 'BE' ? 'BE 0123.456.789' : 'NL123456789B01'} /></label>
-        <label className="field"><span>Straat en nummer</span><input className="input" value={account.street ?? ''} onChange={txt('street')} /></label>
+        <label className="field"><span>{t('Bedrijfsnaam')}</span><input className="input" value={account.company} onChange={txt('company')} /></label>
+        <label className="field"><span>{account.country === 'BE' ? t('Btw-nummer') : t('Btw- of KvK-nummer')}</span><input className="input" value={account.vat} onChange={txt('vat')} placeholder={account.country === 'BE' ? t('BE 0123.456.789') : t('NL123456789B01')} /></label>
+        <label className="field"><span>{t('Straat en nummer')}</span><input className="input" value={account.street ?? ''} onChange={txt('street')} /></label>
         <div className="grid2" style={{ gridTemplateColumns: '120px 1fr' }}>
-          <label className="field"><span>Postcode</span><input className="input" value={account.postcode ?? ''} onChange={txt('postcode')} /></label>
-          <label className="field"><span>Gemeente</span><input className="input" value={account.city ?? ''} onChange={txt('city')} /></label>
+          <label className="field"><span>{t('Postcode')}</span><input className="input" value={account.postcode ?? ''} onChange={txt('postcode')} /></label>
+          <label className="field"><span>{t('Gemeente')}</span><input className="input" value={account.city ?? ''} onChange={txt('city')} /></label>
         </div>
-        <label className="field"><span>E-mail</span><input className="input" type="email" value={account.email} onChange={txt('email')} /></label>
-        <label className="field"><span>Telefoon</span><input className="input" type="tel" value={account.phone} onChange={txt('phone')} /></label>
+        <label className="field"><span>{t('E-mail')}</span><input className="input" type="email" value={account.email} onChange={txt('email')} /></label>
+        <label className="field"><span>{t('Telefoon')}</span><input className="input" type="tel" value={account.phone} onChange={txt('phone')} /></label>
       </div>
 
-      <div className="lbl">Leg uw dienst uit</div>
-      <label className="field"><span>Deze tekst staat op elke offerte, zodat de klant weet wie u bent en wat u doet.</span>
+      <div className="lbl">{t('Leg uw dienst uit')}</div>
+      <label className="field"><span>{t('Deze tekst staat op elke offerte, zodat de klant weet wie u bent en wat u doet.')}</span>
         <textarea className="input" value={account.service} onChange={txt('service')} placeholder={trade.serviceExample} /></label>
 
-      <div className="lbl">Taal voor uw klanten</div>
+      <div className="lbl">{t('Taal van de app')}</div>
+      <LangPicker />
+      <p className="muted" style={{ margin: '-8px 0 0', fontSize: 13 }}>{t('Alle schermen, knoppen en de spraakherkenning bij het meten volgen deze taal. Uw ploeg kiest zelf de taal op zijn eigen toestel.')}</p>
+
+      <div className="lbl">{t('Taal voor uw klanten')}</div>
       <div className="seg" style={{ justifySelf: 'start', flexWrap: 'wrap' }}>
-        {(Object.keys(LANGS) as Lang[]).map((l) => <button key={l} className={(account.lang ?? 'nl') === l ? 'on' : ''} onClick={() => set({ lang: l })}>{LANGS[l]}</button>)}
+        {(Object.keys(LANGS) as Lang[]).map((l) => <button key={l} className={(account.lang ?? uiLang()) === l ? 'on' : ''} onClick={() => set({ lang: l })}>{LANGS[l]}</button>)}
       </div>
-      <p className="muted" style={{ margin: '-8px 0 0', fontSize: 13 }}>Offertes, facturen, mails, sms en de klantenpagina komen in deze taal. Per klant kiest u een andere taal bovenaan de offerte, of de klant kiest zelf op zijn pagina. Uw eigen tekst hierboven en wat u zelf typt, vertaalt AYB niet.</p>
+      <p className="muted" style={{ margin: '-8px 0 0', fontSize: 13 }}>{t('Offertes, facturen, mails, sms en de klantenpagina komen in deze taal. Per klant kiest u een andere taal bovenaan de offerte, of de klant kiest zelf op zijn pagina. Uw eigen tekst hierboven en wat u zelf typt, vertaalt AYB niet.')}</p>
 
-      <div className="lbl">Uw percentages</div>
-      <p className="muted" style={{ margin: '-8px 0 0' }}>De prijs voor de klant is de prijs van uw leverancier plus deze percentages. De klant ziet nooit uw leveranciers of percentages.</p>
+      <div className="lbl">{t('Uw percentages')}</div>
+      <p className="muted" style={{ margin: '-8px 0 0' }}>{t('De prijs voor de klant is de prijs van uw leverancier plus deze percentages. De klant ziet nooit uw leveranciers of percentages.')}</p>
       <div className="grid3">
-        <label className="field"><span>Marge op materiaal (%)</span><input className="input mono" type="number" value={account.marginMaterial} onChange={num('marginMaterial')} /></label>
-        <label className="field"><span>Opslag op arbeidsprijzen (%)</span><input className="input mono" type="number" value={account.marginLabour} onChange={num('marginLabour')} /></label>
-        <label className="field"><span>Vaste verplaatsing per werf (€)</span><input className="input mono" type="number" value={account.travel} onChange={num('travel')} /></label>
+        <label className="field"><span>{t('Marge op materiaal (%)')}</span><input className="input mono" type="number" value={account.marginMaterial} onChange={num('marginMaterial')} /></label>
+        <label className="field"><span>{t('Opslag op arbeidsprijzen (%)')}</span><input className="input mono" type="number" value={account.marginLabour} onChange={num('marginLabour')} /></label>
+        <label className="field"><span>{t('Vaste verplaatsing per werf (€)')}</span><input className="input mono" type="number" value={account.travel} onChange={num('travel')} /></label>
       </div>
-      <p className="muted" style={{ margin: 0, fontSize: 13 }}>Voorbeeld: materiaal van {euro(1000)} bij uw leverancier komt op de offerte als {euro(1000 * (1 + account.marginMaterial / 100))}.</p>
+      <p className="muted" style={{ margin: 0, fontSize: 13 }}>{t('Voorbeeld: materiaal van {v} bij uw leverancier komt op de offerte als {v2}.', { v: euro(1000), v2: euro(1000 * (1 + account.marginMaterial / 100)) })}</p>
 
-      <div className="lbl">Uw arbeidsprijzen voor {trade.name.toLowerCase()}</div>
+      <div className="lbl">{t('Uw arbeidsprijzen voor {v}', { v: trade.name.toLowerCase() })}</div>
       <div className="seg" style={{ justifySelf: 'start' }}>
-        <button className={account.labourMode === 'stuk' ? 'on' : ''} onClick={() => set({ labourMode: 'stuk' })}>Prijs per eenheid</button>
-        <button className={account.labourMode === 'uur' ? 'on' : ''} onClick={() => set({ labourMode: 'uur' })}>Uurloon</button>
+        <button className={account.labourMode === 'stuk' ? 'on' : ''} onClick={() => set({ labourMode: 'stuk' })}>{t('Prijs per eenheid')}</button>
+        <button className={account.labourMode === 'uur' ? 'on' : ''} onClick={() => set({ labourMode: 'uur' })}>{t('Uurloon')}</button>
       </div>
       <div>
-        <div className="rate" style={{ borderTop: '1px solid var(--line)' }}><span>Uurloon</span><input className="input mono" type="number" value={account.hourly} onChange={num('hourly')} /><span className="muted">€ / uur</span></div>
+        <div className="rate" style={{ borderTop: '1px solid var(--line)' }}><span>{t('Uurloon')}</span><input className="input mono" type="number" value={account.hourly} onChange={num('hourly')} /><span className="muted">{t('€ / uur')}</span></div>
         {account.labourMode === 'stuk' && account.rates.map((r, i) => (
           <div className="rate" key={r.id}>
             <span>{r.label}</span>
@@ -78,42 +84,42 @@ export function Instellingen() {
           </div>))}
       </div>
 
-      <div className="lbl">Facturatie</div>
-      <p className="muted" style={{ margin: '-8px 0 0' }}>Na de handtekening maakt AYB meteen de voorschotfactuur. Als de werf af is, maakt u met één tik de eindfactuur.</p>
+      <div className="lbl">{t('Facturatie')}</div>
+      <p className="muted" style={{ margin: '-8px 0 0' }}>{t('Na de handtekening maakt AYB meteen de voorschotfactuur. Als de werf af is, maakt u met één tik de eindfactuur.')}</p>
       <div className="grid3">
-        <label className="field"><span>Voorschot bij handtekening (%)</span><input className="input mono" type="number" value={account.deposit} onChange={num('deposit')} /></label>
-        <label className="field"><span>Betaaltermijn (dagen)</span><input className="input mono" type="number" value={payDays(account)} onChange={num('paymentDays')} /></label>
-        <label className="field"><span>Rekeningnummer (IBAN)</span><input className="input mono" value={account.iban ?? ''} onChange={txt('iban')} placeholder={account.country === 'BE' ? 'BE00 0000 0000 0000' : 'NL00 BANK 0000 0000 00'} /></label>
+        <label className="field"><span>{t('Voorschot bij handtekening (%)')}</span><input className="input mono" type="number" value={account.deposit} onChange={num('deposit')} /></label>
+        <label className="field"><span>{t('Betaaltermijn (dagen)')}</span><input className="input mono" type="number" value={payDays(account)} onChange={num('paymentDays')} /></label>
+        <label className="field"><span>{t('Rekeningnummer (IBAN)')}</span><input className="input mono" value={account.iban ?? ''} onChange={txt('iban')} placeholder={account.country === 'BE' ? t('BE00 0000 0000 0000') : t('NL00 BANK 0000 0000 00')} /></label>
       </div>
       {account.books
-        ? <p className="muted" style={{ margin: 0, fontSize: 13 }}>Facturen en herinneringen vertrekken uit {account.books.name}. De herinneringen stelt u daar in.</p>
-        : <p className="muted" style={{ margin: 0, fontSize: 13 }}>Herinneringen voor late betalingen stelt u in onder <Link to="/betalingen">Betalingen</Link>.</p>}
+        ? <p className="muted" style={{ margin: 0, fontSize: 13 }}>{t('Facturen en herinneringen vertrekken uit {name}. De herinneringen stelt u daar in.', { name: account.books.name })}</p>
+        : <p className="muted" style={{ margin: 0, fontSize: 13 }}>{t('Herinneringen voor late betalingen stelt u in onder')}{' '}<Link to="/betalingen">{t('Betalingen')}</Link>.</p>}
       <BooksCard />
 
-      <div className="lbl">Planning en opvolging</div>
+      <div className="lbl">{t('Planning en opvolging')}</div>
       <div className="grid3">
-        <label className="field"><span>Levertijd: werkdagen na de handtekening</span><input className="input mono" type="number" min={0} value={account.leadDays ?? 10} onChange={(e) => set({ leadDays: +e.target.value })} /></label>
-        <label className="field"><span>Loonkost per uur (€, voor uren en winst)</span><input className="input mono" type="number" min={0} value={account.costHour ?? 42} onChange={(e) => set({ costHour: +e.target.value })} /></label>
-        <label className="field"><span>Nazorg: bellen na (maanden)</span><input className="input mono" type="number" min={1} value={account.aftercareMonths ?? 12} onChange={(e) => set({ aftercareMonths: +e.target.value })} /></label>
+        <label className="field"><span>{t('Levertijd: werkdagen na de handtekening')}</span><input className="input mono" type="number" min={0} value={account.leadDays ?? 10} onChange={(e) => set({ leadDays: +e.target.value })} /></label>
+        <label className="field"><span>{t('Loonkost per uur (€, voor uren en winst)')}</span><input className="input mono" type="number" min={0} value={account.costHour ?? 42} onChange={(e) => set({ costHour: +e.target.value })} /></label>
+        <label className="field"><span>{t('Nazorg: bellen na (maanden)')}</span><input className="input mono" type="number" min={1} value={account.aftercareMonths ?? 12} onChange={(e) => set({ aftercareMonths: +e.target.value })} /></label>
       </div>
-      <div className="lbl">Ploegen</div>
+      <div className="lbl">{t('Ploegen')}</div>
       <div style={{ display: 'grid', gap: 8 }}>
         {crewsOf(account).map((c, i, all) => (
           <div key={c.id} className="row" style={{ gap: 8 }}>
             <input className="input" style={{ maxWidth: 160 }} value={c.name} onChange={(e) => set({ crews: all.map((x, j) => (j === i ? { ...x, name: e.target.value } : x)) })} />
-            <input className="input" placeholder="Wie zit in deze ploeg?" value={c.members} onChange={(e) => set({ crews: all.map((x, j) => (j === i ? { ...x, members: e.target.value } : x)) })} />
-            {all.length > 1 && <button className="x" title="Verwijderen" onClick={() => set({ crews: all.filter((_, j) => j !== i) })}>✕</button>}
+            <input className="input" placeholder={t('Wie zit in deze ploeg?')} value={c.members} onChange={(e) => set({ crews: all.map((x, j) => (j === i ? { ...x, members: e.target.value } : x)) })} />
+            {all.length > 1 && <button className="x" title={t('Verwijderen')} onClick={() => set({ crews: all.filter((_, j) => j !== i) })}>✕</button>}
           </div>))}
-        <button className="btn small" style={{ justifySelf: 'start' }} onClick={() => { const all = crewsOf(account); set({ crews: [...all, { id: crypto.randomUUID(), name: `Ploeg ${all.length + 1}`, members: '' }] }); }}>Ploeg toevoegen</button>
+        <button className="btn small" style={{ justifySelf: 'start' }} onClick={() => { const all = crewsOf(account); set({ crews: [...all, { id: crypto.randomUUID(), name: t('Ploeg {v}', { v: all.length + 1 }), members: '' }] }); }}>{t('Ploeg toevoegen')}</button>
       </div>
 
       {cloudOn && owner.get() && <CrewPins />}
 
-      <div className="lbl">Meettoestellen</div>
+      <div className="lbl">{t('Meettoestellen')}</div>
       {devices
         ? <DeviceStep trade={trade} value={account.deviceId} onChange={(id) => set({ deviceId: id })} />
-        : <button className="btn" style={{ justifySelf: 'start' }} onClick={() => setDevices(true)}>Toestellen kiezen en verbinden</button>}
-      {saved && <div className="toast">Opgeslagen</div>}
+        : <button className="btn" style={{ justifySelf: 'start' }} onClick={() => setDevices(true)}>{t('Toestellen kiezen en verbinden')}</button>}
+      {saved && <div className="toast">{t('Opgeslagen')}</div>}
     </section>
   );
 }
@@ -127,20 +133,20 @@ function CrewPins() {
   const [msg, setMsg] = useState('');
   useEffect(() => { call<{ withPin: string[] }>('/crews', { token: sess.token }).then((r) => setHas(r.withPin), () => setHas([])); }, [sess.token]);
   const save = async () => {
-    try { const r = await call<{ withPin: string[] }>('/crews', { method: 'PUT', body: { crews: Object.entries(pins).map(([id, pin]) => ({ id, pin })) }, token: sess.token }); setHas(r.withPin); setPins({}); setMsg('Pincodes bewaard.'); }
+    try { const r = await call<{ withPin: string[] }>('/crews', { method: 'PUT', body: { crews: Object.entries(pins).map(([id, pin]) => ({ id, pin })) }, token: sess.token }); setHas(r.withPin); setPins({}); setMsg(t('Pincodes bewaard.')); }
     catch (e) { setMsg((e as Error).message); }
   };
   return (
     <div className="card" style={{ display: 'grid', gap: 10 }}>
-      <div className="lbl" style={{ margin: 0 }}>Aanmelden voor de ploeg</div>
-      <p className="muted" style={{ margin: 0, fontSize: 13 }}>Elke ploeg installeert de AYB-app, tikt op "Ik werk in een ploeg" en vult de bedrijfscode <b className="mono" style={{ color: 'var(--accent)' }}>{sess.code}</b> en de pincode van de ploeg in. De ploeg ziet alleen haar eigen werven, zonder prijzen.</p>
+      <div className="lbl" style={{ margin: 0 }}>{t('Aanmelden voor de ploeg')}</div>
+      <p className="muted" style={{ margin: 0, fontSize: 13 }}>{t('Elke ploeg installeert de AYB-app, tikt op "Ik werk in een ploeg" en vult de bedrijfscode')}{' '}<b className="mono" style={{ color: 'var(--accent)' }}>{sess.code}</b>{' '}{t('en de pincode van de ploeg in. De ploeg ziet alleen haar eigen werven, zonder prijzen.')}</p>
       {crewsOf(account).map((c) => (
         <div key={c.id} className="row" style={{ gap: 8, flexWrap: 'wrap' }}>
           <span style={{ minWidth: 120 }}>{c.name}</span>
-          <input className="input mono" style={{ maxWidth: 140 }} inputMode="numeric" placeholder={has?.includes(c.id) ? '•••• (ingesteld)' : 'Nieuwe pincode'} value={pins[c.id] ?? ''} onChange={(e) => setPins({ ...pins, [c.id]: e.target.value.replace(/\D/g, '').slice(0, 8) })} />
-          {has?.includes(c.id) && <span className="tag st-getekend">Pincode ingesteld</span>}
+          <input className="input mono" style={{ maxWidth: 140 }} inputMode="numeric" placeholder={has?.includes(c.id) ? t('•••• (ingesteld)') : t('Nieuwe pincode')} value={pins[c.id] ?? ''} onChange={(e) => setPins({ ...pins, [c.id]: e.target.value.replace(/\D/g, '').slice(0, 8) })} />
+          {has?.includes(c.id) && <span className="tag st-getekend">{t('Pincode ingesteld')}</span>}
         </div>))}
-      <div className="row" style={{ gap: 10 }}><button className="btn small primary" disabled={!Object.values(pins).some((p) => p.length >= 4)} onClick={save}>Pincodes bewaren</button>{msg && <span className="muted">{msg}</span>}</div>
+      <div className="row" style={{ gap: 10 }}><button className="btn small primary" disabled={!Object.values(pins).some((p) => p.length >= 4)} onClick={save}>{t('Pincodes bewaren')}</button>{msg && <span className="muted">{msg}</span>}</div>
     </div>
   );
 }

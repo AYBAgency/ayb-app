@@ -4,8 +4,9 @@ import { useStore, euro } from '../store';
 import { totals } from '../lib/quote';
 import { tradeById } from '../data/trades';
 import { fmtDate, quoteLines } from '../lib/stats';
+import { t as tx } from '../lib/ui';
 
-const FILTERS = [['alle', 'Alle'], ['open', 'Verstuurd'], ['getekend', 'Getekend']] as const;
+const FILTERS = [['alle', tx('Alle')], ['open', tx('Verstuurd')], ['getekend', tx('Getekend')]] as const;
 
 export function Offertes() {
   const account = useStore((s) => s.account)!;
@@ -19,21 +20,21 @@ export function Offertes() {
   return (
     <section className="panel">
       <div>
-        <div className="lbl">Offertes</div>
-        <h1>Uw <em>offertes</em></h1>
-        <p className="muted" style={{ margin: '8px 0 0' }}>Elke offerte die u bij een klant maakte. Tik erop om ze te openen, te laten tekenen of te printen.</p>
+        <div className="lbl">{tx('Offertes')}</div>
+        <h1>{tx('Uw')}{' '}<em>{tx('offertes')}</em></h1>
+        <p className="muted" style={{ margin: '8px 0 0' }}>{tx('Elke offerte die u bij een klant maakte. Tik erop om ze te openen, te laten tekenen of te printen.')}</p>
       </div>
       <div className="chips">{FILTERS.map(([k, l]) => (
         <button key={k} className={'chip pill' + (f === k ? ' on' : '')} onClick={() => setF(k)}>{l} · {count(k)}</button>))}</div>
       {shown.length === 0
-        ? <div className="empty">{rows.length ? 'Geen offertes in deze lijst.' : 'Nog geen offertes. Meet bij een klant en kies samen de wensen.'}</div>
+        ? <div className="empty">{rows.length ? tx('Geen offertes in deze lijst.') : tx('Nog geen offertes. Meet bij een klant en kies samen de wensen.')}</div>
         : <div className="rl">{shown.map(({ c, q, t, st }) => (
             <Link key={c.id} to={`/klant/${c.id}/offerte`} className="rr">
-              <div><b>{c.name}</b><small>OF-{q.nr}</small></div>
+              <div><b>{c.name}</b><small>{tx('OF-{nr}', { nr: q.nr })}</small></div>
               <div className="hm">{c.address}, {c.postcode} {c.city}<small>{trade.name}</small></div>
               <div className="hm">{fmtDate(q.createdAt)}</div>
               <div className="num">{euro(t.incl)}</div>
-              <span className={`tag st-${st}`}>{st === 'getekend' ? 'Getekend' : 'Verstuurd'}</span>
+              <span className={`tag st-${st}`}>{st === 'getekend' ? tx('Getekend') : tx('Verstuurd')}</span>
             </Link>))}</div>}
     </section>
   );

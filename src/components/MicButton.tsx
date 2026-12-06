@@ -1,12 +1,13 @@
 import { useEffect, useRef, useState } from 'react';
 import { canDictate, dictate, micMuted, onDictationReady, setMicMuted, type Dictation } from '../lib/speech';
+import { t as tx } from '../lib/ui';
 
 /**
  * Microfoon. Tik, spreek, en de tekst komt binnen via onText.
  * Met `auto` luistert hij vanzelf zolang het scherm open is (bij het meten),
  * tot de vakman hem uitzet. Dat onthoudt de app.
  */
-export function MicButton({ onText, onPartial, label = 'Inspreken', small, auto }: {
+export function MicButton({ onText, onPartial, label = tx('Inspreken'), small, auto }: {
   onText: (text: string) => void; onPartial?: (text: string) => void; label?: string; small?: boolean; auto?: boolean;
 }) {
   const [readyTick, ready] = useState(0);
@@ -32,7 +33,7 @@ export function MicButton({ onText, onPartial, label = 'Inspreken', small, auto 
         cur.current = null;
         if (!alive.current) return;
         setOn(false);
-        if (e === 'geweigerd') { keep.current = false; setErr('Geen toegang tot de microfoon. Zet die aan in de instellingen van de tablet, onder AYB.'); return; }
+        if (e === 'geweigerd') { keep.current = false; setErr(tx('Geen toegang tot de microfoon. Zet die aan in de instellingen van de tablet, onder AYB.')); return; }
         if (e && e !== 'mislukt') { keep.current = false; return; }
         if (e && ++fails.current >= 2) { keep.current = false; return; } // bv. eerst een tik nodig
         if (keep.current) setTimeout(() => { if (alive.current && keep.current) start(); }, e ? 1500 : 250);
@@ -60,8 +61,8 @@ export function MicButton({ onText, onPartial, label = 'Inspreken', small, auto 
     return (
       <span className="mic-wrap">
         <button type="button" className={'btn mic' + (small ? ' small' : '') + (on ? ' on' : '')} onClick={click} aria-label={label}>
-          {on ? <span className="mic-live"><i className="mic-dot" />Luistert · tik om uit te zetten</span>
-            : muted ? '🔇 Microfoon uit · tik om aan te zetten' : `🎤 ${label}`}
+          {on ? <span className="mic-live"><i className="mic-dot" />{tx('Luistert · tik om uit te zetten')}</span>
+            : muted ? tx('🔇 Microfoon uit · tik om aan te zetten') : `🎤 ${label}`}
         </button>
         {err && <span className="mic-err">{err}</span>}
       </span>
@@ -72,7 +73,7 @@ export function MicButton({ onText, onPartial, label = 'Inspreken', small, auto 
   return (
     <span className="mic-wrap">
       <button type="button" className={'btn mic' + (small ? ' small' : '') + (on ? ' on' : '')} onClick={click} aria-label={label} title={label}>
-        {on ? 'Luistert… tik om te stoppen' : `🎤 ${label}`}
+        {on ? tx('Luistert… tik om te stoppen') : `🎤 ${label}`}
       </button>
       {err && <span className="mic-err">{err}</span>}
     </span>

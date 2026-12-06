@@ -3,6 +3,7 @@ import { euro } from './format';
 import { totals, type QuoteLine } from './quote';
 import { extraTotal, extrasExcl, signedExtras } from './werf';
 import { dateL, langOf, translator } from './i18n';
+import { t as tx } from './ui';
 
 export type InvoiceKind = 'voorschot' | 'eind';
 export interface Invoice {
@@ -62,17 +63,17 @@ export function finalInvoice(account: Account, customers: Customer[], c: Custome
 
 export interface InvoiceState { label: string; cls: 'ok' | 'wait' | 'late' | 'bad'; daysLate: number; next?: { step: number; label: string } }
 export function invoiceState(account: Account, inv: Invoice, now = Date.now()): InvoiceState {
-  if (inv.paidAt) return { label: 'Betaald', cls: 'ok', daysLate: 0 };
+  if (inv.paidAt) return { label: tx('Betaald'), cls: 'ok', daysLate: 0 };
   const late = Math.floor((now - inv.due) / DAY);
-  if (late <= 0) return { label: 'Nog niet vervallen', cls: 'wait', daysLate: 0 };
+  if (late <= 0) return { label: tx('Nog niet vervallen'), cls: 'wait', daysLate: 0 };
   const steps = reminderDays(account);
   const sent = inv.reminders.length;
   const due = steps.filter((d) => late >= d).length; // hoeveel stappen al aan de beurt zijn
-  const names = ['1e herinnering', '2e herinnering', 'Aanmaning'];
-  const label = sent ? names[sent - 1] : 'Te laat';
+  const names = [tx('1e herinnering'), tx('2e herinnering'), tx('Aanmaning')];
+  const label = sent ? names[sent - 1] : tx('Te laat');
   // volgende stap pas als ze aan de beurt is, en niet vlak na de vorige herinnering
   const gapOk = sent === 0 || now - inv.reminders[sent - 1] >= (steps[sent] - steps[sent - 1]) * DAY;
-  const next = sent < 3 && due > sent && gapOk ? { step: sent, label: `${names[sent]} sturen` } : undefined;
+  const next = sent < 3 && due > sent && gapOk ? { step: sent, label: tx('{v} sturen', { v: names[sent] }) } : undefined;
   return { label, cls: sent >= 3 ? 'bad' : 'late', daysLate: late, next };
 }
 

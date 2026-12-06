@@ -11,7 +11,8 @@ import {
 } from '../lib/survey';
 import { PlanSvg } from '../components/PlanSvg';
 import { MicButton } from '../components/MicButton';
-import { spokenMeters, spokenDegrees } from '../lib/speech';
+import { spokenMeters, spokenDegrees, normalizeSpoken, DEG, SAY } from '../lib/speech';
+import { t as tx } from '../lib/ui';
 
 export function Meten() {
   const { id } = useParams();
@@ -20,7 +21,7 @@ export function Meten() {
   const customer = useStore((s) => s.customers.find((c) => c.id === id));
   const updateCustomer = useStore((s) => s.updateCustomer);
   const trade = tradeById(account.trade)!;
-  if (!customer) return <div className="empty">Klant niet gevonden. <Link to="/klanten">Terug naar klanten</Link></div>;
+  if (!customer) return <div className="empty">{tx('Klant niet gevonden.')}{' '}<Link to="/klanten">{tx('Terug naar klanten')}</Link></div>;
 
   const survey = customer.survey ?? emptySurvey();
   const save = (s: Survey) => updateCustomer(customer.id, {
@@ -32,14 +33,14 @@ export function Meten() {
     <>
       <div className="row" style={{ justifyContent: 'space-between', flexWrap: 'wrap' }}>
         <div>
-          <div className="eyebrow">Meten · {customer.name}</div>
+          <div className="eyebrow">{tx('Meten · {name}', { name: customer.name })}</div>
           <h1>{customer.address}</h1>
           <span className="muted">{customer.postcode} {customer.city}</span>
         </div>
         <div className="row" style={{ gap: 8 }}>
-          <Link className="btn small" to={`/klant/${customer.id}`}>Luchtfoto</Link>
+          <Link className="btn small" to={`/klant/${customer.id}`}>{tx('Luchtfoto')}</Link>
           {customer.survey && (customer.survey.rooms.some((r) => r.walls.length) || customer.survey.roof.length > 0) &&
-            <Link className="btn small primary" to={`/klant/${customer.id}/wensen`}>Wensen van de klant</Link>}
+            <Link className="btn small primary" to={`/klant/${customer.id}/wensen`}>{tx('Wensen van de klant')}</Link>}
         </div>
       </div>
       {trade.module === '3d-dak'
@@ -75,10 +76,10 @@ function LaserButton({ simulate, busy }: { simulate?: () => void; busy: boolean 
   if (!simulate && s?.canTrigger) {
     // De laser kan vanaf de tablet meten (Leica, Bosch): de maat komt binnen zoals bij de knop op de laser.
     const go = async () => { setWaiting(true); try { await s.measure(15000); } catch { /* knop op de laser werkt ook */ } finally { setWaiting(false); } };
-    return <button className="btn small" disabled={waiting} onClick={go}>{waiting ? 'Meten…' : 'Meet vanaf tablet'}</button>;
+    return <button className="btn small" disabled={waiting} onClick={go}>{waiting ? tx('Meten…') : tx('Meet vanaf tablet')}</button>;
   }
-  if (!simulate) return <span className="muted" style={{ fontSize: 12 }}>Druk op de meetknop van uw laser, typ de maat of spreek ze in.</span>;
-  return <button className="btn small" disabled={busy} onClick={simulate}>{busy ? 'Meten…' : 'Meet met testlaser'}</button>;
+  if (!simulate) return <span className="muted" style={{ fontSize: 12 }}>{tx('Druk op de meetknop van uw laser, typ de maat of spreek ze in.')}</span>;
+  return <button className="btn small" disabled={busy} onClick={simulate}>{busy ? tx('Meten…') : tx('Meet met testlaser')}</button>;
 }
 
 /* ---------------------------- Plattegrond ---------------------------- */
@@ -95,7 +96,7 @@ function PlanMeten({ survey, save, defaultArea, customer }: { survey: Survey; sa
   const setRoom = (r: Room) => save({ ...survey, rooms: survey.rooms.map((x) => (x.id === r.id ? r : x)) });
   const newRoom = () => {
     const n = survey.rooms.length + 1;
-    const r: Room = { id: uid(), name: defaultArea === 'tuin' ? `Tuin ${n}` : defaultArea === 'buiten' ? `Gevel ${n}` : `Ruimte ${n}`, area: defaultArea, height: defaultArea === 'binnen' ? 2.5 : 0, walls: [], closed: false, openings: [] };
+    const r: Room = { id: uid(), name: defaultArea === 'tuin' ? tx('Tuin {n}', { n }) : defaultArea === 'buiten' ? tx('Gevel {n}', { n }) : tx('Ruimte {n}', { n }), area: defaultArea, height: defaultArea === 'binnen' ? 2.5 : 0, walls: [], closed: false, openings: [] };
     save({ ...survey, rooms: [...survey.rooms, r] });
     setRoomId(r.id);
   };
@@ -105,7 +106,7 @@ function PlanMeten({ survey, save, defaultArea, customer }: { survey: Survey; sa
     if (!room || room.closed) return;
     setRoom({ ...room, walls: [...room.walls, { id: uid(), length: meters, turn }] });
     setLen('');
-    toast(`Muur ${room.walls.length + 1}: ${fmtM(meters, 3)} m`);
+    toast(tx('Muur {v}: {v2} m', { v: room.walls.length + 1, v2: fmtM(meters, 3) }));
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [room, turn, survey]);
 
@@ -120,19 +121,19 @@ function PlanMeten({ survey, save, defaultArea, customer }: { survey: Survey; sa
     if (!room) return;
     const low = t.toLowerCase();
     if (opening) {
-      const f = /vanaf|hoek/.test(low) ? 'offset' : /breed/.test(low) ? 'width' : /hoog/.test(low) ? 'height' : opening.field;
-      const v = spokenMeters(t.replace(/hoogte|breedte|vanaf|hoek/gi, ''));
-      if (v == null) { toast(`Niet verstaan: "${t}"`); return; }
+      const f = SAY.offset.test(low) ? 'offset' : SAY.width.test(low) ? 'width' : SAY.height.test(low) ? 'height' : opening.field;
+      const v = spokenMeters(t.replace(SAY.words, ''));
+      if (v == null) { toast(tx('Niet verstaan: "{t}"', { t })); return; }
       const order = ['offset', 'width', 'height'] as const;
       const next = order[Math.min(order.indexOf(f) + 1, 2)];
       setOpening({ ...opening, [f]: fmtM(v, 3), field: next });
       return;
     }
-    if (/sluit/.test(low) && room.walls.length >= 2) { setRoom(closeRoom(room)); toast('Ruimte gesloten'); return; }
-    if (/links/.test(low)) setTurn(-90); else if (/rechts/.test(low)) setTurn(90);
+    if (SAY.close.test(low) && room.walls.length >= 2) { setRoom(closeRoom(room)); toast(tx('Ruimte gesloten')); return; }
+    if (SAY.left.test(low)) setTurn(-90); else if (SAY.right.test(low)) setTurn(90);
     const v = spokenMeters(t);
     if (v != null) addWall(v);
-    else if (!/links|rechts/.test(low)) toast(`Niet verstaan: "${t}"`);
+    else if (!SAY.left.test(low) && !SAY.right.test(low)) toast(tx('Niet verstaan: "{t}"', { t }));
   };
 
   const pending = parseMeters(len);
@@ -141,8 +142,8 @@ function PlanMeten({ survey, save, defaultArea, customer }: { survey: Survey; sa
   if (!room) {
     return (
       <div className="empty" style={{ display: 'grid', gap: 14, justifyItems: 'center' }}>
-        <span>Nog niets gemeten bij {customer.name}.</span>
-        <button className="btn primary" onClick={newRoom}>Eerste {defaultArea === 'tuin' ? 'tuin' : defaultArea === 'buiten' ? 'gevel' : 'ruimte'} meten</button>
+        <span>{tx('Nog niets gemeten bij {name}.', { name: customer.name })}</span>
+        <button className="btn primary" onClick={newRoom}>{tx('Eerste {v} meten', { v: defaultArea === 'tuin' ? tx('tuin') : defaultArea === 'buiten' ? tx('gevel') : tx('ruimte') })}</button>
       </div>
     );
   }
@@ -161,57 +162,55 @@ function PlanMeten({ survey, save, defaultArea, customer }: { survey: Survey; sa
       <div className="plan-wrap">
         <div className="tabs">
           {survey.rooms.map((r) => <button key={r.id} className={r.id === room.id ? 'on' : ''} onClick={() => setRoomId(r.id)}>{r.name}</button>)}
-          <button onClick={newRoom}>+ Nieuw</button>
+          <button onClick={newRoom}>{tx('+ Nieuw')}</button>
         </div>
         {room.walls.length === 0 && !pending
-          ? <div className="plan-empty">Begin in een hoek. Meet de eerste muur, draai mee met de klok en meet de volgende.</div>
+          ? <div className="plan-empty">{tx('Begin in een hoek. Meet de eerste muur, draai mee met de klok en meet de volgende.')}</div>
           : <PlanSvg room={room} activeWall={room.walls[room.walls.length - 1]?.id} pending={pending} />}
         <div className="stats" style={{ gridTemplateColumns: 'repeat(3, 1fr)' }}>
-          <div><span className="muted">Vloer</span><b>{room.closed ? `${fmtM(floorArea(room))} m²` : '—'}</b></div>
-          <div><span className="muted">Omtrek</span><b>{fmtM(perimeter(room))} m</b></div>
-          <div><span className="muted">Wanden</span><b>{room.height ? `${fmtM(wallArea(room))} m²` : '—'}</b></div>
+          <div><span className="muted">{tx('Vloer')}</span><b>{room.closed ? `${fmtM(floorArea(room))} m²` : '—'}</b></div>
+          <div><span className="muted">{tx('Omtrek')}</span><b>{fmtM(perimeter(room))} m</b></div>
+          <div><span className="muted">{tx('Wanden')}</span><b>{room.height ? `${fmtM(wallArea(room))} m²` : '—'}</b></div>
         </div>
       </div>
 
       <div className="werf-panel">
         <div className="row" style={{ gap: 8 }}>
           <input className="input" value={room.name} onChange={(e) => setRoom({ ...room, name: e.target.value })} />
-          <label className="field" style={{ width: 110 }}><span>Hoogte (m)</span>
+          <label className="field" style={{ width: 110 }}><span>{tx('Hoogte (m)')}</span>
             <input className="input mono" inputMode="decimal" defaultValue={room.height ? fmtM(room.height) : ''} key={room.id + 'h'}
               onBlur={(e) => setRoom({ ...room, height: parseMeters(e.target.value) ?? 0 })} /></label>
         </div>
 
         {!room.closed && !opening && (
           <div className="field">
-            <span>Muur {room.walls.length + 1}</span>
+            <span>{tx('Muur {v}', { v: room.walls.length + 1 })}</span>
             <div className="addr" style={{ gridTemplateColumns: '1fr auto' }}>
               <input className="input mono big" inputMode="decimal" placeholder="0,000" value={len} autoFocus
                 onChange={(e) => setLen(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && submit()} />
-              <button className="btn primary" disabled={!pending} onClick={submit}>Toevoegen</button>
+              <button className="btn primary" disabled={!pending} onClick={submit}>{tx('Toevoegen')}</button>
             </div>
             <div className="row" style={{ justifyContent: 'space-between', flexWrap: 'wrap', gap: 8 }}>
               <div className="seg">
-                <button className={turn === 90 ? 'on' : ''} onClick={() => setTurn(90)}>Daarna rechtsaf</button>
-                <button className={turn === -90 ? 'on' : ''} onClick={() => setTurn(-90)}>Linksaf</button>
+                <button className={turn === 90 ? 'on' : ''} onClick={() => setTurn(90)}>{tx('Daarna rechtsaf')}</button>
+                <button className={turn === -90 ? 'on' : ''} onClick={() => setTurn(-90)}>{tx('Linksaf')}</button>
               </div>
               <LaserButton simulate={laser.simulate} busy={laser.busy} />
             </div>
-            <MicButton auto onText={voice} onPartial={setHeard} label="Maat inspreken" />
-            <span className="muted" style={{ fontSize: 12 }}>{heard ? `"${heard}"` : 'Spreek gewoon: "vier meter twintig", "linksaf" of "ruimte sluiten".'}</span>
+            <MicButton auto onText={voice} onPartial={setHeard} label={tx('Maat inspreken')} />
+            <span className="muted" style={{ fontSize: 12 }}>{heard ? `"${heard}"` : tx('Spreek gewoon: "vier meter twintig", "linksaf" of "ruimte sluiten".')}</span>
           </div>
         )}
 
         {!room.closed && room.walls.length >= 2 && !opening && (
-          <button className="btn" onClick={() => setRoom(closeRoom(room))}>
-            Ruimte sluiten{gap && gap > 0.02 ? ` (laatste muur ${fmtM(gap)} m berekend)` : ''}
-          </button>
+          <button className="btn" onClick={() => setRoom(closeRoom(room))}>{tx('Ruimte sluiten{v}', { v: gap && gap > 0.02 ? tx(' (laatste muur {v} m berekend)', { v: fmtM(gap) }) : '' })}</button>
         )}
 
         {room.walls.length > 0 && !opening && (
           <div className="list walls">
             {room.walls.map((w, i) => (
               <div key={w.id}>
-                <span>Muur {i + 1}{w.auto && <span className="muted"> · berekend</span>}</span>
+                <span>{tx('Muur')}{' '}{i + 1}{w.auto && <span className="muted">{' '}{tx('· berekend')}</span>}</span>
                 <span className="row" style={{ gap: 8 }}>
                   <b className="mono">{fmtM(w.length, 3)} m</b>
                   {i === room.walls.length - 1 && !room.closed && <button className="x" onClick={() => setRoom({ ...room, walls: room.walls.slice(0, -1), openings: room.openings.filter((o) => o.wallId !== w.id) })}>✕</button>}
@@ -222,43 +221,43 @@ function PlanMeten({ survey, save, defaultArea, customer }: { survey: Survey; sa
         )}
 
         {room.closed && (
-          <button className="btn small" onClick={() => setRoom({ ...room, closed: false, walls: room.walls.filter((w) => !w.auto) })}>Ruimte terug openen</button>
+          <button className="btn small" onClick={() => setRoom({ ...room, closed: false, walls: room.walls.filter((w) => !w.auto) })}>{tx('Ruimte terug openen')}</button>
         )}
 
         {room.walls.length > 0 && (opening ? (
           <div className="card" style={{ display: 'grid', gap: 12, padding: 16 }}>
             <div className="seg">
-              <button className={opening.kind === 'raam' ? 'on' : ''} onClick={() => setOpening({ ...opening, kind: 'raam' })}>Raam</button>
-              <button className={opening.kind === 'deur' ? 'on' : ''} onClick={() => setOpening({ ...opening, kind: 'deur' })}>Deur</button>
+              <button className={opening.kind === 'raam' ? 'on' : ''} onClick={() => setOpening({ ...opening, kind: 'raam' })}>{tx('Raam')}</button>
+              <button className={opening.kind === 'deur' ? 'on' : ''} onClick={() => setOpening({ ...opening, kind: 'deur' })}>{tx('Deur')}</button>
             </div>
-            <label className="field"><span>In muur</span>
+            <label className="field"><span>{tx('In muur')}</span>
               <select className="input" value={opening.wallId} onChange={(e) => setOpening({ ...opening, wallId: e.target.value })}>
-                {room.walls.map((w, i) => <option key={w.id} value={w.id}>Muur {i + 1} ({fmtM(w.length)} m)</option>)}
+                {room.walls.map((w, i) => <option key={w.id} value={w.id}>{tx('Muur {v} ({v2} m)', { v: i + 1, v2: fmtM(w.length) })}</option>)}
               </select></label>
             <div className="grid3" style={{ gap: 8 }}>
               {(['offset', 'width', 'height'] as const).map((f) => (
-                <label key={f} className="field"><span>{f === 'offset' ? 'Vanaf hoek' : f === 'width' ? 'Breedte' : 'Hoogte'}</span>
+                <label key={f} className="field"><span>{f === 'offset' ? tx('Vanaf hoek') : f === 'width' ? tx('Breedte') : tx('Hoogte')}</span>
                   <input className={'input mono' + (opening.field === f ? ' active' : '')} inputMode="decimal" value={opening[f]}
                     onFocus={() => setOpening({ ...opening, field: f })} onChange={(e) => setOpening({ ...opening, [f]: e.target.value })} /></label>
               ))}
             </div>
-            <MicButton auto onText={voice} onPartial={setHeard} small label="Maat inspreken" />
+            <MicButton auto onText={voice} onPartial={setHeard} small label={tx('Maat inspreken')} />
             {heard && <span className="muted" style={{ fontSize: 12 }}>"{heard}"</span>}
             <div className="row" style={{ justifyContent: 'space-between' }}>
               <LaserButton simulate={laser.simulate} busy={laser.busy} />
               <div className="row" style={{ gap: 8 }}>
-                <button className="btn small" onClick={() => setOpening(null)}>Annuleren</button>
-                <button className="btn small primary" disabled={!parseMeters(opening.width)} onClick={saveOpening}>Bewaren</button>
+                <button className="btn small" onClick={() => setOpening(null)}>{tx('Annuleren')}</button>
+                <button className="btn small primary" disabled={!parseMeters(opening.width)} onClick={saveOpening}>{tx('Bewaren')}</button>
               </div>
             </div>
           </div>
         ) : (
           <div style={{ display: 'grid', gap: 8 }}>
-            <button className="btn small" onClick={() => setOpening({ kind: 'raam', wallId: room.walls[room.walls.length - 1].id, offset: '', width: '', height: '', field: 'width' })}>+ Raam of deur</button>
+            <button className="btn small" onClick={() => setOpening({ kind: 'raam', wallId: room.walls[room.walls.length - 1].id, offset: '', width: '', height: '', field: 'width' })}>{tx('+ Raam of deur')}</button>
             {room.openings.length > 0 && (
               <div className="list walls">{room.openings.map((o) => (
                 <div key={o.id}>
-                  <span>{o.kind === 'raam' ? 'Raam' : 'Deur'} · muur {room.walls.findIndex((w) => w.id === o.wallId) + 1}</span>
+                  <span>{tx('{v} · muur {v2}', { v: o.kind === 'raam' ? tx('Raam') : tx('Deur'), v2: room.walls.findIndex((w) => w.id === o.wallId) + 1 })}</span>
                   <span className="row" style={{ gap: 8 }}><b className="mono">{fmtM(o.width)} × {fmtM(o.height)}</b>
                     <button className="x" onClick={() => setRoom({ ...room, openings: room.openings.filter((x) => x.id !== o.id) })}>✕</button></span>
                 </div>
@@ -275,11 +274,11 @@ function PlanMeten({ survey, save, defaultArea, customer }: { survey: Survey; sa
 /* ---------------------------- Dak ---------------------------- */
 
 const COVERINGS: { id: Covering; label: string }[] = [
-  { id: 'pannen', label: 'Pannen' }, { id: 'leien', label: 'Leien' }, { id: 'plat', label: 'Plat dak' }, { id: 'zink', label: 'Zink' },
+  { id: 'pannen', label: tx('Pannen') }, { id: 'leien', label: tx('Leien') }, { id: 'plat', label: tx('Plat dak') }, { id: 'zink', label: tx('Zink') },
 ];
 
 function DakMeten({ survey, save }: { survey: Survey; save: (s: Survey) => void }) {
-  const blank = { name: `Dakvlak ${survey.roof.length + 1}`, width: '', length: '', slope: '35', covering: 'pannen' as Covering };
+  const blank = { name: tx('Dakvlak {v}', { v: survey.roof.length + 1 }), width: '', length: '', slope: '35', covering: 'pannen' as Covering };
   const [form, setForm] = useState(blank);
   const [field, setField] = useState<'width' | 'length'>('width');
   const laser = useLaserInput((m) => {
@@ -294,7 +293,7 @@ function DakMeten({ survey, save }: { survey: Survey; save: (s: Survey) => void 
     if (!w || !l) return;
     const f: RoofFace = { id: uid(), name: form.name, width: w, length: l, slope: isFinite(s) ? s : 0, covering: form.covering };
     save({ ...survey, roof: [...survey.roof, f] });
-    setForm({ ...blank, name: `Dakvlak ${survey.roof.length + 2}`, slope: form.slope, covering: form.covering });
+    setForm({ ...blank, name: tx('Dakvlak {v}', { v: survey.roof.length + 2 }), slope: form.slope, covering: form.covering });
     setField('width');
   };
   /** Inspreken: "breedte acht meter twintig", "lengte vijf meter", "35 graden", "leien", "toevoegen". Zonder woord vooraan vult het het actieve vak. */
@@ -302,29 +301,29 @@ function DakMeten({ survey, save }: { survey: Survey; save: (s: Survey) => void 
     setHeard('');
     const low = t.toLowerCase();
     let f = { ...form };
-    let target: 'width' | 'length' | null = /breed/.test(low) ? 'width' : /lengte|lang/.test(low) ? 'length' : null;
+    let target: 'width' | 'length' | null = SAY.width.test(low) ? 'width' : SAY.length.test(low) ? 'length' : null;
     const deg = spokenDegrees(t);
     if (deg != null && deg <= 70) f.slope = String(deg);
-    const cov = COVERINGS.find((c) => low.includes(c.id === 'plat' ? 'plat' : c.id === 'pannen' ? 'pan' : c.id === 'leien' ? 'lei' : 'zink'));
+    const cov = COVERINGS.find((c) => SAY.covering[c.id]?.test(low));
     if (cov) f.covering = cov.id;
-    const rest = deg != null ? low.replace(/\S+\s*(graden|°)/, '') : low;
-    const v = spokenMeters(rest.replace(/breedte|lengte|lang/g, ''));
+    const rest = deg != null ? normalizeSpoken(low).replace(DEG, '') : low;
+    const v = spokenMeters(rest.replace(SAY.words, ''));
     if (v != null) {
       target ??= field;
       f = { ...f, [target]: fmtM(v, 3) };
       if (target === 'width') setField('length');
     }
-    const said = [v != null && `${target === 'width' ? 'breedte' : 'lengte'} ${fmtM(v!, 3)} m`, deg != null && `${deg}°`, cov && cov.label.toLowerCase()].filter(Boolean).join(', ');
-    setNote(said ? `Verstaan: ${said}` : /toevoeg|klaar|volgende/.test(low) ? '' : `Niet verstaan: "${t}"`);
+    const said = [v != null && `${target === 'width' ? tx('breedte') : tx('lengte')} ${fmtM(v!, 3)} m`, deg != null && `${deg}°`, cov && cov.label.toLowerCase()].filter(Boolean).join(', ');
+    setNote(said ? tx('Verstaan: {said}', { said }) : SAY.add.test(low) ? '' : tx('Niet verstaan: "{t}"', { t }));
     setForm(f);
-    if (/toevoeg|klaar|volgende/.test(low)) {
+    if (SAY.add.test(low)) {
       const fw = parseMeters(f.width), fl = parseMeters(f.length);
       if (fw && fl) {
         const face: RoofFace = { id: uid(), name: f.name, width: fw, length: fl, slope: Number(f.slope) || 0, covering: f.covering };
         save({ ...survey, roof: [...survey.roof, face] });
-        setForm({ ...blank, name: `Dakvlak ${survey.roof.length + 2}`, slope: f.slope, covering: f.covering });
+        setForm({ ...blank, name: tx('Dakvlak {v}', { v: survey.roof.length + 2 }), slope: f.slope, covering: f.covering });
         setField('width');
-        setNote(`${f.name} toegevoegd`);
+        setNote(tx('{name} toegevoegd', { name: f.name }));
       }
     }
   };
@@ -341,7 +340,7 @@ function DakMeten({ survey, save }: { survey: Survey; save: (s: Survey) => void 
     <div className="meten">
       <div className="plan-wrap">
         {faces.length === 0
-          ? <div className="plan-empty">Meet elk dakvlak: de breedte langs de goot en de lengte van goot tot nok.</div>
+          ? <div className="plan-empty">{tx('Meet elk dakvlak: de breedte langs de goot en de lengte van goot tot nok.')}</div>
           : (
             <svg className="plan" viewBox={`-1 -1.5 ${totalW + faces.length * 0.6 + 2} ${maxL + 3.5}`}>
               {faces.map((f) => {
@@ -363,34 +362,34 @@ function DakMeten({ survey, save }: { survey: Survey; save: (s: Survey) => void 
             </svg>
           )}
         <div className="stats" style={{ gridTemplateColumns: 'repeat(3, 1fr)' }}>
-          <div><span className="muted">Dakoppervlakte</span><b>{fmtM(total)} m²</b></div>
-          <div><span className="muted">Dakvlakken</span><b>{survey.roof.length}</b></div>
-          <div><span className="muted">Goot</span><b>{fmtM(goot)} m</b></div>
+          <div><span className="muted">{tx('Dakoppervlakte')}</span><b>{fmtM(total)} m²</b></div>
+          <div><span className="muted">{tx('Dakvlakken')}</span><b>{survey.roof.length}</b></div>
+          <div><span className="muted">{tx('Goot')}</span><b>{fmtM(goot)} m</b></div>
         </div>
       </div>
 
       <div className="werf-panel">
         <input className="input" value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} />
         <div className="grid2" style={{ gap: 10 }}>
-          <label className="field"><span>Breedte (langs goot)</span>
+          <label className="field"><span>{tx('Breedte (langs goot)')}</span>
             <input className={'input mono big' + (field === 'width' ? ' active' : '')} inputMode="decimal" placeholder="0,000" value={form.width}
               onFocus={() => setField('width')} onChange={(e) => setForm({ ...form, width: e.target.value })} /></label>
-          <label className="field"><span>Lengte (goot tot nok)</span>
+          <label className="field"><span>{tx('Lengte (goot tot nok)')}</span>
             <input className={'input mono big' + (field === 'length' ? ' active' : '')} inputMode="decimal" placeholder="0,000" value={form.length}
               onFocus={() => setField('length')} onChange={(e) => setForm({ ...form, length: e.target.value })}
               onKeyDown={(e) => e.key === 'Enter' && !laser.justMeasured() && add()} /></label>
         </div>
-        <label className="field"><span>Hellingshoek: {form.slope}°</span>
+        <label className="field"><span>{tx('Hellingshoek: {slope}°', { slope: form.slope })}</span>
           <input type="range" min={0} max={70} value={form.slope} onChange={(e) => setForm({ ...form, slope: e.target.value })} style={{ accentColor: 'var(--accent)' }} /></label>
         <div className="seg" style={{ flexWrap: 'wrap' }}>
           {COVERINGS.map((c) => <button key={c.id} className={form.covering === c.id ? 'on' : ''} onClick={() => setForm({ ...form, covering: c.id })}>{c.label}</button>)}
         </div>
         <div className="row" style={{ justifyContent: 'space-between', flexWrap: 'wrap', gap: 8 }}>
           <LaserButton simulate={laser.simulate} busy={laser.busy} />
-          <button className="btn primary" disabled={!w || !l} onClick={add}>Dakvlak toevoegen</button>
+          <button className="btn primary" disabled={!w || !l} onClick={add}>{tx('Dakvlak toevoegen')}</button>
         </div>
-        <MicButton auto onText={voice} onPartial={setHeard} label="Maten inspreken" />
-        <span className="muted" style={{ fontSize: 12 }}>{heard ? `"${heard}"` : note || 'Spreek gewoon: "breedte acht meter twintig", "lengte vijf meter", "35 graden, leien" en daarna "toevoegen".'}</span>
+        <MicButton auto onText={voice} onPartial={setHeard} label={tx('Maten inspreken')} />
+        <span className="muted" style={{ fontSize: 12 }}>{heard ? `"${heard}"` : note || tx('Spreek gewoon: "breedte acht meter twintig", "lengte vijf meter", "35 graden, leien" en daarna "toevoegen".')}</span>
         {survey.roof.length > 0 && (
           <div className="list walls">{survey.roof.map((f) => (
             <div key={f.id}>

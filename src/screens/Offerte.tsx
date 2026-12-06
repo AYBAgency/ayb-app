@@ -8,9 +8,10 @@ import { fmtM } from '../lib/survey';
 import { SignaturePad } from '../components/SignaturePad';
 import { QuoteExtras } from '../components/QuoteExtras';
 import { ClientLink } from '../components/ClientLink';
-import { dateL, LANGS, langOf, term, translator, unit, type Lang } from '../lib/i18n';
+import { dateL, LANGS, LOCALE, langOf, term, translator, unit, type Lang } from '../lib/i18n';
 import { calcDefaults, premie } from '../lib/premies';
 import { signQuote, finalInvoice, invoiceMail, KIND_LABEL } from '../lib/invoice';
+import { t as tx, uiLocale } from '../lib/ui';
 
 export function Offerte() {
   const { id } = useParams();
@@ -24,7 +25,7 @@ export function Offerte() {
   const [agree, setAgree] = useState(false);
   const [mail, setMail] = useState(customer?.email ?? '');
   const [gsm, setGsm] = useState(customer?.phone ?? '');
-  if (!customer?.quote) return <div className="empty">Nog geen offerte. <Link to={`/klant/${id}/wensen`}>Wensen kiezen</Link></div>;
+  if (!customer?.quote) return <div className="empty">{tx('Nog geen offerte.')}{' '}<Link to={`/klant/${id}/wensen`}>{tx('Wensen kiezen')}</Link></div>;
 
   const quote = customer.quote;
   const signed = !!quote.signedAt;
@@ -45,25 +46,25 @@ export function Offerte() {
     <>
       <div className="row no-print" style={{ justifyContent: 'space-between', flexWrap: 'wrap' }}>
         <div>
-          <div className="eyebrow">Offerte {quote.nr}</div>
+          <div className="eyebrow">{tx('Offerte {nr}', { nr: quote.nr })}</div>
           <h1>{customer.name}</h1>
         </div>
         <div className="row" style={{ gap: 8, flexWrap: 'wrap' }}>
-          <select className="input sm" value={L} onChange={(e) => update(customer.id, { lang: e.target.value as Lang })} title="Taal van de offerte">
+          <select className="input sm" value={L} onChange={(e) => update(customer.id, { lang: e.target.value as Lang })} title={tx('Taal van de offerte')}>
             {(Object.keys(LANGS) as Lang[]).map((l) => <option key={l} value={l}>{LANGS[l]}</option>)}
           </select>
-          {!signed && <Link className="btn small" to={`/klant/${customer.id}/wensen`}>Wensen aanpassen</Link>}
+          {!signed && <Link className="btn small" to={`/klant/${customer.id}/wensen`}>{tx('Wensen aanpassen')}</Link>}
           <ClientLink account={account} c={customer} />
-          <button className="btn small" onClick={() => window.print()}>Afdrukken / PDF</button>
-          {!signed && <button className="btn small primary" disabled={!lines.length} onClick={() => setSigning(true)}>Laten tekenen</button>}
+          <button className="btn small" onClick={() => window.print()}>{tx('Afdrukken / PDF')}</button>
+          {!signed && <button className="btn small primary" disabled={!lines.length} onClick={() => setSigning(true)}>{tx('Laten tekenen')}</button>}
         </div>
       </div>
 
       {signed && (
         <div className="card no-print" style={{ borderColor: 'var(--ok)', display: 'grid', gap: 12 }}>
-          <span className="eyebrow" style={{ color: 'var(--ok)' }}>Getekend op {new Date(quote.signedAt!).toLocaleString('nl-BE', { dateStyle: 'long', timeStyle: 'short' })}</span>
+          <span className="eyebrow" style={{ color: 'var(--ok)' }}>{tx('Getekend op {v}', { v: new Date(quote.signedAt!).toLocaleString(uiLocale(), { dateStyle: 'long', timeStyle: 'short' }) })}</span>
           <div className="grid3">
-            <div><b>Facturen</b>
+            <div><b>{tx('Facturen')}</b>
               <div style={{ display: 'grid', gap: 6, marginTop: 6 }}>
                 {(customer.invoices ?? []).map((i) => (
                   <Link key={i.nr} className="btn small" to={`/factuur/${customer.id}/${i.nr}`}>{KIND_LABEL[i.kind]} {i.nr} · {euro(i.incl)}</Link>))}
@@ -71,20 +72,20 @@ export function Offerte() {
                   <button className="btn small primary" onClick={() => {
                     const inv = finalInvoice(account, customers, customer);
                     update(customer.id, { invoices: [...(customer.invoices ?? []), inv] });
-                  }}>Werf is af: eindfactuur maken</button>)}
+                  }}>{tx('Werf is af: eindfactuur maken')}</button>)}
               </div></div>
-            <div><b>Bestelling leverancier</b>
+            <div><b>{tx('Bestelling leverancier')}</b>
               <div style={{ display: 'grid', gap: 6, marginTop: 6 }}>{orders(account, customer, lines).map((o) => (
-                <a key={o.key} className="btn small" href={o.href}>Mail bestelling{o.name ? ` aan ${o.name}` : ''} ({o.count})</a>))}</div></div>
-            <div><b>Klant</b><div className="muted">{customer.email || 'geen e-mail'}{customer.phone ? ` · ${customer.phone}` : ''}</div>
-              {(customer.invoices ?? [])[0] && account.books && <span className="muted" style={{ fontSize: 13, marginTop: 6 }}>Voorschotfactuur gaat via {account.books.name}</span>}
-              {(customer.invoices ?? [])[0] && !account.books && <a className="btn small" style={{ marginTop: 6 }} href={invoiceMail(account, customer, customer.invoices![0])}>Voorschotfactuur mailen</a>}
+                <a key={o.key} className="btn small" href={o.href}>{tx('Mail bestelling{v} ({count})', { v: o.name ? tx(' aan {name}', { name: o.name }) : '', count: o.count })}</a>))}</div></div>
+            <div><b>{tx('Klant')}</b><div className="muted">{customer.email || tx('geen e-mail')}{customer.phone ? ` · ${customer.phone}` : ''}</div>
+              {(customer.invoices ?? [])[0] && account.books && <span className="muted" style={{ fontSize: 13, marginTop: 6 }}>{tx('Voorschotfactuur gaat via {name}', { name: account.books.name })}</span>}
+              {(customer.invoices ?? [])[0] && !account.books && <a className="btn small" style={{ marginTop: 6 }} href={invoiceMail(account, customer, customer.invoices![0])}>{tx('Voorschotfactuur mailen')}</a>}
               <div className="row" style={{ gap: 6, marginTop: 6, flexWrap: 'wrap' }}>
-                <Link className="btn small" to={`/meerwerk?klant=${customer.id}`}>Meerwerk{(customer.extras ?? []).length ? ` (${customer.extras!.length})` : ''}</Link>
-                <Link className="btn small" to={`/portaal/${customer.id}`}>Klantenpagina</Link>
+                <Link className="btn small" to={`/meerwerk?klant=${customer.id}`}>{tx('Meerwerk{v}', { v: (customer.extras ?? []).length ? ` (${customer.extras!.length})` : '' })}</Link>
+                <Link className="btn small" to={`/portaal/${customer.id}`}>{tx('Klantenpagina')}</Link>
               </div></div>
           </div>
-          <span className="muted" style={{ fontSize: 12 }}>Mails openen in uw mailprogramma, klaar om te versturen. Een factuur printen of als PDF bewaren doet u op de factuur zelf.</span>
+          <span className="muted" style={{ fontSize: 12 }}>{tx('Mails openen in uw mailprogramma, klaar om te versturen. Een factuur printen of als PDF bewaren doet u op de factuur zelf.')}</span>
         </div>
       )}
 
@@ -125,7 +126,7 @@ export function Offerte() {
                 <td className="n"><b>{euro(l.qty * (l.material + l.labour))}</b></td>
               </tr>
             ))}
-            {!lines.length && <tr><td colSpan={5} className="muted">Nog geen keuzes gemaakt.</td></tr>}
+            {!lines.length && <tr><td colSpan={5} className="muted">{tx('Nog geen keuzes gemaakt.')}</td></tr>}
           </tbody>
         </table>
 
@@ -149,10 +150,10 @@ export function Offerte() {
           <div>
             <div className="sheet-label">{T('Akkoord klant')}</div>
             {signed
-              ? <><img src={quote.signature} alt="Handtekening" className="sig-img" /><div>{quote.signerName} · {new Date(quote.signedAt!).toLocaleDateString('nl-BE')}</div></>
+              ? <><img src={quote.signature} alt={tx('Handtekening')} className="sig-img" /><div>{quote.signerName} · {new Date(quote.signedAt!).toLocaleDateString(LOCALE[L])}</div></>
               : <div className="sig-line" />}
           </div>
-          {lines.some((l) => l.example) && <div className="sheet-small no-print">Let op: sommige prijzen zijn nog voorbeeldprijzen. Koppel ze bij Leveranciers.</div>}
+          {lines.some((l) => l.example) && <div className="sheet-small no-print">{tx('Let op: sommige prijzen zijn nog voorbeeldprijzen. Koppel ze bij Leveranciers.')}</div>}
         </footer>
       </article>
       <QuoteExtras account={account} customer={customer} lines={lines} incl={t.incl} />
@@ -160,21 +161,21 @@ export function Offerte() {
       {signing && (
         <div className="modal" onClick={(e) => e.target === e.currentTarget && setSigning(false)}>
           <div className="modal-box">
-            <div className="eyebrow">Offerte {quote.nr} · {euro(t.incl)} incl. btw</div>
+            <div className="eyebrow">{T('Offerte')} {quote.nr} · {euro(t.incl)} {T('incl. btw')}</div>
             <h2>{T('Handtekening voor akkoord')}</h2>
-            <SignaturePad onChange={setSig} />
-            <input className="input" placeholder="Naam van de klant" value={signer} onChange={(e) => setSigner(e.target.value)} />
+            <SignaturePad onChange={setSig} lang={L} />
+            <input className="input" placeholder={T('Naam')} value={signer} onChange={(e) => setSigner(e.target.value)} />
             <div className="grid2">
-              <input className="input" type="email" placeholder="E-mail klant (voor de factuur)" value={mail} onChange={(e) => setMail(e.target.value)} />
-              <input className="input" type="tel" placeholder="Gsm klant (voor de startdatum)" value={gsm} onChange={(e) => setGsm(e.target.value)} />
+              <input className="input" type="email" placeholder={tx('E-mail klant (voor de factuur)')} value={mail} onChange={(e) => setMail(e.target.value)} />
+              <input className="input" type="tel" placeholder={tx('Gsm klant (voor de startdatum)')} value={gsm} onChange={(e) => setGsm(e.target.value)} />
             </div>
             <label className="row" style={{ gap: 10, alignItems: 'flex-start', fontSize: 14 }}>
               <input type="checkbox" checked={agree} onChange={(e) => setAgree(e.target.checked)} style={{ width: 22, height: 22, accentColor: 'var(--accent)' }} />
               <span>{T('Ik ga akkoord met deze offerte en de algemene voorwaarden, en met een voorschot van {p}% ({b}).', { p: account.deposit, b: euro(t.deposit) })}</span>
             </label>
             <div className="row" style={{ justifyContent: 'flex-end', gap: 8 }}>
-              <button className="btn" onClick={() => setSigning(false)}>Annuleren</button>
-              <button className="btn primary" disabled={!sig || !signer.trim() || !agree} onClick={sign}>Ondertekenen</button>
+              <button className="btn" onClick={() => setSigning(false)}>{T('Annuleren')}</button>
+              <button className="btn primary" disabled={!sig || !signer.trim() || !agree} onClick={sign}>{T('Ondertekenen')}</button>
             </div>
           </div>
         </div>
@@ -190,12 +191,12 @@ function orders(account: Account, customer: Customer, lines: QuoteLine[]) {
   for (const l of mat) { const k = l.supplierId ?? ''; bySupplier.set(k, [...(bySupplier.get(k) ?? []), l]); }
   return [...bySupplier.entries()].map(([sid, ls]) => {
     const s = account.suppliers?.find((x) => x.id === sid);
-    const subject = `Bestelling ${account.company} – werf ${customer.address}, ${customer.city} (offerte ${customer.quote!.nr})`;
+    const subject = tx('Bestelling {company} – werf {address}, {city} (offerte {nr})', { company: account.company, address: customer.address, city: customer.city, nr: customer.quote!.nr });
     const body = [
-      `Beste${s ? ` ${s.name}` : ''},`, '', 'Graag bestel ik het volgende:', '',
-      ...ls.map((l) => `- ${l.unit === 'stuk' ? l.qty : l.qty.toFixed(2).replace('.', ',')} ${l.unit}  ${l.label}${l.articleCode ? `  (art. ${l.articleCode})` : ''}`),
-      '', `Leveradres: ${customer.address}, ${customer.postcode} ${customer.city}`, 'Graag een bevestiging met de levertermijn.', '',
-      'Met vriendelijke groeten,', account.name, account.company, account.phone ?? '',
+      tx('Beste{v},', { v: s ? ` ${s.name}` : '' }), '', tx('Graag bestel ik het volgende:'), '',
+      ...ls.map((l) => `- ${l.unit === 'stuk' ? l.qty : l.qty.toFixed(2).replace('.', ',')} ${l.unit}  ${l.label}${l.articleCode ? tx('  (art. {articleCode})', { articleCode: l.articleCode }) : ''}`),
+      '', tx('Leveradres: {address}, {postcode} {city}', { address: customer.address, postcode: customer.postcode, city: customer.city }), tx('Graag een bevestiging met de levertermijn.'), '',
+      tx('Met vriendelijke groeten,'), account.name, account.company, account.phone ?? '',
     ].join('\n');
     return { key: sid || 'geen', name: s?.name, count: ls.length, href: `mailto:${s?.email ?? ''}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}` };
   });

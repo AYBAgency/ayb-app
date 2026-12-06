@@ -2,6 +2,7 @@ import type { Account, Customer } from '../store';
 import { euro } from './format';
 import { buildLines } from './quote';
 import { langOf, translator } from './i18n';
+import { t as tx } from './ui';
 
 /** Meerwerk: extra werk tijdens de werf, apart getekend door de klant. */
 export interface Extra {
@@ -35,7 +36,7 @@ export interface Report { id: string; at: number; crewId: string; kind: ReportKi
 /** Aanvraag van de klant om iets te veranderen na de handtekening. */
 export interface Change { id: string; at: number; wishes: Record<string, string>; note: string; extraId?: string; declinedAt?: number }
 
-export const REPORT_LABEL: Record<ReportKind, string> = { probleem: 'Probleem', vertraging: 'Vertraging', materiaal: 'Materiaal', meerwerk: 'Meerwerk', info: 'Info' };
+export const REPORT_LABEL: Record<ReportKind, string> = { probleem: tx('Probleem'), vertraging: tx('Vertraging'), materiaal: tx('Materiaal'), meerwerk: tx('Meerwerk'), info: tx('Info') };
 
 const r2 = (n: number) => Math.round(n * 100) / 100;
 export const extraTotal = (e: Extra) => r2(e.qty * e.price);

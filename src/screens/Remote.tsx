@@ -4,6 +4,7 @@ import { applyEvent, type Ev } from '../sync/events';
 import { call, crewQueue, crewSess, flushCrew, owner, ApiError } from '../sync/cloud';
 import { PortaalView } from './Portaal';
 import { PloegView } from './Ploeg';
+import { t } from '../lib/ui';
 
 /* ======================= klant: via zijn eigen link ======================= */
 export function PublicPortal({ token }: { token: string }) {
@@ -16,8 +17,8 @@ export function PublicPortal({ token }: { token: string }) {
     setData({ account: data.account, customer: applyEvent({ account: data.account, customers: [data.customer] }, ev).customers[0] });
     try { setData(await call(`/public/${token}/event`, { body: ev })); } catch (e) { setErr((e as Error).message); }
   };
-  if (err && !data) return <Simple title="Uw werf" text={err} />;
-  if (!data) return <Simple title="Even geduld" text="Uw gegevens worden geladen…" />;
+  if (err && !data) return <Simple title={t('Uw werf')} text={err} />;
+  if (!data) return <Simple title={t('Even geduld')} text={t('Uw gegevens worden geladen…')} />;
   return <>{err && <div className="toast">{err}</div>}<PortaalView account={data.account} c={data.customer} send={send} remote /></>;
 }
 
@@ -43,8 +44,8 @@ export function CrewApp({ onLogout }: { onLogout: () => void }) {
     crewQueue.push(ev); flushCrew(s.token).then((left) => setOffline(left > 0));
   };
   const logout = () => { crewSess.set(null); crewQueue.set([]); try { localStorage.removeItem('ayb-crew-data'); } catch { /* */ } onLogout(); };
-  if (!data) return <Simple title="Even geduld" text={offline ? 'Geen internet. Probeer het zo opnieuw.' : 'Uw werven worden geladen…'} />;
-  return <>{offline && <div className="offline-bar">Geen internet: alles wordt bewaard en verstuurd zodra u weer online bent.</div>}
+  if (!data) return <Simple title={t('Even geduld')} text={offline ? t('Geen internet. Probeer het zo opnieuw.') : t('Uw werven worden geladen…')} />;
+  return <>{offline && <div className="offline-bar">{t('Geen internet: alles wordt bewaard en verstuurd zodra u weer online bent.')}</div>}
     <PloegView account={data.account} customers={data.customers} send={send} crewFixed={s.crew} onLogout={logout} /></>;
 }
 
@@ -58,11 +59,11 @@ export function CrewLogin({ onDone, onBack }: { onDone: () => void; onBack: () =
     catch (e) { setErr((e as Error).message); }
   };
   return (
-    <Simple title="Aanmelden als ploeg" text="Uw baas geeft u de bedrijfscode en de pincode van uw ploeg.">
-      <input className="input" placeholder="Bedrijfscode (bv. K7M2QX)" value={code} onChange={(e) => setCode(e.target.value)} autoCapitalize="characters" />
-      <input className="input mono" placeholder="Pincode" inputMode="numeric" type="password" value={pin} onChange={(e) => setPin(e.target.value.replace(/\D/g, ''))} onKeyDown={(e) => e.key === 'Enter' && go()} />
+    <Simple title={t('Aanmelden als ploeg')} text={t('Uw baas geeft u de bedrijfscode en de pincode van uw ploeg.')}>
+      <input className="input" placeholder={t('Bedrijfscode (bv. K7M2QX)')} value={code} onChange={(e) => setCode(e.target.value)} autoCapitalize="characters" />
+      <input className="input mono" placeholder={t('Pincode')} inputMode="numeric" type="password" value={pin} onChange={(e) => setPin(e.target.value.replace(/\D/g, ''))} onKeyDown={(e) => e.key === 'Enter' && go()} />
       {err && <div className="err">{err}</div>}
-      <div className="row" style={{ gap: 8 }}><button className="btn" onClick={onBack}>Terug</button><button className="btn primary" disabled={code.trim().length < 6 || pin.length < 4} onClick={go}>Aanmelden</button></div>
+      <div className="row" style={{ gap: 8 }}><button className="btn" onClick={onBack}>{t('Terug')}</button><button className="btn primary" disabled={code.trim().length < 6 || pin.length < 4} onClick={go}>{t('Aanmelden')}</button></div>
     </Simple>
   );
 }
@@ -78,17 +79,17 @@ export function OwnerLogin({ onBack }: { onBack: () => void }) {
     try {
       const r = await call<{ token: string; code: string }>('/login', { body: { email, password: pass } });
       const st = await call<{ rev?: number; seen?: number; account?: Account; customers?: Customer[] }>('/state', { token: r.token });
-      if (!st.account) { setErr('Dit account heeft nog geen gegevens. Maak eerst een account op uw andere toestel, of begin hier opnieuw.'); return; }
+      if (!st.account) { setErr(t('Dit account heeft nog geen gegevens. Maak eerst een account op uw andere toestel, of begin hier opnieuw.')); return; }
       owner.set({ token: r.token, code: r.code, email: email.trim().toLowerCase(), rev: st.rev ?? 0, seen: st.seen ?? 0 });
       replace(st.account, st.customers ?? []);
     } catch (e) { setErr((e as Error).message); }
   };
   return (
-    <Simple title="Aanmelden" text="Met het e-mailadres en wachtwoord van uw AYB-account. Al uw klanten en offertes komen mee.">
-      <input className="input" type="email" placeholder="E-mail" value={email} onChange={(e) => setEmail(e.target.value)} />
-      <input className="input" type="password" placeholder="Wachtwoord" value={pass} onChange={(e) => setPass(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && go()} />
+    <Simple title={t('Aanmelden')} text={t('Met het e-mailadres en wachtwoord van uw AYB-account. Al uw klanten en offertes komen mee.')}>
+      <input className="input" type="email" placeholder={t('E-mail')} value={email} onChange={(e) => setEmail(e.target.value)} />
+      <input className="input" type="password" placeholder={t('Wachtwoord')} value={pass} onChange={(e) => setPass(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && go()} />
       {err && <div className="err">{err}</div>}
-      <div className="row" style={{ gap: 8 }}><button className="btn" onClick={onBack}>Terug</button><button className="btn primary" disabled={!email || pass.length < 8} onClick={go}>Aanmelden</button></div>
+      <div className="row" style={{ gap: 8 }}><button className="btn" onClick={onBack}>{t('Terug')}</button><button className="btn primary" disabled={!email || pass.length < 8} onClick={go}>{t('Aanmelden')}</button></div>
     </Simple>
   );
 }

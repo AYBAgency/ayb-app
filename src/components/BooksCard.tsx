@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { useStore } from '../store';
 import { call, cloudOn, owner, ApiError } from '../sync/cloud';
+import { t, uiLocale } from '../lib/ui';
 
 interface Provider { id: string; name: string; countries: string[]; kind: 'oauth' | 'key'; ready: boolean }
 interface Books { providers: Provider[]; connected?: { id: string; name: string; since: number; error?: string; sent: number; paid: number } }
@@ -62,43 +63,43 @@ export function BooksCard() {
   const list = (b?.providers ?? []).filter((p) => p.countries.includes(a.country)).concat((b?.providers ?? []).filter((p) => !p.countries.includes(a.country)));
   return (
     <div className="card" style={{ display: 'grid', gap: 12 }}>
-      <div className="lbl" style={{ margin: 0 }}>Uw facturatieprogramma</div>
-      {!s ? <p className="muted" style={{ margin: 0 }}>Maak eerst een online account bij Account. Daarna koppelt u hier uw facturatieprogramma.</p>
+      <div className="lbl" style={{ margin: 0 }}>{t('Uw facturatieprogramma')}</div>
+      {!s ? <p className="muted" style={{ margin: 0 }}>{t('Maak eerst een online account bij Account. Daarna koppelt u hier uw facturatieprogramma.')}</p>
         : c ? <>
           <div className="row" style={{ justifyContent: 'space-between', flexWrap: 'wrap', gap: 8 }}>
-            <div><b>Gekoppeld met {c.name}</b><div className="muted" style={{ fontSize: 13 }}>Sinds {new Date(c.since).toLocaleDateString('nl-BE')} · {c.sent} facturen verstuurd · {c.paid} betaald</div></div>
-            <span className="tag ok">Actief</span>
+            <div><b>{t('Gekoppeld met {name}', { name: c.name })}</b><div className="muted" style={{ fontSize: 13 }}>{t('Sinds {v} · {sent} facturen verstuurd · {paid} betaald', { v: new Date(c.since).toLocaleDateString(uiLocale()), sent: c.sent, paid: c.paid })}</div></div>
+            <span className="tag ok">{t('Actief')}</span>
           </div>
-          <p className="muted" style={{ margin: 0, fontSize: 13 }}>Elke nieuwe factuur (voorschot na de handtekening, eindfactuur als de werf af is) komt in {c.name} en wordt van daaruit naar de klant gestuurd. De herinneringen stelt u in {c.name} zelf in. AYB ziet vanzelf wanneer er betaald is.</p>
-          {c.error && <div className="err">Laatste poging lukte niet: {c.error}</div>}
-          <div className="row" style={{ gap: 8 }}><button className="btn small" onClick={sync}>Nu nakijken</button><button className="btn small" onClick={stop}>Ontkoppelen</button></div>
+          <p className="muted" style={{ margin: 0, fontSize: 13 }}>{t('Elke nieuwe factuur (voorschot na de handtekening, eindfactuur als de werf af is) komt in {name} en wordt van daaruit naar de klant gestuurd. De herinneringen stelt u in {name} zelf in. AYB ziet vanzelf wanneer er betaald is.', { name: c.name })}</p>
+          {c.error && <div className="err">{t('Laatste poging lukte niet: {error}', { error: c.error })}</div>}
+          <div className="row" style={{ gap: 8 }}><button className="btn small" onClick={sync}>{t('Nu nakijken')}</button><button className="btn small" onClick={stop}>{t('Ontkoppelen')}</button></div>
         </>
         : <>
-          <p className="muted" style={{ margin: 0 }}>Koppel het programma waarmee u nu factureert. Dan maakt AYB de facturen daarin aan, en vertrekken de factuur en de herinneringen uit uw eigen programma, met uw eigen naam en nummering.</p>
+          <p className="muted" style={{ margin: 0 }}>{t('Koppel het programma waarmee u nu factureert. Dan maakt AYB de facturen daarin aan, en vertrekken de factuur en de herinneringen uit uw eigen programma, met uw eigen naam en nummering.')}</p>
           {form ? <div style={{ display: 'grid', gap: 10 }}>
-            <b>{form.name} koppelen</b>
+            <b>{t('{name} koppelen', { name: form.name })}</b>
             <ol className="muted" style={{ margin: 0, paddingLeft: 18, fontSize: 14, lineHeight: 1.6 }}>
-              <li>Open Odoo en klik rechtsboven op uw naam, dan <i>Mijn profiel</i> (of <i>Voorkeuren</i>).</li>
-              <li>Tabblad <i>Accountbeveiliging</i>, knop <i>Nieuwe API-sleutel</i>. Geef als naam "AYB" en kies de langste duur.</li>
-              <li>Kopieer de sleutel en plak ze hieronder.</li>
+              <li>{t('Open Odoo en klik rechtsboven op uw naam, dan')}{' '}<i>{t('Mijn profiel')}</i>{' '}{t('(of')}{' '}<i>{t('Voorkeuren')}</i>).</li>
+              <li>{t('Tabblad')}{' '}<i>{t('Accountbeveiliging')}</i>{t(', knop')}{' '}<i>{t('Nieuwe API-sleutel')}</i>{t('. Geef als naam "AYB" en kies de langste duur.')}</li>
+              <li>{t('Kopieer de sleutel en plak ze hieronder.')}</li>
             </ol>
             <div className="grid2">
-              <label className="field"><span>Adres van uw Odoo</span><input className="input" placeholder="uwbedrijf.odoo.com" value={kf.url} onChange={(e) => setKf({ ...kf, url: e.target.value })} /></label>
-              <label className="field"><span>Uw e-mail in Odoo</span><input className="input" type="email" value={kf.login} onChange={(e) => setKf({ ...kf, login: e.target.value })} /></label>
-              <label className="field"><span>API-sleutel</span><input className="input mono" value={kf.key} onChange={(e) => setKf({ ...kf, key: e.target.value })} autoComplete="off" /></label>
-              <label className="field"><span>Database (alleen als u die kent)</span><input className="input" value={kf.db} onChange={(e) => setKf({ ...kf, db: e.target.value })} /></label>
+              <label className="field"><span>{t('Adres van uw Odoo')}</span><input className="input" placeholder={t('uwbedrijf.odoo.com')} value={kf.url} onChange={(e) => setKf({ ...kf, url: e.target.value })} /></label>
+              <label className="field"><span>{t('Uw e-mail in Odoo')}</span><input className="input" type="email" value={kf.login} onChange={(e) => setKf({ ...kf, login: e.target.value })} /></label>
+              <label className="field"><span>{t('API-sleutel')}</span><input className="input mono" value={kf.key} onChange={(e) => setKf({ ...kf, key: e.target.value })} autoComplete="off" /></label>
+              <label className="field"><span>{t('Database (alleen als u die kent)')}</span><input className="input" value={kf.db} onChange={(e) => setKf({ ...kf, db: e.target.value })} /></label>
             </div>
-            <p className="muted" style={{ margin: 0, fontSize: 13 }}>Odoo laat koppelen alleen toe met het abonnement "Custom", niet met "Standard" of de gratis versie.</p>
-            <div className="row" style={{ gap: 8 }}><button className="btn primary" disabled={!kf.url || !kf.key || !kf.login || busy} onClick={sendKey}>{busy ? 'Even geduld…' : 'Koppelen'}</button><button className="btn" onClick={() => setForm(null)}>Terug</button></div>
+            <p className="muted" style={{ margin: 0, fontSize: 13 }}>{t('Odoo laat koppelen alleen toe met het abonnement "Custom", niet met "Standard" of de gratis versie.')}</p>
+            <div className="row" style={{ gap: 8 }}><button className="btn primary" disabled={!kf.url || !kf.key || !kf.login || busy} onClick={sendKey}>{busy ? t('Even geduld…') : t('Koppelen')}</button><button className="btn" onClick={() => setForm(null)}>{t('Terug')}</button></div>
           </div>
           : <div className="grid2">{list.map((p) => (
             <button key={p.id} className="choice" disabled={!p.ready || !!wait} onClick={() => start(p)}>
               <h3 style={{ margin: 0 }}>{p.name}</h3>
-              <span className="muted">{p.countries.map((x) => (x === 'BE' ? 'België' : 'Nederland')).join(' en ')}{p.ready ? '' : ' · binnenkort'}</span>
+              <span className="muted">{p.countries.map((x) => (x === 'BE' ? t('België') : t('Nederland'))).join(t(' en '))}{p.ready ? '' : t(' · binnenkort')}</span>
             </button>))}
           </div>}
-          {wait && <p className="muted" style={{ margin: 0 }}>Meld u aan in {wait} in het venster dat net openging en geef AYB toegang. Dit scherm ziet vanzelf wanneer het gelukt is.</p>}
-          <p className="muted" style={{ margin: 0, fontSize: 13 }}>Zonder koppeling maakt AYB de factuur en verstuurt u ze zelf vanuit uw mailprogramma.</p>
+          {wait && <p className="muted" style={{ margin: 0 }}>{t('Meld u aan in {wait} in het venster dat net openging en geef AYB toegang. Dit scherm ziet vanzelf wanneer het gelukt is.', { wait })}</p>}
+          <p className="muted" style={{ margin: 0, fontSize: 13 }}>{t('Zonder koppeling maakt AYB de factuur en verstuurt u ze zelf vanuit uw mailprogramma.')}</p>
         </>}
       {err && <div className="err">{err}</div>}
     </div>
