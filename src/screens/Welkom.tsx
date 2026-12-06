@@ -11,7 +11,10 @@ const DEMO = !!import.meta.env.VITE_DEMO;
 
 /** Eerste scherm na de openingsanimatie: aanmelden, of een account aanmaken (de opstart), of als ploeg. */
 export function Welkom({ onCrew }: { onCrew: () => void }) {
-  const [mode, setMode] = useState<'login' | 'nieuw' | 'ploeg'>('login');
+  // na het kiezen van een taal bij "Account aanmaken" laadt de app opnieuw: dan daar verder
+  const [mode, setMode] = useState<'login' | 'nieuw' | 'ploeg'>(() => {
+    try { const m = sessionStorage.getItem('ayb-welkom'); sessionStorage.removeItem('ayb-welkom'); return m === 'nieuw' ? 'nieuw' : 'login'; } catch { return 'login'; }
+  });
   const replace = useStore((s) => s.replace);
   const [email, setEmail] = useState('');
   const [pass, setPass] = useState('');
