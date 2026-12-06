@@ -1,3 +1,4 @@
+import { t as tx } from '../../lib/ui';
 /**
  * Bluetooth-protocollen van lasermeters.
  *
@@ -95,7 +96,7 @@ function leicaDecoder(): Decoder {
       if (u === LEICA.distanceUnit && d.length >= 2) {
         // 0 t/m 3 zijn meter-weergaven (m, mm, …). Andere codes zijn voet/inch.
         metric = d[0] + d[1] * 256 <= 3;
-        return metric ? null : { warning: 'Zet uw DISTO op meter (m) in het menu van de laser.' };
+        return metric ? null : { warning: tx('Zet uw DISTO op meter (m) in het menu van de laser.') };
       }
       if (u === LEICA.inclination && d.length >= 4) {
         const rad = f32(d, 0);
@@ -103,7 +104,7 @@ function leicaDecoder(): Decoder {
         return null;
       }
       if (u === LEICA.distance && d.length >= 4) {
-        if (!metric) return { warning: 'Zet uw DISTO op meter (m) in het menu van de laser.' };
+        if (!metric) return { warning: tx('Zet uw DISTO op meter (m) in het menu van de laser.') };
         const m = f32(d, 0);
         if (!plausible(m)) return null;
         const reading: Reading = { distance: round(m) };
@@ -214,7 +215,7 @@ export const BOSCH_PROTOCOL: LaserProtocol = {
 export function parseTextDistance(text: string): DecodeResult | null {
   const t = text.trim().toLowerCase();
   if (!t) return null;
-  if (/(ft|in|'|")\s*$/.test(t)) return { warning: 'Zet de laser op meter (m) in plaats van voet of inch.' };
+  if (/(ft|in|'|")\s*$/.test(t)) return { warning: tx('Zet de laser op meter (m) in plaats van voet of inch.') };
   const m = t.match(/(-?\d+(?:[.,]\d+)?)\s*(mm|cm|m)?\s*$/);
   if (!m) return null;
   let v = parseFloat(m[1].replace(',', '.'));

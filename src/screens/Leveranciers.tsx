@@ -7,6 +7,7 @@ import { BASIS_UNIT } from '../data/catalog';
 import { purchasePrice, suggest, tradeOptions, optionKey, type Article, type Supplier, type PriceLink, type PriceUpdate } from '../lib/suppliers';
 import { uid } from '../lib/survey';
 import { detectSupplier, wholesalersFor } from '../data/wholesalers';
+import { t, uiLocale } from '../lib/ui';
 
 export function Leveranciers() {
   const account = useStore((s) => s.account)!;
@@ -35,8 +36,8 @@ export function Leveranciers() {
       const got = await fetchInbox(account.inboxCode, account.inboxCheckedAt ?? 0);
       if (got.length) setMails((m) => [...m, ...got]);
       update({ inboxCheckedAt: Date.now() });
-      if (!got.length) flash('Geen nieuwe prijslijsten.');
-    } catch { flash('De mailbox is nu niet bereikbaar.'); }
+      if (!got.length) flash(t('Geen nieuwe prijslijsten.'));
+    } catch { flash(t('De mailbox is nu niet bereikbaar.')); }
     setChecking(false);
   };
   // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -49,7 +50,7 @@ export function Leveranciers() {
     }
     const fromText = parseText(m.text);
     if (!best || fromText.articles.length > best.r.articles.length) best = { r: { ...fromText, source: 'tekst' }, name: 'tekst van de mail' };
-    if (!best.r.articles.length) { flash('In deze mail werden geen prijzen herkend.'); return; }
+    if (!best.r.articles.length) { flash(t('In deze mail werden geen prijzen herkend.')); return; }
     setPending({ result: best.r, fileName: best.name, guess: detectSupplier(`${m.from}\n${m.subject}\n${m.text}\n${best.r.text ?? ''}`, suppliers), mailId: m.id });
   };
   const applyImport = (target: { id?: string; name: string }, articles: Article[], entry: PriceUpdate) => {
@@ -66,7 +67,7 @@ export function Leveranciers() {
     }
     update({ suppliers: list, priceLinks: next });
     if (pending?.mailId) setMails((ms) => ms.filter((m) => m.id !== pending.mailId));
-    flash(entry.changed ? `Klaar: ${entry.changed} prijzen bijgewerkt` : `Klaar: ${articles.length} producten bewaard${n ? `, ${n} gekoppeld aan uw offertes` : ''}`);
+    flash(entry.changed ? t('Klaar: {changed} prijzen bijgewerkt', { changed: entry.changed }) : t('Klaar: {length} producten bewaard{v}', { length: articles.length, v: n ? t(', {n} gekoppeld aan uw offertes', { n }) : '' }));
     setPending(null); setImportFor(null);
   };
   const known = wholesalersFor(account.country, account.trade).map((w) => w.name);
@@ -81,7 +82,7 @@ export function Leveranciers() {
       if (next[k]) continue;
       for (const s of suppliers) { const a = suggest(opt, s.articles); if (a) { next[k] = { supplierId: s.id, code: a.code }; n++; break; } }
     }
-    setLinks(next); flash(n ? `${n} producten automatisch gekoppeld. Kijk ze even na.` : 'Geen duidelijke overeenkomsten gevonden. Koppel ze met de hand.');
+    setLinks(next); flash(n ? t('{n} producten automatisch gekoppeld. Kijk ze even na.', { n }) : t('Geen duidelijke overeenkomsten gevonden. Koppel ze met de hand.'));
   };
   const link = (k: string, l: PriceLink | null) => {
     const next = { ...links }; if (l) next[k] = l; else delete next[k];
@@ -102,25 +103,25 @@ export function Leveranciers() {
 
   return (
     <>
-      <div><div className="eyebrow">Bedrijf</div><h1>Leveranciers</h1>
-        <p className="muted">Laad de prijslijst van uw leverancier op. AYB vindt zelf de producten en prijzen en rekent uw offertes daarmee, plus uw winst ({account.marginMaterial}%).</p></div>
+      <div><div className="eyebrow">{t('Bedrijf')}</div><h1>{t('Leveranciers')}</h1>
+        <p className="muted">{t('Laad de prijslijst van uw leverancier op. AYB vindt zelf de producten en prijzen en rekent uw offertes daarmee, plus uw winst ({marginMaterial}%).', { marginMaterial: account.marginMaterial })}</p></div>
 
       <section className="card" style={{ display: 'grid', gap: 16 }}>
         {topReview ? review({}) : <ImportSource big onResult={(r, f) => { setImportFor(null); onFile(r, f); }} />}
         <div style={{ borderTop: '1px solid var(--line)', paddingTop: 14, display: 'grid', gap: 8 }}>
-          <span><b>Of nog makkelijker:</b> stuur de mail van uw leverancier door naar uw eigen AYB-adres.</span>
+          <span><b>{t('Of nog makkelijker:')}</b>{' '}{t('stuur de mail van uw leverancier door naar uw eigen AYB-adres.')}</span>
           <div className="inbox-addr">
             <code>{address}</code>
-            <button className="btn small" onClick={copy}>Kopiëren</button>
-            {inboxActive() && <button className="btn small" disabled={checking} onClick={checkInbox}>{checking ? 'Kijken…' : 'Nu controleren'}</button>}
+            <button className="btn small" onClick={copy}>{t('Kopiëren')}</button>
+            {inboxActive() && <button className="btn small" disabled={checking} onClick={checkInbox}>{checking ? t('Kijken…') : t('Nu controleren')}</button>}
           </div>
-          <span className="muted" style={{ fontSize: 14 }}>U kan dit adres ook aan uw leverancier geven. Dan komt elke nieuwe prijslijst vanzelf binnen en ziet u hier wat er duurder of goedkoper werd.</span>
-          {!inboxActive() && <span className="tag" style={{ justifySelf: 'start' }}>Mailbox wordt binnenkort geactiveerd</span>}
+          <span className="muted" style={{ fontSize: 14 }}>{t('U kan dit adres ook aan uw leverancier geven. Dan komt elke nieuwe prijslijst vanzelf binnen en ziet u hier wat er duurder of goedkoper werd.')}</span>
+          {!inboxActive() && <span className="tag" style={{ justifySelf: 'start' }}>{t('Mailbox wordt binnenkort geactiveerd')}</span>}
         </div>
         {mails.map((m) => (
           <div key={m.id} className="row" style={{ justifyContent: 'space-between', flexWrap: 'wrap', gap: 8, padding: '10px 0', borderTop: '1px solid var(--line)' }}>
-            <div><b>Nieuwe prijslijst: {m.subject || m.from}</b><div className="muted" style={{ fontSize: 13 }}>{m.from} · {new Date(m.at).toLocaleString('nl-BE', { dateStyle: 'short', timeStyle: 'short' })}</div></div>
-            <button className="btn small primary" onClick={() => openMail(m)}>Bekijken</button>
+            <div><b>{t('Nieuwe prijslijst: {v}', { v: m.subject || m.from })}</b><div className="muted" style={{ fontSize: 13 }}>{m.from} · {new Date(m.at).toLocaleString(uiLocale(), { dateStyle: 'short', timeStyle: 'short' })}</div></div>
+            <button className="btn small primary" onClick={() => openMail(m)}>{t('Bekijken')}</button>
           </div>
         ))}
         {pending?.mailId && review({})}
@@ -128,21 +129,21 @@ export function Leveranciers() {
 
       {suppliers.length > 0 && (
         <section style={{ display: 'grid', gap: 12 }}>
-          <h2>Uw leveranciers</h2>
+          <h2>{t('Uw leveranciers')}</h2>
           {suppliers.map((s) => (
             <div key={s.id} className="card" style={{ display: 'grid', gap: 12 }}>
               <div className="row" style={{ justifyContent: 'space-between', flexWrap: 'wrap', gap: 10 }}>
                 <div><h3>{s.name}</h3>
-                  <span className="muted">{s.articles.length ? `${s.articles.length} producten · prijzen van ${new Date(s.importedAt!).toLocaleDateString('nl-BE')}` : 'nog geen prijslijst'}</span>
-                  {s.history && s.history[0]?.changed > 0 && <span className="muted"> · laatste keer {s.history[0].changed} prijzen gewijzigd ({s.history[0].avgPct > 0 ? '+' : ''}{s.history[0].avgPct.toFixed(1).replace('.', ',')}%)</span>}
+                  <span className="muted">{s.articles.length ? t('{length} producten · prijzen van {v}', { length: s.articles.length, v: new Date(s.importedAt!).toLocaleDateString(uiLocale()) }) : t('nog geen prijslijst')}</span>
+                  {s.history && s.history[0]?.changed > 0 && <span className="muted">{' '}{t('· laatste keer {changed} prijzen gewijzigd ({v}{v2}%)', { changed: s.history[0].changed, v: s.history[0].avgPct > 0 ? '+' : '', v2: s.history[0].avgPct.toFixed(1).replace('.', ',') })}</span>}
                 </div>
                 <div className="row" style={{ gap: 8 }}>
-                  <button className="btn small" onClick={() => { setImportFor(s.id); setPending(null); }}>Nieuwe prijslijst</button>
-                  <button className="x" title="Verwijderen" onClick={() => setSuppliers(suppliers.filter((x) => x.id !== s.id))}>✕</button>
+                  <button className="btn small" onClick={() => { setImportFor(s.id); setPending(null); }}>{t('Nieuwe prijslijst')}</button>
+                  <button className="x" title={t('Verwijderen')} onClick={() => setSuppliers(suppliers.filter((x) => x.id !== s.id))}>✕</button>
                 </div>
               </div>
-              <label className="field" style={{ maxWidth: 360 }}><span>E-mail voor bestellingen (mag ook later)</span>
-                <input className="input" type="email" defaultValue={s.email} placeholder="bestellingen@leverancier.be"
+              <label className="field" style={{ maxWidth: 360 }}><span>{t('E-mail voor bestellingen (mag ook later)')}</span>
+                <input className="input" type="email" defaultValue={s.email} placeholder={t('bestellingen@leverancier.be')}
                   onBlur={(e) => e.target.value !== s.email && setSuppliers(suppliers.map((x) => (x.id === s.id ? { ...x, email: e.target.value.trim() } : x)))} /></label>
               {importFor === s.id && !pending && (
                 <ImportSource onCancel={() => setImportFor(null)} onResult={(r, f) => onFile(r, f, s.id)} />
@@ -155,11 +156,11 @@ export function Leveranciers() {
 
       <details className="more" style={{ display: 'grid', gap: 12 }}>
         <summary className="row" style={{ justifyContent: 'space-between', flexWrap: 'wrap' }}>
-          <div><h2>Uw producten nakijken</h2><span className="muted">{linkedCount} van {options.length} rekenen met een echte prijs. AYB koppelt ze zelf; hier kan u dat nakijken of aanpassen.</span></div>
-          <span className="btn small">Openen</span>
+          <div><h2>{t('Uw producten nakijken')}</h2><span className="muted">{t('{linkedCount} van {length} rekenen met een echte prijs. AYB koppelt ze zelf; hier kan u dat nakijken of aanpassen.', { linkedCount, length: options.length })}</span></div>
+          <span className="btn small">{t('Openen')}</span>
         </summary>
         <div className="row" style={{ justifyContent: 'flex-end', margin: '12px 0' }}>
-          {allArticles.length > 0 && <button className="btn small" onClick={autoLink}>Opnieuw automatisch koppelen</button>}
+          {allArticles.length > 0 && <button className="btn small" onClick={autoLink}>{t('Opnieuw automatisch koppelen')}</button>}
         </div>
         <div className="list prices">
           {options.map(({ group, opt }) => {
@@ -170,27 +171,27 @@ export function Leveranciers() {
                 <div>
                   <span className="sheet-label" style={{ color: 'var(--accent)' }}>{group.title}</span>
                   <div><b>{opt.label}</b>{opt.sub && <span className="muted"> · {opt.sub}</span>}</div>
-                  <span className="muted" style={{ fontSize: 12 }}>{pp.example ? 'Voorbeeldprijs' : pp.article ? `${pp.supplier!.name} · ${pp.article.code} · ${pp.article.name}` : 'Eigen prijs'}</span>
+                  <span className="muted" style={{ fontSize: 12 }}>{pp.example ? t('Voorbeeldprijs') : pp.article ? `${pp.supplier!.name} · ${pp.article.code} · ${pp.article.name}` : t('Eigen prijs')}</span>
                   {picking === k && (
                     <div style={{ display: 'grid', gap: 8, marginTop: 10 }}>
-                      {allArticles.length > 0 && <input className="input" placeholder="Zoek artikel van uw leverancier" value={q} onChange={(e) => setQ(e.target.value)} autoFocus />}
+                      {allArticles.length > 0 && <input className="input" placeholder={t('Zoek artikel van uw leverancier')} value={q} onChange={(e) => setQ(e.target.value)} autoFocus />}
                       {q && matches(q).map(({ s, a }) => (
                         <button key={s.id + a.code} className="choice" style={{ padding: 10 }} onClick={() => link(k, { supplierId: s.id, code: a.code })}>
                           <span>{a.name} <span className="muted">· {s.name} · {a.code}</span></span><b className="mono">{euro(a.price)}{a.unit && ` / ${a.unit}`}</b>
                         </button>))}
                       <div className="row" style={{ gap: 8 }}>
-                        <input className="input mono" style={{ maxWidth: 160 }} inputMode="decimal" placeholder="Eigen prijs" value={own} onChange={(e) => setOwn(e.target.value)} />
-                        <button className="btn small" disabled={!(parseFloat(own.replace(',', '.')) >= 0)} onClick={() => link(k, { price: parseFloat(own.replace(',', '.')) })}>Bewaren</button>
-                        {links[k] && <button className="btn small" onClick={() => link(k, null)}>Terug naar voorbeeldprijs</button>}
-                        <button className="btn small" onClick={() => setPicking(null)}>Sluiten</button>
+                        <input className="input mono" style={{ maxWidth: 160 }} inputMode="decimal" placeholder={t('Eigen prijs')} value={own} onChange={(e) => setOwn(e.target.value)} />
+                        <button className="btn small" disabled={!(parseFloat(own.replace(',', '.')) >= 0)} onClick={() => link(k, { price: parseFloat(own.replace(',', '.')) })}>{t('Bewaren')}</button>
+                        {links[k] && <button className="btn small" onClick={() => link(k, null)}>{t('Terug naar voorbeeldprijs')}</button>}
+                        <button className="btn small" onClick={() => setPicking(null)}>{t('Sluiten')}</button>
                       </div>
                     </div>
                   )}
                 </div>
                 <div style={{ display: 'grid', justifyItems: 'end', gap: 6 }}>
-                  <b className="mono">{euro(pp.price)} <span className="muted">/ {BASIS_UNIT[group.basis] === 'stuk' ? 'stuk' : BASIS_UNIT[group.basis]}</span></b>
-                  <span className={'tag' + (pp.example ? '' : ' ok')}>{pp.example ? 'Voorbeeld' : 'Echt'}</span>
-                  {picking !== k && <button className="btn small" onClick={() => { setPicking(k); setQ(''); setOwn(''); }}>Koppelen</button>}
+                  <b className="mono">{euro(pp.price)} <span className="muted">/ {BASIS_UNIT[group.basis] === 'stuk' ? t('stuk') : BASIS_UNIT[group.basis]}</span></b>
+                  <span className={'tag' + (pp.example ? '' : ' ok')}>{pp.example ? t('Voorbeeld') : t('Echt')}</span>
+                  {picking !== k && <button className="btn small" onClick={() => { setPicking(k); setQ(''); setOwn(''); }}>{t('Koppelen')}</button>}
                 </div>
               </div>
             );

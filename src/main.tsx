@@ -6,21 +6,26 @@ import { Intro } from './components/Intro';
 import { startLaserDetection } from './devices/detect';
 import { useStore } from './store';
 import { setBundledSites } from './lib/site';
+import { justSwitchedLang, uiLang } from './lib/ui';
 
 startLaserDetection();
 // demo: elke keer opnieuw van bij het begin (animatie, aanmelden, dashboard)
-if (import.meta.env.VITE_DEMO) useStore.getState().reset();
+const langSwitch = justSwitchedLang(); // na het wisselen van taal: gewoon verder waar men was
+if (import.meta.env.VITE_DEMO && !langSwitch) useStore.getState().reset();
 // demo: luchtfoto en hoogtes van de voorbeeldklanten zitten in de app (de preview mag niet naar buiten)
 if (import.meta.env.VITE_DEMO) setBundledSites(import('./lib/demoSites').then((m) => m.loadDemoSite));
 
 function Root() {
   // bij elke start van de app; niet opnieuw bij herladen binnen dezelfde sessie
   // in de demo altijd tonen, in de app één keer per sessie
-  const [intro, setIntro] = useState(() => { try { return !!import.meta.env.VITE_DEMO || !sessionStorage.getItem('ayb-intro'); } catch { return true; } });
+  const [intro, setIntro] = useState(() => { try { return !langSwitch && (!!import.meta.env.VITE_DEMO || !sessionStorage.getItem('ayb-intro')); } catch { return true; } });
   const done = () => { setIntro(false); try { sessionStorage.setItem('ayb-intro', '1'); } catch { /* geen opslag */ } };
   // "Animatie opnieuw" op het aanmeldscherm
   useEffect(() => { const f = () => setIntro(true); addEventListener('ayb-intro', f); return () => removeEventListener('ayb-intro', f); }, []);
-  return <><App />{intro && <Intro onDone={done} />}</>;
+  // nieuwe taal zonder opnieuw te laden (als het toestel niets kan bewaren)
+  const [lang, setLang] = useState(uiLang);
+  useEffect(() => { const f = () => setLang(uiLang()); addEventListener('ayb-taal', f); return () => removeEventListener('ayb-taal', f); }, []);
+  return <><App key={lang} />{intro && <Intro onDone={done} />}</>;
 }
 
 createRoot(document.getElementById('root')!).render(<StrictMode><Root /></StrictMode>);

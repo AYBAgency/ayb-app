@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { useStore } from '../store';
 import { call, cloudOn, owner, snapshotOf, ApiError } from '../sync/cloud';
+import { t, uiLocale } from '../lib/ui';
 
 /** Account-pagina: online account en bedrijfscode voor de ploeg. */
 export function CloudCard() {
@@ -30,25 +31,25 @@ export function CloudCard() {
 
   if (!s) return (
     <div className="card" style={{ display: 'grid', gap: 12 }}>
-      <div className="lbl" style={{ margin: 0 }}>Online account</div>
-      <p className="muted" style={{ margin: 0 }}>Met een online account kan uw ploeg zich aanmelden, krijgt elke klant een eigen link, en kan u uw facturatieprogramma koppelen. Uw gegevens worden ook veilig bewaard.</p>
-      <div className="seg" style={{ justifySelf: 'start' }}><button className={mode === 'new' ? 'on' : ''} onClick={() => setMode('new')}>Nieuw account</button><button className={mode === 'login' ? 'on' : ''} onClick={() => setMode('login')}>Ik heb al een account</button></div>
+      <div className="lbl" style={{ margin: 0 }}>{t('Online account')}</div>
+      <p className="muted" style={{ margin: 0 }}>{t('Met een online account kan uw ploeg zich aanmelden, krijgt elke klant een eigen link, en kan u uw facturatieprogramma koppelen. Uw gegevens worden ook veilig bewaard.')}</p>
+      <div className="seg" style={{ justifySelf: 'start' }}><button className={mode === 'new' ? 'on' : ''} onClick={() => setMode('new')}>{t('Nieuw account')}</button><button className={mode === 'login' ? 'on' : ''} onClick={() => setMode('login')}>{t('Ik heb al een account')}</button></div>
       <div className="grid2">
-        <input className="input" type="email" placeholder="E-mail" value={email} onChange={(e) => setEmail(e.target.value)} />
-        <input className="input" type="password" placeholder="Wachtwoord (minstens 8 tekens)" value={pass} onChange={(e) => setPass(e.target.value)} />
+        <input className="input" type="email" placeholder={t('E-mail')} value={email} onChange={(e) => setEmail(e.target.value)} />
+        <input className="input" type="password" placeholder={t('Wachtwoord (minstens 8 tekens)')} value={pass} onChange={(e) => setPass(e.target.value)} />
       </div>
       {err && <div className="err">{err}</div>}
-      <button className="btn primary" style={{ justifySelf: 'start' }} disabled={!email || pass.length < 8} onClick={connect}>{mode === 'new' ? 'Online account maken' : 'Aanmelden'}</button>
+      <button className="btn primary" style={{ justifySelf: 'start' }} disabled={!email || pass.length < 8} onClick={connect}>{mode === 'new' ? t('Online account maken') : t('Aanmelden')}</button>
     </div>
   );
 
   return (
     <div className="card" style={{ display: 'grid', gap: 14 }}>
       <div className="row" style={{ justifyContent: 'space-between', flexWrap: 'wrap', gap: 8 }}>
-        <div><div className="lbl" style={{ margin: 0 }}>Online account</div><b>{s.email}</b><div className="muted" style={{ fontSize: 13 }}>{s.savedAt ? `Laatst bewaard om ${new Date(s.savedAt).toLocaleTimeString('nl-BE', { hour: '2-digit', minute: '2-digit' })}` : 'Wordt bewaard…'}</div></div>
-        <div className="code-box"><span>Bedrijfscode voor uw ploeg</span><b className="mono">{s.code}</b></div>
+        <div><div className="lbl" style={{ margin: 0 }}>{t('Online account')}</div><b>{s.email}</b><div className="muted" style={{ fontSize: 13 }}>{s.savedAt ? t('Laatst bewaard om {v}', { v: new Date(s.savedAt).toLocaleTimeString(uiLocale(), { hour: '2-digit', minute: '2-digit' }) }) : t('Wordt bewaard…')}</div></div>
+        <div className="code-box"><span>{t('Bedrijfscode voor uw ploeg')}</span><b className="mono">{s.code}</b></div>
       </div>
-      <button className="btn small" style={{ justifySelf: 'start' }} onClick={async () => { await call('/logout', { method: 'POST', token: s.token }).catch(() => {}); owner.set(null); setS(null); }}>Afmelden op dit toestel</button>
+      <button className="btn small" style={{ justifySelf: 'start' }} onClick={async () => { await call('/logout', { method: 'POST', token: s.token }).catch(() => {}); owner.set(null); setS(null); }}>{t('Afmelden op dit toestel')}</button>
     </div>
   );
 }

@@ -118,4 +118,7 @@ export const DICT: Record<string, [string, string, string]> = {
   '1 werkdag': ['1 jour ouvrable', '1 working day', '1 Arbeitstag'],
   '{n} werkdagen': ['{n} jours ouvrables', '{n} working days', '{n} Arbeitstage'],
   'ons': ['nous', 'us', 'uns'],
+  'Beste {n}, door {r} lopen de werken aan {a} een dag uit. We zijn klaar op {d}. Excuses voor het ongemak. Groeten, {s}, {c}': ['Bonjour {n}, en raison de {r}, les travaux à {a} prennent un jour de plus. Nous aurons terminé le {d}. Veuillez nous excuser pour ce désagrément. Cordialement, {s}, {c}', 'Dear {n}, due to {r}, the works at {a} will take one more day. We will be finished on {d}. Sorry for the inconvenience. Regards, {s}, {c}', 'Hallo {n}, wegen {r} dauern die Arbeiten in {a} einen Tag länger. Wir sind am {d} fertig. Entschuldigen Sie die Unannehmlichkeiten. Grüße, {s}, {c}'],
+  'het weer': ['la météo', 'the weather', 'des Wetters'],
+  'een vertraging': ['un retard', 'a delay', 'einer Verzögerung'],
 };

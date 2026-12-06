@@ -1,6 +1,7 @@
 import type { Account, Customer } from '../store';
 import { DICT } from '../data/dict';
 import { TERMS } from '../data/terms';
+import { uiLang } from './ui';
 
 /** Talen voor alles wat de klant ziet: offerte, factuur, klantenpagina, mails en sms. */
 export type Lang = 'nl' | 'fr' | 'en' | 'de';
@@ -8,7 +9,7 @@ export const LANGS: Record<Lang, string> = { nl: 'Nederlands', fr: 'Français', 
 export const LOCALE: Record<Lang, string> = { nl: 'nl-BE', fr: 'fr-BE', en: 'en-GB', de: 'de-BE' };
 const IDX: Record<Exclude<Lang, 'nl'>, number> = { fr: 0, en: 1, de: 2 };
 
-export const langOf = (a: Account | null | undefined, c?: Customer | null): Lang => c?.lang ?? a?.lang ?? 'nl';
+export const langOf = (a: Account | null | undefined, c?: Customer | null): Lang => c?.lang ?? a?.lang ?? uiLang();
 
 /** Vertaal een Nederlandse zin; {naam} wordt ingevuld. Onbekend blijft Nederlands. */
 export function tr(lang: Lang, nl: string, vars: Record<string, string | number> = {}): string {

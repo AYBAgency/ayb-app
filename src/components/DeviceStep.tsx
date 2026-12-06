@@ -4,6 +4,7 @@ import { useLaser } from '../devices/detect';
 import { LaserLearn } from './LaserLearn';
 import type { Measurement } from '../devices/types';
 import type { Trade } from '../data/trades';
+import { t } from '../lib/ui';
 
 /** Lijst van meettoestellen + testmeting. Gebruikt bij aanmelden en bij Instellingen. */
 export function DeviceStep({ trade, value, onChange }: { trade: Trade; value: string; onChange: (id: string) => void }) {
@@ -36,8 +37,8 @@ export function DeviceStep({ trade, value, onChange }: { trade: Trade; value: st
           <button key={d.id} className={'choice' + (value === d.id ? ' on' : '')} disabled={d.status === 'binnenkort'} onClick={() => pick(d.id)}>
             <div className="row" style={{ justifyContent: 'space-between' }}>
               <span className="tag">{KIND_LABEL[d.kind]}</span>
-              {d.status === 'binnenkort' ? <span className="tag">Binnenkort</span>
-                : d.status === 'simulatie' ? <span className="tag gold">Test</span> : <span className="tag ok">Klaar</span>}
+              {d.status === 'binnenkort' ? <span className="tag">{t('Binnenkort')}</span>
+                : d.status === 'simulatie' ? <span className="tag gold">{t('Test')}</span> : <span className="tag ok">{t('Klaar')}</span>}
             </div>
             <h3>{d.brand !== 'AYB' ? `${d.brand} ${d.model}` : d.model}</h3>
             <span className="muted" style={{ fontSize: 14 }}>{d.explain}</span>
@@ -50,21 +51,21 @@ export function DeviceStep({ trade, value, onChange }: { trade: Trade; value: st
       {sel?.measure && (
         <div className="card row" style={{ justifyContent: 'space-between', flexWrap: 'wrap', gap: 18 }}>
           <div style={{ display: 'grid', gap: 4 }}>
-            <span className="eyebrow">Verbinding testen</span>
+            <span className="eyebrow">{t('Verbinding testen')}</span>
             <span className="muted">
-              {state === 'idle' && (kb ? 'Koppel uw laser via Bluetooth met deze tablet en zet hem in toetsenbordmodus.' : 'Zet uw laser aan en druk op verbinden. Kies daarna uw laser in de lijst.')}
-              {state === 'connecting' && 'Zoeken naar uw laser…'}
-              {direct && state !== 'idle' && state !== 'connecting' && status === 'herkend' && laser && <><br />Verbonden met {laser.name} ({laser.brand}).</>}
-              {state === 'measuring' && kb && 'Druk nu op de meetknop van uw laser…'}
-              {(state === 'connected' || (state === 'measuring' && !kb)) && (last ? 'Gemeten. Uw laser werkt met AYB.' : 'Verbonden. Druk op meten.')}
+              {state === 'idle' && (kb ? t('Koppel uw laser via Bluetooth met deze tablet en zet hem in toetsenbordmodus.') : t('Zet uw laser aan en druk op verbinden. Kies daarna uw laser in de lijst.'))}
+              {state === 'connecting' && t('Zoeken naar uw laser…')}
+              {direct && state !== 'idle' && state !== 'connecting' && status === 'herkend' && laser && <><br />{t('Verbonden met')}{' '}{laser.name} ({laser.brand}).</>}
+              {state === 'measuring' && kb && t('Druk nu op de meetknop van uw laser…')}
+              {(state === 'connected' || (state === 'measuring' && !kb)) && (last ? t('Gemeten. Uw laser werkt met AYB.') : t('Verbonden. Druk op meten.'))}
             </span>
             {(err || warning) && <span style={{ color: 'var(--warn)' }}>{warning || err}</span>}
-            {direct && err && <span className="muted" style={{ fontSize: 13 }}>Lukt het niet? Kies "Laser in toetsenbordmodus" of "Zelf ingeven". Die werken altijd.</span>}
+            {direct && err && <span className="muted" style={{ fontSize: 13 }}>{t('Lukt het niet? Kies "Laser in toetsenbordmodus" of "Zelf ingeven". Die werken altijd.')}</span>}
           </div>
           {last && <div className="measure">{last.distance.toFixed(3).replace('.', ',')} m</div>}
           {state === 'idle' || state === 'connecting'
-            ? <button className="btn" disabled={state === 'connecting'} onClick={connect}>{state === 'connecting' ? 'Verbinden…' : 'Verbinden'}</button>
-            : <button className="btn primary" disabled={state === 'measuring' || (direct && needsLearning)} onClick={measure}>{state === 'measuring' ? (kb || direct ? 'Druk op de knop van uw laser…' : 'Meten…') : 'Meten'}</button>}
+            ? <button className="btn" disabled={state === 'connecting'} onClick={connect}>{state === 'connecting' ? t('Verbinden…') : t('Verbinden')}</button>
+            : <button className="btn primary" disabled={state === 'measuring' || (direct && needsLearning)} onClick={measure}>{state === 'measuring' ? (kb || direct ? t('Druk op de knop van uw laser…') : t('Meten…')) : t('Meten')}</button>}
         </div>
       )}
       {direct && state !== 'idle' && <LaserLearn />}

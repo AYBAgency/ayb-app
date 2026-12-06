@@ -1,7 +1,8 @@
 import { useEffect, useState } from 'react';
 import { House3D } from './House3D';
+import { t } from '../lib/ui';
 
-const WORDS = ['Opmeten', 'Offerte', 'Getekend'];
+const WORDS = [t('Opmeten'), t('Offerte'), t('Getekend')];
 
 /** Openingsanimatie: een draaiend 3D-huis in goudlicht, grote woorden schuiven erachter door,
  *  daarna AYB met "accelerate your business". Tik om over te slaan. */
@@ -29,7 +30,7 @@ export function Intro({ onDone }: { onDone: () => void }) {
           <span style={{ animationDelay: '4s' }}>B</span>
         </div>
         <i className="intro-line" />
-        <div className="intro-tag">accelerate your business</div>
+        <div className="intro-tag">{t('accelerate your business')}</div>
       </div>
     </div>
   );

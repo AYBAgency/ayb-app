@@ -5,6 +5,7 @@ import { useStore } from '../store';
 import { tradeById } from '../data/trades';
 import { LaserStatus } from './LaserStatus';
 import { ViewAs } from './ViewAs';
+import { t } from '../lib/ui';
 
 type Item = { to: string; label: string; icon: () => React.JSX.Element; count?: 'open' | 'late' | 'plan' | 'call' | 'extra' | 'rep' };
 const NAV: { group: string; items: Item[] }[] = [
@@ -58,9 +59,9 @@ export function Shell() {
         <nav className="nav">
           {NAV.map((g) => (
             <div key={g.group}>
-              <h6>{g.group}</h6>
+              <h6>{t(g.group)}</h6>
               {g.items.map((n) => (
-                <NavLink key={n.to} to={n.to} end={n.to === '/'}><n.icon /><span>{n.label}</span>
+                <NavLink key={n.to} to={n.to} end={n.to === '/'}><n.icon /><span>{t(n.label)}</span>
                   {n.count === 'open' && open > 0 && <em className="cnt">{open}</em>}
                   {n.count === 'late' && late > 0 && <em className="cnt">{late}</em>}
                   {n.count === 'plan' && plan > 0 && <em className="cnt">{plan}</em>}
@@ -80,7 +81,7 @@ export function Shell() {
           <div className="brand">A Y B</div>
           <div className="topbar-r">
             <ViewAs />
-            <span className={'net' + (online ? '' : ' off')}><i />{online ? 'Online' : 'Offline'}</span>
+            <span className={'net' + (online ? '' : ' off')}><i />{online ? t('Online') : t('Offline')}</span>
             <span className="who">{account.company} · <b>{tradeById(account.trade)?.name}</b></span>
           </div>
         </header>
@@ -89,7 +90,7 @@ export function Shell() {
       </div>
       <nav className="tabbar">
         {all.filter((n) => TABS.includes(n.to)).map((n) => (
-          <NavLink key={n.to} to={n.to} end={n.to === '/'}><n.icon />{n.label}</NavLink>
+          <NavLink key={n.to} to={n.to} end={n.to === '/'}><n.icon />{t(n.label)}</NavLink>
         ))}
       </nav>
     </div>

@@ -1,6 +1,7 @@
 import type { Account, Customer } from '../store';
 import type { Ev } from './events';
 import { quoteLines } from '../lib/stats';
+import { t } from '../lib/ui';
 
 /** Adres van de AYB-server. Leeg = de app werkt zoals voorheen, alleen op dit toestel. */
 export const API = (import.meta.env.VITE_API_URL ?? '').replace(/\/$/, '');
@@ -20,7 +21,7 @@ export async function call<T>(path: string, opt: { method?: string; body?: unkno
     method: opt.method ?? (opt.body ? 'POST' : 'GET'),
     headers: { 'content-type': 'application/json', ...(opt.token ? { authorization: `Bearer ${opt.token}` } : {}) },
     body: opt.body ? JSON.stringify(opt.body) : undefined,
-  }).catch(() => { throw new ApiError('Geen verbinding met de server.', 0); });
+  }).catch(() => { throw new ApiError(t('Geen verbinding met de server.'), 0); });
   const data = await r.json().catch(() => ({}));
   if (!r.ok) throw new ApiError((data as { error?: string }).error ?? `Fout ${r.status}`, r.status);
   return data as T;
@@ -34,7 +35,7 @@ export function snapshotOf(account: Account, customers: Customer[]) {
 export const linkUrl = (token: string) => `${API}/#/k/${token}`;
 export async function customerLink(customer: string) {
   const s = owner.get();
-  if (!s) throw new ApiError('Niet aangemeld.', 401);
+  if (!s) throw new ApiError(t('Niet aangemeld.'), 401);
   const { token } = await call<{ token: string }>('/link', { body: { customer }, token: s.token });
   return linkUrl(token);
 }

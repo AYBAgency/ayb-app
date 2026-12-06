@@ -12,6 +12,7 @@ import { dateL, LANGS, langOf, term, translator, unit, type Lang } from '../lib/
 import { fmtM } from '../lib/survey';
 import { SignModal } from '../components/SignModal';
 import { ViewAs } from '../components/ViewAs';
+import { t as tx } from '../lib/ui';
 
 type Tab = 'status' | 'offerte' | 'aanpassen' | 'meerwerk' | 'facturen';
 
@@ -56,7 +57,7 @@ export function PortaalView({ account, c, send, remote }: { account: Account; c:
             <div className="lbl">{T('Uw werf')} · {c.address}, {c.city}</div>
             <h1>{T('Dag')} <em>{c.name}</em></h1>
           </div>
-          <select className="input" style={{ maxWidth: 160 }} value={lang} onChange={(e) => send({ t: 'lang', cid: c.id, lang: e.target.value as Lang })} aria-label="Taal">
+          <select className="input" style={{ maxWidth: 160 }} value={lang} onChange={(e) => send({ t: 'lang', cid: c.id, lang: e.target.value as Lang })} aria-label={tx('Taal')}>
             {(Object.keys(LANGS) as Lang[]).map((l) => <option key={l} value={l}>{LANGS[l]}</option>)}
           </select>
         </div>
@@ -205,12 +206,12 @@ function PortaalKies() {
   const customers = all.filter((c) => c.quote);
   return (
     <div className="portal">
-      <header className="portal-top"><div className="brand">A Y B <small>Klant</small></div><ViewAs /></header>
+      <header className="portal-top"><div className="brand">A Y B <small>{tx('Klant')}</small></div><ViewAs /></header>
       <main className="portal-main">
-        <h1>Bekijk als <em>klant</em></h1>
-        <p className="muted" style={{ margin: 0 }}>Elke klant krijgt een eigen link naar deze pagina, zonder app te downloaden. Kies een klant om te zien wat hij ziet.</p>
-        {customers.length === 0 ? <div className="empty">Nog geen klanten met een offerte.</div>
-          : <div className="rl">{customers.map((c) => <Link key={c.id} to={`/portaal/${c.id}`} className="rr rep"><span className="tag">{c.quote!.signedAt ? 'getekend' : 'open'}</span><div><b>{c.name}</b><small>{c.address}, {c.city}</small></div><span /></Link>)}</div>}
+        <h1>{tx('Bekijk als')}{' '}<em>{tx('klant')}</em></h1>
+        <p className="muted" style={{ margin: 0 }}>{tx('Elke klant krijgt een eigen link naar deze pagina, zonder app te downloaden. Kies een klant om te zien wat hij ziet.')}</p>
+        {customers.length === 0 ? <div className="empty">{tx('Nog geen klanten met een offerte.')}</div>
+          : <div className="rl">{customers.map((c) => <Link key={c.id} to={`/portaal/${c.id}`} className="rr rep"><span className="tag">{c.quote!.signedAt ? tx('getekend') : tx('open')}</span><div><b>{c.name}</b><small>{c.address}, {c.city}</small></div><span /></Link>)}</div>}
       </main>
     </div>
   );

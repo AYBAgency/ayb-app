@@ -6,6 +6,7 @@ import { classify, fmtHM, newId, REPORT_LABEL, shiftMinutes, type Shift } from '
 import { WeatherCard } from '../components/WeatherCard';
 import { ViewAs } from '../components/ViewAs';
 import { fmtM } from '../lib/survey';
+import { t as tx, uiLocale, uiLang, SPEECH_LOCALE } from '../lib/ui';
 
 /* Spraak (Web Speech API): werkt in Chrome/Android en Safari/iPad; anders typt de ploeg. */
 type Rec = { lang: string; continuous: boolean; interimResults: boolean; start: () => void; stop: () => void; onresult: (e: { results: ArrayLike<ArrayLike<{ transcript: string }>> }) => void; onend: () => void; onerror: () => void };
@@ -50,9 +51,9 @@ export function PloegView({ account, customers, send, crewFixed, onLogout }: { a
     const t = raw.toLowerCase().trim();
     if (/^(stop|einde) (de )?pauze|pauze (stop|voorbij|gedaan)|verder werken/.test(t)) return act.resume(), 'Pauze gestopt';
     if (/^pauze/.test(t)) return act.pause(), 'Pauze gestart';
-    if (/^uitklokken|^ik stop|^klaar voor vandaag/.test(t)) return act.out(), 'Uitgeklokt';
-    if (/^inklokken|^ik begin|^start/.test(t)) return act.in(), 'Ingeklokt';
-    report(raw); return `Gemeld als ${REPORT_LABEL[classify(raw)].toLowerCase()}`;
+    if (/^uitklokken|^ik stop|^klaar voor vandaag/.test(t)) return act.out(), tx('Uitgeklokt');
+    if (/^inklokken|^ik begin|^start/.test(t)) return act.in(), tx('Ingeklokt');
+    report(raw); return tx('Gemeld als {v}', { v: REPORT_LABEL[classify(raw)].toLowerCase() });
   };
 
   // uren deze week
@@ -64,56 +65,56 @@ export function PloegView({ account, customers, send, crewFixed, onLogout }: { a
   return (
     <div className="portal">
       <header className="portal-top">
-        <div className="brand">A Y B <small>Ploeg</small></div>
-        {onLogout ? <button className="btn small" onClick={onLogout}>Afmelden</button> : <ViewAs />}
+        <div className="brand">A Y B <small>{tx('Ploeg')}</small></div>
+        {onLogout ? <button className="btn small" onClick={onLogout}>{tx('Afmelden')}</button> : <ViewAs />}
       </header>
       <main className="portal-main">
         <div className="row" style={{ justifyContent: 'space-between', flexWrap: 'wrap', gap: 10 }}>
           <div>
-            <div className="lbl">{new Date().toLocaleDateString('nl-BE', { weekday: 'long', day: 'numeric', month: 'long' })}</div>
-            <h1>Goeiedag, <em>{crew.name}</em></h1>
+            <div className="lbl">{new Date().toLocaleDateString(uiLocale(), { weekday: 'long', day: 'numeric', month: 'long' })}</div>
+            <h1>{tx('Goeiedag,')}{' '}<em>{crew.name}</em></h1>
             {crew.members && <span className="muted">{crew.members}</span>}
           </div>
           {!crewFixed && crews.length > 1 && <select className="input" style={{ maxWidth: 200 }} value={crew.id} onChange={(e) => { setCrew(e.target.value); try { localStorage.setItem('ayb-ploeg', e.target.value); } catch { /* */ } }}>{crews.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}</select>}
         </div>
 
-        {!site ? <div className="empty">Geen werf gepland voor {crew.name}. De planning komt van {account.name}.</div> : <>
+        {!site ? <div className="empty">{tx('Geen werf gepland voor {name}. De planning komt van {name2}.', { name: crew.name, name2: account.name })}</div> : <>
           <div className="card site">
-            <div className="lbl">{site.job && jobDays(site.job).includes(today) ? 'Werf van vandaag' : `Volgende werf · ${new Date(site.job?.start ?? Date.now()).toLocaleDateString('nl-BE', { weekday: 'long', day: 'numeric', month: 'long' })}`}</div>
+            <div className="lbl">{site.job && jobDays(site.job).includes(today) ? tx('Werf van vandaag') : tx('Volgende werf · {v}', { v: new Date(site.job?.start ?? Date.now()).toLocaleDateString(uiLocale(), { weekday: 'long', day: 'numeric', month: 'long' }) })}</div>
             <h2 style={{ margin: '4px 0' }}>{site.address}, {site.city}</h2>
             <div className="row" style={{ gap: 8, flexWrap: 'wrap' }}>
-              <a className="btn small" href={`https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(`${site.address}, ${site.postcode} ${site.city}`)}`} target="_blank" rel="noreferrer">Route</a>
-              {site.phone && <a className="btn small" href={`tel:${site.phone}`}>Klant bellen ({site.name})</a>}
-              {account.phone && <a className="btn small" href={`tel:${account.phone}`}>{account.name} bellen</a>}
+              <a className="btn small" href={`https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(`${site.address}, ${site.postcode} ${site.city}`)}`} target="_blank" rel="noreferrer">{tx('Route')}</a>
+              {site.phone && <a className="btn small" href={`tel:${site.phone}`}>{tx('Klant bellen ({name})', { name: site.name })}</a>}
+              {account.phone && <a className="btn small" href={`tel:${account.phone}`}>{tx('{name} bellen', { name: account.name })}</a>}
             </div>
-            <div className="lbl" style={{ marginTop: 14 }}>Wat moet er gebeuren</div>
+            <div className="lbl" style={{ marginTop: 14 }}>{tx('Wat moet er gebeuren')}</div>
             <ul className="todo">{(site.quote?.lines ?? []).filter((l) => l.id !== 'verplaatsing').map((l) => (
-              <li key={l.id}><b>{l.label}</b><span className="muted">{l.group} · {l.unit === 'forfait' ? 'forfait' : `${l.unit === 'stuk' ? l.qty : fmtM(l.qty)} ${l.unit}`}</span></li>))}</ul>
+              <li key={l.id}><b>{l.label}</b><span className="muted">{l.group} · {l.unit === 'forfait' ? tx('forfait') : `${l.unit === 'stuk' ? l.qty : fmtM(l.qty)} ${l.unit}`}</span></li>))}</ul>
           </div>
 
           <div className="clock">
-            <div className="clock-time"><b>{fmtHM(todayMin)}</b><span>{!shift ? 'Niet ingeklokt' : paused ? 'Pauze' : `Ingeklokt sinds ${new Date(shift.in).toLocaleTimeString('nl-BE', { hour: '2-digit', minute: '2-digit' })}`}</span></div>
+            <div className="clock-time"><b>{fmtHM(todayMin)}</b><span>{!shift ? tx('Niet ingeklokt') : paused ? tx('Pauze') : tx('Ingeklokt sinds {v}', { v: new Date(shift.in).toLocaleTimeString(uiLocale(), { hour: '2-digit', minute: '2-digit' }) })}</span></div>
             <div className="clock-btns">
-              {!shift && <button className="btn primary big" onClick={act.in}>Inklokken</button>}
-              {shift && !paused && <button className="btn big" onClick={act.pause}>Pauze</button>}
-              {shift && paused && <button className="btn primary big" onClick={act.resume}>Stop pauze</button>}
-              {shift && <button className="btn big" onClick={act.out}>Uitklokken</button>}
+              {!shift && <button className="btn primary big" onClick={act.in}>{tx('Inklokken')}</button>}
+              {shift && !paused && <button className="btn big" onClick={act.pause}>{tx('Pauze')}</button>}
+              {shift && paused && <button className="btn primary big" onClick={act.resume}>{tx('Stop pauze')}</button>}
+              {shift && <button className="btn big" onClick={act.out}>{tx('Uitklokken')}</button>}
             </div>
           </div>
 
           <Speak onText={said} />
 
           {myReports.length > 0 && <div className="rl">{myReports.map((r) => (
-            <div key={r.id} className="rr rep"><span className={`tag rk-${r.kind}`}>{REPORT_LABEL[r.kind]}</span><div>“{r.text}”<small>{new Date(r.at).toLocaleTimeString('nl-BE', { hour: '2-digit', minute: '2-digit' })}{r.doneAt ? ' · gezien door ' + account.name : ''}</small></div><span /></div>))}</div>}
+            <div key={r.id} className="rr rep"><span className={`tag rk-${r.kind}`}>{REPORT_LABEL[r.kind]}</span><div>“{r.text}”<small>{new Date(r.at).toLocaleTimeString(uiLocale(), { hour: '2-digit', minute: '2-digit' })}{r.doneAt ? tx(' · gezien door ') + account.name : ''}</small></div><span /></div>))}</div>}
 
           <WeatherCard lat={site.lat} lon={site.lon} place={`${site.address}, ${site.city}`} roof={account.trade === 'dak'} />
         </>}
 
         <div>
-          <div className="lbl">Uw uren deze week</div>
+          <div className="lbl">{tx('Uw uren deze week')}</div>
           <div className="wk-hours">{week.map((x) => (
-            <div key={x.d} className={x.d === today ? 'on' : ''}><span>{new Date(x.d).toLocaleDateString('nl-BE', { weekday: 'short' })}</span><b>{x.min ? fmtHM(x.min) : '–'}</b></div>))}
-            <div className="tot"><span>Totaal</span><b>{fmtHM(week.reduce((a, x) => a + x.min, 0))}</b></div></div>
+            <div key={x.d} className={x.d === today ? 'on' : ''}><span>{new Date(x.d).toLocaleDateString(uiLocale(), { weekday: 'short' })}</span><b>{x.min ? fmtHM(x.min) : '–'}</b></div>))}
+            <div className="tot"><span>{tx('Totaal')}</span><b>{fmtHM(week.reduce((a, x) => a + x.min, 0))}</b></div></div>
         </div>
       </main>
     </div>
@@ -129,19 +130,19 @@ function Speak({ onText }: { onText: (t: string) => string }) {
   const listen = () => {
     if (!SR) return;
     if (on) { rec.current?.stop(); return; }
-    const r = new SR(); r.lang = 'nl-BE'; r.continuous = false; r.interimResults = false;
+    const r = new SR(); r.lang = SPEECH_LOCALE[uiLang()]; r.continuous = false; r.interimResults = false;
     r.onresult = (e) => send(e.results[0][0].transcript);
     r.onend = () => setOn(false); r.onerror = () => setOn(false);
     rec.current = r; setOn(true); r.start();
   };
   return (
     <div className="card speak">
-      <div className="lbl" style={{ margin: 0 }}>Melden of zeggen</div>
-      <p className="muted" style={{ margin: 0, fontSize: 13 }}>Zeg "pauze", "stop pauze" of "uitklokken". Of meld iets: een probleem, vertraging, materiaal dat op is of meerwerk. De baas ziet het meteen.</p>
+      <div className="lbl" style={{ margin: 0 }}>{tx('Melden of zeggen')}</div>
+      <p className="muted" style={{ margin: 0, fontSize: 13 }}>{tx('Zeg "pauze", "stop pauze" of "uitklokken". Of meld iets: een probleem, vertraging, materiaal dat op is of meerwerk. De baas ziet het meteen.')}</p>
       <div className="row" style={{ gap: 8 }}>
-        {SR && <button className={'btn mic' + (on ? ' on' : '')} onClick={listen} aria-label="Inspreken">{on ? 'Luistert…' : '🎤 Inspreken'}</button>}
-        <input className="input" value={txt} onChange={(e) => setTxt(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && send(txt)} placeholder="Bv. twee panlatten zijn rot, klant wil ze vervangen" />
-        <button className="btn primary" disabled={!txt.trim()} onClick={() => send(txt)}>Melden</button>
+        {SR && <button className={'btn mic' + (on ? ' on' : '')} onClick={listen} aria-label={tx('Inspreken')}>{on ? tx('Luistert…') : tx('🎤 Inspreken')}</button>}
+        <input className="input" value={txt} onChange={(e) => setTxt(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && send(txt)} placeholder={tx('Bv. twee panlatten zijn rot, klant wil ze vervangen')} />
+        <button className="btn primary" disabled={!txt.trim()} onClick={() => send(txt)}>{tx('Melden')}</button>
       </div>
       {msg && <div className="toast">{msg}</div>}
     </div>

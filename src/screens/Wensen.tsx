@@ -5,6 +5,11 @@ import { quantities, defaultVat, nextQuoteNr } from '../lib/quote';
 import { fmtM } from '../lib/survey';
 import { Viewer3D } from '../components/Viewer3D';
 import { MicButton } from '../components/MicButton';
+import { t as tx, uiLang } from '../lib/ui';
+import { term } from '../lib/i18n';
+
+/** Keuzes uit de catalogus in de taal van de app. */
+const W = (s: string) => { const x = term(uiLang(), s); return x !== s ? x : tx(s); };
 
 /** Aan tafel met de klant: stijl, kleur en details kiezen. Nog geen prijs. */
 export function Wensen() {
@@ -14,7 +19,7 @@ export function Wensen() {
   const customers = useStore((s) => s.customers);
   const customer = customers.find((c) => c.id === id);
   const update = useStore((s) => s.updateCustomer);
-  if (!customer) return <div className="empty">Klant niet gevonden. <Link to="/klanten">Terug</Link></div>;
+  if (!customer) return <div className="empty">{tx('Klant niet gevonden.')}{' '}<Link to="/klanten">{tx('Terug')}</Link></div>;
 
   const q = quantities(customer.survey);
   const groups = CATALOG[account.trade];
@@ -33,22 +38,22 @@ export function Wensen() {
     <>
       <div className="row" style={{ justifyContent: 'space-between', flexWrap: 'wrap' }}>
         <div>
-          <div className="eyebrow">Wensen van de klant · {customer.name}</div>
-          <h1>Wat wil de klant?</h1>
-          <span className="muted">Kies samen met de klant. De prijs komt pas als alles nagekeken is.</span>
+          <div className="eyebrow">{tx('Wensen van de klant · {name}', { name: customer.name })}</div>
+          <h1>{tx('Wat wil de klant?')}</h1>
+          <span className="muted">{tx('Kies samen met de klant. De prijs komt pas als alles nagekeken is.')}</span>
         </div>
-        <Link className="btn small" to={`/klant/${customer.id}/meten`}>Terug naar meten</Link>
+        <Link className="btn small" to={`/klant/${customer.id}/meten`}>{tx('Terug naar meten')}</Link>
       </div>
 
       {relevant.length === 0 && (
-        <div className="empty">Er is nog niets gemeten. <Link to={`/klant/${customer.id}/meten`}>Eerst meten</Link></div>
+        <div className="empty">{tx('Er is nog niets gemeten.')}{' '}<Link to={`/klant/${customer.id}/meten`}>{tx('Eerst meten')}</Link></div>
       )}
 
       {relevant.length > 0 && (
         <section className="wish">
           <div className="row" style={{ justifyContent: 'space-between', flexWrap: 'wrap' }}>
-            <div><div className="eyebrow">3D-maquette</div><h2>Zo wordt het</h2></div>
-            <span className="tag">past zich aan bij elke keuze</span>
+            <div><div className="eyebrow">{tx('3D-maquette')}</div><h2>{tx('Zo wordt het')}</h2></div>
+            <span className="tag">{tx('past zich aan bij elke keuze')}</span>
           </div>
           <Viewer3D account={account} customer={customer} height={340} />
         </section>
@@ -60,15 +65,15 @@ export function Wensen() {
         return (
           <section key={g.id} className="wish">
             <div className="row" style={{ justifyContent: 'space-between', flexWrap: 'wrap' }}>
-              <div><div className="eyebrow">{g.title}</div><h2>{g.question}</h2></div>
-              <span className="tag">{BASIS_UNIT[g.basis] === 'stuk' ? `${qty} stuks` : `${fmtM(qty)} ${BASIS_UNIT[g.basis]}`} gemeten</span>
+              <div><div className="eyebrow">{W(g.title)}</div><h2>{W(g.question)}</h2></div>
+              <span className="tag">{tx('{v} gemeten', { v: BASIS_UNIT[g.basis] === 'stuk' ? tx('{qty} stuks', { qty }) : `${fmtM(qty)} ${BASIS_UNIT[g.basis]}` })}</span>
             </div>
             <div className="wish-opts">
               {g.options.map((o) => (
                 <button key={o.id} className={'choice' + (wishes[g.id] === o.id ? ' on' : '')} onClick={() => pick(g.id, o.id)} disabled={signed}>
                   {o.swatch && <span className="swatch" style={{ background: o.swatch }} />}
-                  <b>{o.label}</b>
-                  {o.sub && <span className="muted" style={{ fontSize: 13 }}>{o.sub}</span>}
+                  <b>{W(o.label)}</b>
+                  {o.sub && <span className="muted" style={{ fontSize: 13 }}>{W(o.sub)}</span>}
                 </button>
               ))}
             </div>
@@ -78,24 +83,24 @@ export function Wensen() {
 
       {relevant.length > 0 && (
         <section className="wish note-box">
-          <div><div className="eyebrow">In eigen woorden</div><h2>Andere wensen of afspraken</h2></div>
+          <div><div className="eyebrow">{tx('In eigen woorden')}</div><h2>{tx('Andere wensen of afspraken')}</h2></div>
           <textarea className="input" style={{ minHeight: 90 }} value={customer.note ?? ''} disabled={signed}
             onChange={(e) => update(customer.id, { note: e.target.value })}
-            placeholder="Bv. klant wil de oude dakgoot behouden, steiger aan de achterkant, werken na de zomervakantie" />
-          {!signed && <MicButton label="Inspreken" onText={(t) => {
+            placeholder={tx('Bv. klant wil de oude dakgoot behouden, steiger aan de achterkant, werken na de zomervakantie')} />
+          {!signed && <MicButton label={tx('Inspreken')} onText={(t) => {
             const cur = useStore.getState().customers.find((c) => c.id === customer.id)?.note?.trim() ?? '';
             const add = t.charAt(0).toUpperCase() + t.slice(1) + (/[.!?]$/.test(t) ? '' : '.');
             update(customer.id, { note: cur ? `${cur} ${add}` : add });
           }} />}
-          <span className="muted" style={{ fontSize: 13 }}>Komt op de offerte onder "Afspraken".</span>
+          <span className="muted" style={{ fontSize: 13 }}>{tx('Komt op de offerte onder "Afspraken".')}</span>
         </section>
       )}
 
       {relevant.length > 0 && (
         <div className="sticky-bar">
-          <span>{chosen} van {relevant.length} gekozen</span>
+          <span>{tx('{chosen} van {length} gekozen', { chosen, length: relevant.length })}</span>
           <button className="btn primary" disabled={chosen < relevant.length} onClick={done}>
-            {signed ? 'Getekende offerte bekijken' : 'Alles nagekeken: maak de offerte'}
+            {signed ? tx('Getekende offerte bekijken') : tx('Alles nagekeken: maak de offerte')}
           </button>
         </div>
       )}

@@ -3,6 +3,7 @@
 // kolommen, de prijs op elke regel.
 
 import type { Article } from './suppliers';
+import { t as tx } from './ui';
 
 export type Source = 'Excel' | 'CSV' | 'PDF' | 'tekst';
 /** text: het begin van het bestand, om de leverancier te herkennen */
@@ -193,7 +194,7 @@ export async function parseFile(name: string, data: ArrayBuffer): Promise<ParseR
     }
     return best;
   }
-  if (ext === 'xls') throw new Error('Oud Excel-formaat (.xls). Bewaar het bestand in Excel als .xlsx en probeer opnieuw.');
+  if (ext === 'xls') throw new Error(tx('Oud Excel-formaat (.xls). Bewaar het bestand in Excel als .xlsx en probeer opnieuw.'));
   if (ext === 'pdf') {
     const rows = await pdfRows(data);
     const table = parseRows(rows);

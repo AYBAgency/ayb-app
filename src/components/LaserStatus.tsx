@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { Capacitor } from '@capacitor/core';
 import { useLaser, canScanBluetooth, pairBluetoothLaser } from '../devices/detect';
+import { t } from '../lib/ui';
 
 /** Klein statuslabel: zoekt de laser, of toont welke laser herkend is + laatste maat. */
 export function LaserStatus({ compact = false }: { compact?: boolean }) {
@@ -11,12 +12,12 @@ export function LaserStatus({ compact = false }: { compact?: boolean }) {
     <div className={'laser-status ' + status} title={err}>
       <i />
       <div style={{ minWidth: 0 }}>
-        <b>{status === 'herkend' ? `${laser?.brand} herkend` : 'Laser zoeken…'}</b>
+        <b>{status === 'herkend' ? t('{brand} herkend', { brand: laser?.brand }) : t('Laser zoeken…')}</b>
         {!compact && <span>{status === 'herkend'
-          ? (warning || (needsLearning ? 'Nog aan te leren: zie Instellingen, Meettoestel' : last ? `Laatste meting ${last.distance.toFixed(3).replace('.', ',')} m` : 'Klaar om te meten'))
-          : 'Zet uw laser aan of druk op de meetknop'}</span>}
+          ? (warning || (needsLearning ? t('Nog aan te leren: zie Instellingen, Meettoestel') : last ? t('Laatste meting {v} m', { v: last.distance.toFixed(3).replace('.', ',') }) : t('Klaar om te meten')))
+          : t('Zet uw laser aan of druk op de meetknop')}</span>}
       </div>
-      {status === 'zoeken' && (canScanBluetooth() || Capacitor.isNativePlatform()) && !compact && <button className="btn small" onClick={pair}>Koppelen</button>}
+      {status === 'zoeken' && (canScanBluetooth() || Capacitor.isNativePlatform()) && !compact && <button className="btn small" onClick={pair}>{t('Koppelen')}</button>}
     </div>
   );
 }
