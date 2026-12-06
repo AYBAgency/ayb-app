@@ -557,5 +557,6 @@ h1 em { text-transform: uppercase; }
 
 /* taalkeuze */
 .welkom-lang { display: flex; justify-content: flex-end; }
-.lang-pick { justify-self: start; }
+.lang-pick { justify-self: start; align-self: flex-start; }
 .lang-pick button { letter-spacing: .04em; }
+.lang-pick.big button { padding: 18px 28px; font-size: 17px; }

@@ -6,10 +6,11 @@ import { newInboxCode } from '../lib/inbox';
 import { call, cloudOn, owner } from '../sync/cloud';
 import { askMicrophone, setMicMuted, type Perm } from '../lib/speech';
 import { t as tx } from '../lib/ui';
+import { LangPicker } from '../components/LangPicker';
 
 
 // Prijzen en percentages staan op gangbare waarden per vak; de vakman past ze later aan bij Instellingen.
-const STEPS = [tx('Uw vak'), tx('Uw bedrijf'), tx('Meettoestel'), tx('Toestemming')];
+const STEPS = [tx('Taal'), tx('Uw vak'), tx('Uw bedrijf'), tx('Meettoestel'), tx('Toestemming')];
 
 export function Onboarding({ onBack }: { onBack?: () => void }) {
   const [pass, setPass] = useState('');
@@ -44,7 +45,7 @@ export function Onboarding({ onBack }: { onBack?: () => void }) {
   const f = (k: keyof typeof form) => (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => setForm({ ...form, [k]: e.target.value });
 
   const okEmail = /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(form.email.trim());
-  const canNext = [!!trade, !!form.name.trim() && !!form.company.trim() && (!cloudOn || (okEmail && pass.length >= 8)), !!deviceId, true][step];
+  const canNext = [true, !!trade, !!form.name.trim() && !!form.company.trim() && (!cloudOn || (okEmail && pass.length >= 8)), !!deviceId, true][step];
 
   const finish = async () => {
     // met de server: meteen een online account, zodat de ploeg en de klanten kunnen meedoen
@@ -55,7 +56,7 @@ export function Onboarding({ onBack }: { onBack?: () => void }) {
         owner.set({ token: r.token, code: r.code, email: form.email.trim().toLowerCase(), rev: 0, seen: 0 });
       } catch (e) {
         setBusy(false);
-        if ((e as { status?: number }).status !== 0) { setErr((e as Error).message); setStep(1); return; }
+        if ((e as { status?: number }).status !== 0) { setErr((e as Error).message); setStep(2); return; }
         // geen internet: gewoon verder, koppelen kan later bij Account
       }
     }
@@ -83,7 +84,15 @@ export function Onboarding({ onBack }: { onBack?: () => void }) {
       <main>
         {step === 0 && (
           <>
-            <div><div className="eyebrow">{tx('Stap 1 van 4')}</div><h1>{tx('Wat is uw vak?')}</h1>
+            <div><div className="eyebrow">{tx('Stap 1 van 5')}</div><h1>{tx('Kies uw taal')}</h1>
+              <p className="muted">{tx('De app, de knoppen en het inspreken bij het meten komen in deze taal. U kan dit altijd aanpassen bij Instellingen.')}</p></div>
+            <LangPicker big onPick={() => { try { sessionStorage.setItem('ayb-welkom', 'nieuw'); } catch { /* geen opslag */ } }} />
+          </>
+        )}
+
+        {step === 1 && (
+          <>
+            <div><div className="eyebrow">{tx('Stap 2 van 5')}</div><h1>{tx('Wat is uw vak?')}</h1>
               <p className="muted">{tx('U krijgt enkel wat u nodig hebt. Een dakdekker ziet een 3D-dak, de andere vakken een plattegrond.')}</p></div>
             <div className="grid2">
               {TRADES.map((tr) => (
@@ -97,9 +106,9 @@ export function Onboarding({ onBack }: { onBack?: () => void }) {
           </>
         )}
 
-        {step === 1 && (
+        {step === 2 && (
           <>
-            <div><div className="eyebrow">{tx('Stap 2 van 4')}</div><h1>{tx('Uw bedrijf')}</h1>
+            <div><div className="eyebrow">{tx('Stap 3 van 5')}</div><h1>{tx('Uw bedrijf')}</h1>
               <p className="muted">{tx('Dit komt op uw offertes en facturen.')}</p></div>
             <div className="grid2">
               <label className="field"><span>{tx('Uw naam')}</span><input className="input" value={form.name} onChange={f('name')} placeholder={tx('Jan Peeters')} /></label>
@@ -120,17 +129,17 @@ export function Onboarding({ onBack }: { onBack?: () => void }) {
           </>
         )}
 
-        {step === 2 && t && (
+        {step === 3 && t && (
           <>
-            <div><div className="eyebrow">{tx('Stap 3 van 4')}</div><h1>{tx('Met welk toestel meet u?')}</h1>
+            <div><div className="eyebrow">{tx('Stap 4 van 5')}</div><h1>{tx('Met welk toestel meet u?')}</h1>
               <p className="muted">{tx('Elke laser met Bluetooth werkt met AYB. Hebt u nog geen toestel? Kies de testlaser of zelf ingeven: u kan later altijd een toestel toevoegen.')}</p></div>
             <DeviceStep trade={t} value={deviceId} onChange={setDeviceId} />
           </>
         )}
 
-        {step === 3 && (
+        {step === 4 && (
           <>
-            <div><div className="eyebrow">{tx('Stap 4 van 4')}</div><h1>{tx('Toestemming')}</h1>
+            <div><div className="eyebrow">{tx('Stap 5 van 5')}</div><h1>{tx('Toestemming')}</h1>
               <p className="muted">{tx('AYB vraagt één keer toegang tot de microfoon. Zo kan u tijdens het meten gewoon spreken: zeg de maat en ze staat erin, zonder te typen.')}</p></div>
             <div className="perm-list">
               {([['mic', '🎙️', tx('Microfoon'), tx('Maten, wensen en afspraken inspreken. Bij het meten luistert AYB vanzelf; u kan de microfoon altijd uitzetten.')],
@@ -154,7 +163,7 @@ export function Onboarding({ onBack }: { onBack?: () => void }) {
 
         <div className="onb-foot">
           <button className="btn" onClick={() => (step ? setStep(step - 1) : onBack?.())} style={{ visibility: step || onBack ? 'visible' : 'hidden' }}>{tx('Terug')}</button>
-          {step < 3
+          {step < 4
             ? <button className="btn primary" disabled={!canNext} onClick={() => setStep(step + 1)}>{tx('Volgende')}</button>
             : <button className="btn primary" disabled={!canNext || busy} onClick={finish}>{busy ? tx('Even geduld…') : tx('Account aanmaken')}</button>}
         </div>
