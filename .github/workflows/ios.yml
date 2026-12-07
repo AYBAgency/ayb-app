@@ -1,7 +1,7 @@
 name: iPad-app naar TestFlight
 
 # Bouwt de iPad/iPhone-app op een Mac van GitHub en zet ze op TestFlight.
-# Werkt pas zodra deze geheimen bij GitHub staan: ASC_KEY_ID, ASC_ISSUER_ID, ASC_KEY_P8, APPLE_TEAM_ID.
+# Sleutel-ID, Issuer ID en Team ID zijn geen geheimen en staan hieronder. Alleen ASC_KEY_P8 moet als geheim bij GitHub staan.
 on:
   push:
     branches: [main]
@@ -11,10 +11,10 @@ jobs:
   ios:
     runs-on: macos-15
     env:
-      ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
-      ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+      ASC_KEY_ID: ${{ secrets.ASC_KEY_ID || 'G46WXQ3UPS' }}
+      ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID || '78705435-82f7-4ad1-8c05-7657b6aaac84' }}
       ASC_KEY_P8: ${{ secrets.ASC_KEY_P8 }}
-      APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+      APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID || '33892J44BG' }}
       VITE_API_URL: ${{ vars.API_URL || 'https://ayb-api.snowy-river-a025.workers.dev' }}
     steps:
       - name: Sleutels aanwezig?
