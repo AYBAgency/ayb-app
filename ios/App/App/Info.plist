@@ -4,6 +4,8 @@
 <dict>
 	<key>NSBluetoothAlwaysUsageDescription</key>
 	<string>AYB gebruikt Bluetooth om uw laser te herkennen zodra hij aanstaat en metingen rechtstreeks te ontvangen.</string>
+	<key>ITSAppUsesNonExemptEncryption</key>
+	<false/>
 	<key>NSMicrophoneUsageDescription</key>
 	<string>AYB gebruikt de microfoon zodat u maten, wensen en notities kan inspreken in plaats van typen.</string>
 	<key>NSSpeechRecognitionUsageDescription</key>
