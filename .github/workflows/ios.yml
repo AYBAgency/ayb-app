@@ -9,7 +9,7 @@ on:
 
 jobs:
   ios:
-    runs-on: macos-15
+    runs-on: macos-14
     env:
       ASC_KEY_ID: ${{ secrets.ASC_KEY_ID || 'G46WXQ3UPS' }}
       ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID || '78705435-82f7-4ad1-8c05-7657b6aaac84' }}
