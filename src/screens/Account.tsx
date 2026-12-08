@@ -16,7 +16,7 @@ export function Account() {
   const rows: [string, string][] = [
     [t('Naam'), a.name], [t('Bedrijf'), a.company], [a.country === 'BE' ? t('Ondernemingsnummer') : t('KvK / btw'), a.vat || '—'],
     [t('E-mail'), a.email || '—'], [t('Telefoon'), a.phone || '—'], [t('Land'), a.country === 'BE' ? t('België') : t('Nederland')],
-    [t('Vak'), tradeById(a.trade)?.name ?? ''], [t('Wat u doet'), a.service],
+    [t('Vak'), tradeById(a.trade)?.name ?? ''],
   ];
   return (
     <>
