@@ -2,7 +2,8 @@ import { useStore } from '../store';
 import { CloudCard } from '../components/CloudCard';
 import { call, owner } from '../sync/cloud';
 import { t } from '../lib/ui';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
+import { bioInfo, bioOff, bioSave, bioSaved, bioUpdate } from '../lib/biometric';
 import { Link } from 'react-router-dom';
 import { useFounder } from './Beheer';
 import { SECTIONS } from './Instellingen';
@@ -26,6 +27,7 @@ export function Account() {
           </Link>))}
       </div>
       <CloudCard />
+      {owner.get() && <BioCard />}
       {owner.get() && <PasswordCard />}
       <div className="row" style={{ gap: 8, flexWrap: 'wrap' }}>
         {/* afmelden: uw gegevens blijven online bewaard; in de demo terug naar het aanmeldscherm */}
@@ -48,6 +50,39 @@ function FounderLink() {
   );
 }
 
+/** Inloggen met Face ID / Touch ID aan- of uitzetten (alleen in de app op een toestel dat het kan). */
+function BioCard() {
+  const [label, setLabel] = useState('');
+  const [on, setOn] = useState(false);
+  const [pass, setPass] = useState('');
+  const [msg, setMsg] = useState('');
+  const [busy, setBusy] = useState(false);
+  useEffect(() => { void (async () => { const i = await bioInfo(); if (i.available) { setLabel(i.label); setOn(await bioSaved()); } })(); }, []);
+  if (!label) return null;
+  const enable = async () => {
+    const s = owner.get()!; setBusy(true); setMsg('');
+    try {
+      await call('/login', { body: { email: s.email, password: pass } }); // wachtwoord nakijken
+      if (await bioSave(s.email, pass, label)) { setOn(true); setPass(''); } else setMsg(t('{b} werd niet bevestigd.', { b: label }));
+    } catch (e) { setMsg((e as ApiError).message); }
+    setBusy(false);
+  };
+  return (
+    <div className="card" style={{ display: 'grid', gap: 10 }}>
+      <div className="lbl" style={{ margin: 0 }}>{t('Inloggen met {b}', { b: label })}</div>
+      {on ? <>
+        <span className="muted">{t('Staat aan. U logt in zonder wachtwoord te typen.')}</span>
+        <button className="btn small" style={{ justifySelf: 'start' }} onClick={async () => { await bioOff(); setOn(false); }}>{t('Uitzetten')}</button>
+      </> : <>
+        <span className="muted">{t('Vul één keer uw wachtwoord in. Daarna logt u in met {b}.', { b: label })}</span>
+        <input className="input" type="password" autoComplete="current-password" value={pass} onChange={(e) => setPass(e.target.value)} aria-label={t('Wachtwoord')} />
+        <button className="btn small primary" style={{ justifySelf: 'start' }} disabled={pass.length < 8 || busy} onClick={enable}>{busy ? t('Even geduld…') : t('Aanzetten')}</button>
+      </>}
+      {msg && <span className="muted">{msg}</span>}
+    </div>
+  );
+}
+
 /** Eigen wachtwoord wijzigen (ook na een tijdelijk wachtwoord van AYB). */
 function PasswordCard() {
   const [open, setOpen] = useState(false);
@@ -57,7 +92,7 @@ function PasswordCard() {
   const [busy, setBusy] = useState(false);
   const save = async () => {
     setBusy(true); setMsg('');
-    try { await call('/password', { body: { old, new: nw }, token: owner.get()!.token }); setOld(''); setNw(''); setOpen(false); setMsg(t('Uw wachtwoord is gewijzigd.')); }
+    try { await call('/password', { body: { old, new: nw }, token: owner.get()!.token }); await bioUpdate(owner.get()!.email, nw); setOld(''); setNw(''); setOpen(false); setMsg(t('Uw wachtwoord is gewijzigd.')); }
     catch (e) { setMsg((e as ApiError).message); }
     setBusy(false);
   };

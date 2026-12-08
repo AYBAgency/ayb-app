@@ -751,3 +751,12 @@ html, body { overflow-x: clip; max-width: 100%; overscroll-behavior-x: none; }
 @media (max-width: 700px) { .panel table, .card table.tbl { display: block; max-width: 100%; overflow-x: auto; } }
 .kpis { grid-template-columns: repeat(4, minmax(0, 1fr)); }
 @media (max-width: 760px) { .kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); } .kpi { min-width: 0; padding: 18px 8px; } .kpi b { font-size: clamp(22px, 7vw, 34px) !important; overflow-wrap: anywhere; } }
+
+/* bevestigingscode bij een nieuw account */
+.code-ask { display: grid; gap: 8px; border-color: var(--accent); }
+.code-input { font-size: 28px; letter-spacing: 10px; text-align: center; max-width: 260px; }
+/* vraag: inloggen met Face ID */
+.bio-ask { position: fixed; inset: 0; z-index: 3000; background: rgba(5, 9, 18, .72); display: grid; place-items: center; padding: 16px; }
+.bio-box { background: var(--card, #121a2b); border: 1px solid var(--line2); padding: 22px; max-width: 380px; width: 100%; display: grid; gap: 10px; box-sizing: border-box; }
+.bio-box p { margin: 0; color: var(--muted); }
+.bio-row { display: flex; gap: 8px; flex-wrap: wrap; }

@@ -10,13 +10,16 @@ import { BooksError, mock, PROVIDERS, providerById, withEnv, type BooksEnv, type
  * - login per ploeg (bedrijfscode + pincode);
  * - een vaste link per klant;
  * - koppeling met het facturatieprogramma van de vakman: facturen en herinneringen vertrekken daaruit, niet uit AYB.
- * AYB verstuurt zelf geen mails of sms.
+ * AYB verstuurt zelf geen mails of sms, behalve de bevestigingscode bij een nieuw account
+ * (van noreply@getayb.io via Resend, alleen als RESEND_API_KEY is ingesteld).
  */
 export interface Env extends BooksEnv {
   DB: D1Database;
   STATE: KVNamespace;
   ASSETS?: Fetcher;
   BOOKS_KEY?: string; // versleutelt de sleutels van de facturatieprogramma's
+  RESEND_API_KEY?: string; // mailt de bevestigingscode bij een nieuw account
+  MAIL_FROM?: string; // afzender, standaard "AYB <noreply@getayb.io>"
 }
 interface Snapshot { rev: number; seen: number; account: Account; customers: Customer[] }
 interface Who { company: string; role: 'owner' | 'crew'; crew?: string }
@@ -76,6 +79,29 @@ async function createUser(env: Env, email: string, pass: string, name: string) {
   ]);
   return { company, code: c };
 }
+/* ---------------- bevestigingscode bij een nieuw account ---------------- */
+interface Pending { h: string; n: number; ok?: boolean }
+const VERIFY_TTL = 15 * 60; // 15 minuten
+const vkey = async (email: string) => `verify:${await sha(email)}`;
+const MAILS: Record<string, { subject: string; body: (c: string) => string }> = {
+  nl: { subject: 'Uw AYB-code: {c}', body: (c) => `Welkom bij AYB.\n\nUw code om uw account te bevestigen is: ${c}\n\nDe code is 15 minuten geldig. Hebt u geen account aangemaakt? Dan mag u deze mail negeren.` },
+  fr: { subject: 'Votre code AYB : {c}', body: (c) => `Bienvenue chez AYB.\n\nVotre code pour confirmer votre compte : ${c}\n\nLe code est valable 15 minutes. Vous n'avez pas créé de compte ? Ignorez ce message.` },
+  en: { subject: 'Your AYB code: {c}', body: (c) => `Welcome to AYB.\n\nYour code to confirm your account is: ${c}\n\nThe code is valid for 15 minutes. Didn't create an account? You can ignore this email.` },
+};
+async function mailCode(env: Env, to: string, c: string, lang: string) {
+  const m = MAILS[lang] ?? MAILS.nl;
+  const text = m.body(c);
+  const html = `<div style="font-family:Helvetica,Arial,sans-serif;max-width:480px;margin:auto;padding:24px;color:#0d1626">
+    <div style="font-size:22px;letter-spacing:8px;font-weight:600">A Y B</div>
+    <p style="white-space:pre-line">${text.replace(c, '')}</p>
+    <div style="font-size:34px;letter-spacing:10px;font-weight:700;background:#0d1626;color:#c9a96e;padding:16px;text-align:center">${c}</div></div>`;
+  const r = await fetch('https://api.resend.com/emails', {
+    method: 'POST', headers: { authorization: `Bearer ${env.RESEND_API_KEY}`, 'content-type': 'application/json' },
+    body: JSON.stringify({ from: env.MAIL_FROM || 'AYB <noreply@getayb.io>', to: [to], subject: m.subject.replace('{c}', c), text, html }),
+  });
+  if (!r.ok) throw new Error(`mail ${r.status}`);
+}
+
 /** Demo-account: een voorbeeldbedrijf met klanten, met een tijdelijk wachtwoord dat alleen de oprichter één keer ziet. */
 async function demoUser(env: Env, email: string, naam: string) {
   const pass = tempPass();
@@ -199,12 +225,43 @@ async function api(req: Request, env: Env, url: URL, ctx: ExecutionContext): Pro
   const body = async <T>() => (req.method === 'GET' ? ({} as T) : ((await req.json().catch(() => ({}))) as T));
 
   // --- vakman: account aanmaken en aanmelden
+  // stap 1: code mailen (zonder maildienst: geen code nodig)
+  if (path === '/register/code' && req.method === 'POST') {
+    const b = await body<{ email: string; lang?: string }>();
+    const email = (b.email ?? '').trim().toLowerCase();
+    if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) return fail('Geef een geldig e-mailadres.');
+    if (await env.DB.prepare('SELECT 1 FROM users WHERE email = ?').bind(email).first()) return fail('Er bestaat al een account met dit e-mailadres. Meld u aan.', 409);
+    if (!env.RESEND_API_KEY) return json({ needed: false });
+    if (await tooMany(env, `m:${email}`)) return fail('Te veel codes gevraagd. Probeer het over een kwartier opnieuw.', 429);
+    await attempt(env, `m:${email}`);
+    const c = Array.from(crypto.getRandomValues(new Uint32Array(1)), (x) => String(x % 1000000).padStart(6, '0'))[0];
+    await env.STATE.put(await vkey(email), JSON.stringify({ h: await sha(`${email}:${c}`), n: 0 } satisfies Pending), { expirationTtl: VERIFY_TTL });
+    try { await mailCode(env, email, c, b.lang ?? 'nl'); } catch { return fail('De mail met de code kon niet vertrekken. Probeer het zo meteen opnieuw.', 502); }
+    return json({ needed: true });
+  }
+  // stap 2: code nakijken (max. 5 pogingen per code)
+  if (path === '/register/check' && req.method === 'POST') {
+    const b = await body<{ email: string; code: string }>();
+    const email = (b.email ?? '').trim().toLowerCase();
+    if (!env.RESEND_API_KEY) return json({ ok: true });
+    const k = await vkey(email);
+    const p = await env.STATE.get<Pending>(k, 'json');
+    if (!p || p.n >= 5) return fail('Deze code is verlopen. Vraag een nieuwe code.', 410);
+    if (p.h !== (await sha(`${email}:${String(b.code ?? '').replace(/\D/g, '')}`))) {
+      await env.STATE.put(k, JSON.stringify({ ...p, n: p.n + 1 }), { expirationTtl: VERIFY_TTL });
+      return fail('Deze code klopt niet.', 401);
+    }
+    await env.STATE.put(k, JSON.stringify({ ...p, ok: true }), { expirationTtl: VERIFY_TTL });
+    return json({ ok: true });
+  }
   if (path === '/register' && req.method === 'POST') {
     const b = await body<{ email: string; password: string; name?: string }>();
     const email = (b.email ?? '').trim().toLowerCase();
     if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email) || (b.password ?? '').length < 8) return fail('Geef een geldig e-mailadres en een wachtwoord van minstens 8 tekens.');
+    if (env.RESEND_API_KEY && !(await env.STATE.get<Pending>(await vkey(email), 'json'))?.ok) return fail('Bevestig eerst uw e-mailadres met de code uit de mail.', 403);
     const u = await createUser(env, email, b.password, b.name ?? '');
     if (!u) return fail('Er bestaat al een account met dit e-mailadres. Meld u aan.', 409);
+    await env.STATE.delete(await vkey(email));
     return json({ token: await session(env, u.company, 'owner'), code: u.code });
   }
   if (path === '/login' && req.method === 'POST') {
