@@ -1,4 +1,12 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
+
+/** Aantal weken dat op het scherm past: telefoon 1, tablet rechtop 2, breed 4. Nooit zijwaarts schuiven. */
+function useWeeks() {
+  const n = () => (innerWidth < 700 ? 1 : innerWidth < 1100 ? 2 : 4);
+  const [w, setW] = useState(n);
+  useEffect(() => { const f = () => setW(n()); addEventListener('resize', f); return () => removeEventListener('resize', f); }, []);
+  return w;
+}
 import { Link } from 'react-router-dom';
 import { useStore, type Customer, type Job } from '../store';
 import { addWorkdays, crewsOf, DAY, estimateDays, firstFree, jobDays, jobEnd, midnight, smsLink, wIcon } from '../lib/planning';
@@ -28,8 +36,9 @@ export function Planning() {
   // kalender: 4 weken vanaf maandag van deze week
   const today = midnight(Date.now());
   const mon = today - ((new Date(today).getDay() + 6) % 7) * DAY;
+  const weeks = useWeeks();
   const cols: number[] = [];
-  for (let d = mon; cols.length < 20; d += DAY) { const g = new Date(d).getDay(); if (g !== 0 && g !== 6) cols.push(midnight(d)); }
+  for (let d = mon; cols.length < weeks * 5; d += DAY) { const g = new Date(d).getDay(); if (g !== 0 && g !== 6) cols.push(midnight(d)); }
 
   const plan = (c: Customer, j: Job) => update(c.id, { job: j });
   const done = (c: Customer) => {
@@ -60,7 +69,7 @@ export function Planning() {
       <div className="cal">
         <table>
           <thead>
-            <tr><th />{[0, 1, 2, 3].map((i) => <th key={i} colSpan={5} className="wk">{tx('Week {v}', { v: week(cols[i * 5]) })}</th>)}</tr>
+            <tr><th />{Array.from({ length: weeks }, (_, i) => i).map((i) => <th key={i} colSpan={5} className="wk">{tx('Week {v}', { v: week(cols[i * 5]) })}</th>)}</tr>
             <tr><th />{cols.map((d) => <th key={d} className={d === today ? 'today' : ''}>{WD[new Date(d).getDay()]}<small>{new Date(d).getDate()}</small></th>)}</tr>
           </thead>
           <tbody>
