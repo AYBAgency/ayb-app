@@ -1,0 +1,240 @@
+<!DOCTYPE html>
+<html lang="nl-BE">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AYB Ambassadeurs</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,500;0,600;1,500&family=Manrope:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE occasion page for a trade audience: confident, plain, no hype
+   IDEA a commission statement that keeps growing: the recurring payout itself
+   PICTURE a climbing stepped mass of monthly commission over 36 months, driven by the calculator
+   COLOUR AYB brand: night navy #0D121B ground, gold #C8A56B accent, cream #F3F0E8 ink
+   TYPE Cormorant Garamond for titles and big figures + Manrope for text
+   LAYOUT laptop: title and calculator across the top, chart full width under it; phone: title, chart, controls */
+:root{color-scheme:dark;--bg:#0D121B;--bg2:#121926;--line:#243045;--ink:#F3F0E8;--mute:#9EA5B0;--gold:#C8A56B;--gold2:#e2c590}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:72px}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 Manrope,system-ui,sans-serif;overflow-x:clip}
+a{color:var(--gold2)}
+h1,h2,h3{font-family:'Cormorant Garamond',Georgia,serif;font-weight:600;line-height:1.05;letter-spacing:-.01em;margin:0;text-wrap:balance}
+h1{font-size:clamp(38px,5.4vw,60px)}
+h2{font-size:clamp(30px,3.6vw,44px);margin-bottom:18px}
+h3{font-size:24px;margin-bottom:6px}
+p{margin:0 0 12px;max-width:66ch}
+.wrap{max-width:1240px;margin:0 auto}
+.band{padding:clamp(36px,5vw,72px) max(5vw,16px)}
+.alt{background:var(--bg2);border-block:1px solid var(--line)}
+nav{position:sticky;top:0;z-index:5;background:color-mix(in srgb,var(--bg) 92%,transparent);backdrop-filter:blur(6px);border-bottom:1px solid var(--line)}
+nav .wrap{display:flex;flex-wrap:wrap;align-items:center;gap:8px 24px;padding:12px max(5vw,16px)}
+.logo{font-family:'Cormorant Garamond',serif;font-size:28px;font-weight:600;color:var(--gold);text-decoration:none;margin-right:auto}
+nav a.l{color:var(--ink);text-decoration:none;font-size:15px}
+nav a.l:hover{color:var(--gold2)}
+.btn{display:inline-flex;align-items:center;justify-content:center;min-height:44px;padding:0 22px;border-radius:999px;background:var(--gold);color:#0D121B;font-weight:700;text-decoration:none;border:0;font:700 16px Manrope,sans-serif;cursor:pointer}
+.btn:hover{background:var(--gold2)}
+.btn:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid var(--gold2);outline-offset:2px}
+.hero{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:clamp(24px,4vw,56px);align-items:end}
+.lead{font-size:18px;color:var(--ink);margin-top:16px}
+.lead b{color:var(--gold)}
+.calc{background:var(--bg2);border:1px solid var(--line);border-radius:14px;padding:20px}
+.calc label{display:flex;justify-content:space-between;gap:12px;font-weight:600;font-size:15px;margin-top:10px}
+.calc label span{color:var(--gold);white-space:nowrap}
+input[type=range]{width:100%;height:44px;accent-color:var(--gold);margin:0}
+.seg{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;margin-top:8px}
+.seg button{min-height:44px;border-radius:10px;border:1px solid var(--line);background:transparent;color:var(--ink);font:600 14px Manrope,sans-serif;cursor:pointer;line-height:1.2}
+.seg button small{display:block;color:var(--mute);font-weight:500;font-size:13px}
+.seg button[aria-pressed=true]{border-color:var(--gold);background:color-mix(in srgb,var(--gold) 16%,transparent)}
+.figs{display:grid;grid-template-columns:repeat(auto-fit,minmax(9em,1fr));gap:12px;margin-top:22px}
+.figs div{border-top:1px solid var(--line);padding-top:10px}
+.figs b{display:block;font-family:'Cormorant Garamond',serif;font-size:clamp(30px,3.4vw,42px);line-height:1;color:var(--gold);white-space:nowrap}
+.figs small{color:var(--mute);font-size:14px}
+.fig{position:relative;height:clamp(240px,30vw,340px);margin-top:28px}
+.fig svg{position:absolute;inset:0;width:100%;height:100%}
+svg text{font:13px Manrope,sans-serif;fill:var(--mute);paint-order:stroke;stroke:var(--bg);stroke-width:4px}
+.note{color:var(--mute);font-size:13px;margin-top:8px}
+.steps{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:24px;counter-reset:s}
+.steps li{list-style:none;border-left:2px solid var(--gold);padding:4px 0 4px 18px}
+.steps ol{padding:0;margin:0}
+.two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:clamp(24px,4vw,56px)}
+ul.ck{padding:0;margin:0;list-style:none}
+ul.ck li{padding:8px 0 8px 30px;border-bottom:1px solid var(--line);position:relative}
+ul.ck li::before{content:"";position:absolute;left:4px;top:15px;width:12px;height:7px;border-left:2px solid var(--gold);border-bottom:2px solid var(--gold);transform:rotate(-45deg)}
+.scroll{overflow-x:auto}
+table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}
+th,td{padding:12px 10px;border-bottom:1px solid var(--line);text-align:right;white-space:nowrap}
+th:first-child,td:first-child{text-align:left}
+th{font-size:14px;color:var(--mute);font-weight:600}
+td.g{color:var(--gold);font-weight:700}
+details{border-bottom:1px solid var(--line);padding:14px 0}
+summary{cursor:pointer;font-weight:600;min-height:28px}
+details p{margin-top:10px;color:var(--ink)}
+form{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
+form label{display:grid;gap:6px;font-size:14px;font-weight:600}
+input[type=text],input[type=email],input[type=tel],select{font:16px Manrope,sans-serif;min-height:46px;padding:0 12px;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:var(--ink);width:100%}
+form .full{grid-column:1/-1}
+.ok{display:none;border:1px solid var(--gold);border-radius:10px;padding:14px;margin-top:14px}
+footer{border-top:1px solid var(--line);color:var(--mute);font-size:14px}
+footer .wrap{display:flex;flex-wrap:wrap;gap:8px 24px;justify-content:space-between}
+@media(max-width:860px){.hero,.two{grid-template-columns:minmax(0,1fr)}.steps{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:600px){nav a.l{display:none}form{grid-template-columns:minmax(0,1fr)}.seg{grid-template-columns:repeat(2,minmax(0,1fr))}th,td{padding:10px 6px;font-size:14px}}
+@media(prefers-reduced-motion:no-preference){#mass{transition:d .3s}}
+</style>
+</head>
+<body>
+<nav><div class="wrap">
+<a class="logo" href="#top">AYB</a>
+<a class="l" href="#hoe">Hoe het werkt</a>
+<a class="l" href="#verdienen">Wat je verdient</a>
+<a class="l" href="#voorwaarden">Voorwaarden</a>
+<a class="btn" href="#aanmelden">Word ambassadeur</a>
+</div></nav>
+
+<header class="band" id="top"><div class="wrap">
+<div class="hero">
+<div>
+<h1>Beveel AYB aan bij collega's en verdien elke maand mee</h1>
+<p class="lead">Ken je vaklui die nog met papier en rolmeter offertes maken? Breng ze bij AYB en ontvang <b>30% van hun abonnement, elke maand, de eerste 2 jaar</b>, en daarna 10% zolang ze klant blijven. Geen plafond, geen einddatum.</p>
+<p style="color:var(--mute)">Voor dakdekkers, schrijnwerkers, raam- en deurplaatsers, afwerkers en andere zelfstandigen in België en Nederland.</p>
+</div>
+<div class="calc" aria-label="Rekenvoorbeeld">
+<label for="n">Nieuwe klanten per maand <span id="nv">2</span></label>
+<input type="range" id="n" min="1" max="10" value="2">
+<label for="m">Periode <span id="mv">36 maanden</span></label>
+<input type="range" id="m" min="12" max="60" step="12" value="36">
+<div style="font-weight:600;font-size:15px;margin-top:10px">Abonnement van je klanten</div>
+<div class="seg" id="seg"></div>
+</div>
+</div>
+<div class="figs">
+<div><b id="f1"></b><small id="f1l">per maand na 36 maanden</small></div>
+<div><b id="f2"></b><small>klanten via jou</small></div>
+<div><b id="f3"></b><small id="f3l">in totaal ontvangen</small></div>
+</div>
+<div class="fig"><svg id="ch" role="img" aria-label="Je maandelijkse commissie groeit met elke klant die blijft"></svg></div>
+<p class="note">Rekenvoorbeeld, excl. btw, op basis van maandabonnementen en klanten die blijven. Wat je echt ontvangt hangt af van wat je klanten betalen.</p>
+</div></header>
+
+<section class="band alt" id="hoe"><div class="wrap">
+<h2>Zo werkt het</h2>
+<ol class="steps">
+<li><h3>Meld je aan</h3><p>Vul het formulier in. We bellen je, overlopen de afspraken en je tekent de ambassadeursovereenkomst digitaal.</p></li>
+<li><h3>Deel je persoonlijke code</h3><p>Je krijgt een eigen code en link. Je collega neemt een abonnement op getayb.io met jouw code en is meteen aan jou gekoppeld.</p></li>
+<li><h3>Ontvang elke maand je commissie</h3><p>Je ziet in je overzicht welke klanten via jou kwamen en wat je opbouwt. Elke maand krijg je een afrekening en betalen we uit op je rekening.</p></li>
+</ol>
+</div></section>
+
+<section class="band" id="wie"><div class="wrap two">
+<div>
+<h2>Voor wie</h2>
+<p>Ambassadeurs zijn vaklui en zelfstandigen met een ondernemingsnummer die zelf in de bouw en renovatie werken of er veel mensen kennen. Jij weet beter dan wie ook welke collega tijd verliest met opmeten, offertes en papierwerk.</p>
+<p>Je hoeft niets te verkopen of te installeren. Je vertelt hoe je AYB gebruikt, en wij doen de rest: demo, opstart en support.</p>
+</div>
+<ul class="ck">
+<li>30% van wat je klant betaalt, excl. btw</li>
+<li>De eerste 2 jaar 30%, daarna 10%, zolang je klant blijft</li>
+<li>Ook als je klant overstapt naar een groter abonnement</li>
+<li>Geen minimum aantal klanten, geen kosten</li>
+<li>Eigen overzicht van je klanten en commissie</li>
+<li>Promotiemateriaal in AYB-stijl dat je mag gebruiken</li>
+</ul>
+</div></section>
+
+<section class="band alt" id="verdienen"><div class="wrap">
+<h2>Wat je verdient per klant</h2>
+<p>Bij de huidige prijzen van AYB, per klant die je aanbrengt, excl. btw.</p>
+<div class="scroll"><table>
+<thead><tr><th>Abonnement</th><th>Klant betaalt per maand</th><th>Jij per maand, eerste 2 jaar</th><th>Jij per maand daarna</th></tr></thead>
+<tbody id="tb"></tbody>
+</table></div>
+<p class="note">Kiest je klant een jaarabonnement, dan ontvang je 30% (na 2 jaar 10%) van het betaalde jaarbedrag in de maand na betaling. Bij kortingen en actieprijzen telt het bedrag dat de klant echt betaalt.</p>
+</div></section>
+
+<section class="band" id="voorwaarden"><div class="wrap two">
+<div>
+<h2>De afspraken in het kort</h2>
+<p>Alles staat in de ambassadeursovereenkomst die je voor de start ontvangt. Dit zijn de belangrijkste punten.</p>
+</div>
+<div>
+<details open><summary>Wanneer telt een klant als jouw klant?</summary><p>Als de klant voor het eerst een betalend abonnement neemt met jouw code, of binnen 90 dagen na een klik op jouw link. Het moet een nieuwe klant zijn: iemand die in de 12 maanden daarvoor geen abonnement had.</p></details>
+<details><summary>Hoe en wanneer word ik betaald?</summary><p>Rond de 10e van elke maand krijg je een afrekening van de vorige maand. Je factureert dat bedrag als zelfstandige en we betalen uiterlijk op de 20e. Onder de €50 schuift het bedrag door naar de volgende maand.</p></details>
+<details><summary>Wat als een klant geld terugkrijgt?</summary><p>Krijgt een klant een terugbetaling, of wordt een betaling teruggeboekt, dan wordt jouw commissie op dat bedrag verrekend met een volgende afrekening.</p></details>
+<details><summary>Wat als ik stop als ambassadeur?</summary><p>Je kan altijd stoppen met een maand opzeg. De commissie op de klanten die je al aanbracht, blijft doorlopen zolang zij betalen. Alleen bij fraude of misbruik vervalt ze.</p></details>
+<details><summary>Mag ik mezelf aanbrengen?</summary><p>Nee. Je eigen abonnement en dat van je eigen onderneming tellen niet mee.</p></details>
+<details><summary>Wat mag ik zeggen over AYB?</summary><p>Vertel eerlijk wat AYB doet en wat het kost. Beloof geen eigen kortingen, stuur geen spam en vermeld op sociale media dat je ambassadeur bent.</p></details>
+</div>
+</div></section>
+
+<section class="band alt" id="aanmelden"><div class="wrap two">
+<div>
+<h2>Word ambassadeur</h2>
+<p>Laat je gegevens achter. We nemen binnen twee werkdagen contact op om de afspraken te overlopen en je code te activeren.</p>
+<p class="note">Voorbeeldpagina: dit formulier verstuurt nog niets.</p>
+</div>
+<div>
+<form id="fm" novalidate>
+<label>Naam<input type="text" id="f-naam" autocomplete="name" required></label>
+<label>Bedrijfsnaam<input type="text" id="f-bedrijf" autocomplete="organization"></label>
+<label>E-mail<input type="email" id="f-mail" autocomplete="email" required></label>
+<label>Telefoon<input type="tel" id="f-tel" autocomplete="tel"></label>
+<label>Ondernemingsnummer<input type="text" id="f-kbo" placeholder="BE 0123.456.789"></label>
+<label>Vak<select id="f-vak"><option>Dakdekker</option><option>Ramen en deuren</option><option>Schrijnwerker</option><option>Afwerking</option><option>Andere zelfstandige</option></select></label>
+<div class="full"><button class="btn" type="submit">Aanmelding versturen</button></div>
+</form>
+<div class="ok" id="ok" role="status">Dit is een voorbeeld: er is niets verstuurd. Op de website gaat je aanmelding rechtstreeks naar AYB.</div>
+</div>
+</div></section>
+
+<footer class="band"><div class="wrap">
+<span>AYB, software voor vaklui</span>
+<a href="https://getayb.io">getayb.io</a>
+</div></footer>
+
+<script>
+{
+const plans=[{n:'Meten',p:200},{n:'Vakman',p:499},{n:'Pro',p:899},{n:'Bedrijf',p:1499}];
+const eur=(v,d=0)=>'€'+v.toLocaleString('nl-BE',{minimumFractionDigits:d,maximumFractionDigits:d});
+document.getElementById('tb').innerHTML=plans.map(p=>`<tr><td>${p.n}</td><td>${eur(p.p)}</td><td class="g">${eur(p.p*.3,2)}</td><td>${eur(p.p*.1,2)}</td></tr>`).join('');
+let pi=1;
+const seg=document.getElementById('seg');
+const drawSeg=()=>{seg.innerHTML=plans.map((p,i)=>`<button type="button" data-i="${i}" aria-pressed="${i===pi}">${p.n}<small>${eur(p.p)}</small></button>`).join('')};
+seg.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;pi=+b.dataset.i;drawSeg();upd()});
+const n=document.getElementById('n'),m=document.getElementById('m'),s=document.getElementById('ch');
+let data=[];
+const upd=()=>{
+const N=+n.value,M=+m.value,c=plans[pi].p*.3;
+document.getElementById('nv').textContent=N;
+document.getElementById('mv').textContent=M+' maanden';
+data=[];let tot=0;
+for(let i=1;i<=M;i++){let v=0;for(let k=0;k<i;k++)v+=N*plans[pi].p*(k<24?.3:.1);tot+=v;data.push(v)}
+document.getElementById('f1').textContent=eur(Math.round(data[M-1]));
+document.getElementById('f1l').textContent='per maand na '+M+' maanden';
+document.getElementById('f2').textContent=N*M;
+document.getElementById('f3').textContent=eur(Math.round(tot));
+document.getElementById('f3l').textContent='in totaal ontvangen over '+M+' maanden';
+draw();
+};
+const draw=()=>{
+const W=s.clientWidth,H=s.clientHeight;if(!W||!data.length)return;
+const L=W<520?44:64,R=16,T=18,B=30,M=data.length,mx=data[M-1];
+const nice=[100,250,500,1000,2500,5000,10000,25000,50000];
+const step=nice.find(x=>mx/x<=4)||100000;
+const top=Math.ceil(mx/step)*step;
+const x=i=>L+(W-L-R)*i/M,y=v=>T+(H-T-B)*(1-v/top);
+let d=`M${x(0)},${y(0)}`;
+data.forEach((v,i)=>{d+=`L${x(i)},${y(v)}L${x(i+1)},${y(v)}`});
+d+=`L${x(M)},${y(0)}Z`;
+let g='';
+for(let v=0;v<=top;v+=step){g+=`<line x1="${L}" x2="${W-R}" y1="${y(v)}" y2="${y(v)}" stroke="#243045"/><text x="${L-8}" y="${y(v)+4}" text-anchor="end">${v>=1000?'€'+(v/1000).toLocaleString('nl-BE')+'k':'€'+v}</text>`}
+const every=W<520?24:12;
+for(let i=every;i<=M;i+=every){g+=`<text x="${x(i)}" y="${H-8}" text-anchor="end">maand ${i}</text>`}
+s.innerHTML=`<defs><linearGradient id="gg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#e2c590"/><stop offset="1" stop-color="#C8A56B" stop-opacity=".35"/></linearGradient></defs>${g}<path id="mass" d="${d}" fill="url(#gg)"/><path d="${d.replace(/Z$/,'')}" fill="none" stroke="#e2c590" stroke-width="1.5"/><text x="${x(M)-6}" y="${Math.max(y(mx)-8,14)}" text-anchor="end" style="fill:#F3F0E8;font-weight:700">${eur(Math.round(mx))} per maand</text><text x="${L+8}" y="${T+14}">Je commissie per maand</text>`;
+};
+const ro=new ResizeObserver(draw);ro.observe(s);
+n.addEventListener('input',upd);m.addEventListener('input',upd);
+drawSeg();upd();
+document.getElementById('fm').addEventListener('submit',e=>{e.preventDefault();document.getElementById('ok').style.display='block'});
+}
+</script>
+</body>
+</html>

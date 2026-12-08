@@ -1,0 +1,292 @@
+<!DOCTYPE html>
+<html lang="nl-BE"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AYB Contractmaker</title>
+<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@500;600&family=Manrope:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE work tool for Boss: fill in, check, download
+   IDEA the signed contract itself, filling in live as you type
+   PICTURE the A4 contract preview with the ambassador's name on the cover
+   COLOUR AYB brand: night #080B12 app chrome, gold #C8A56B, paper white for the contract
+   TYPE Cormorant Garamond titles + Manrope
+   LAYOUT laptop: form column left, paper right; phone: form, then paper */
+:root{color-scheme:dark;--bg:#080B12;--bg2:#101622;--line:#243045;--ink:#F3F0E8;--mute:#9EA5B0;--gold:#C8A56B;--gold2:#e2c590}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:15px/1.5 Manrope,system-ui,sans-serif;overflow-x:clip}
+header{display:flex;flex-wrap:wrap;gap:8px 20px;align-items:baseline;padding:16px max(3vw,16px);border-bottom:1px solid var(--line)}
+.logo{font-family:'Cormorant Garamond',serif;font-size:28px;font-weight:600;color:var(--gold)}
+header h1{font-family:'Cormorant Garamond',serif;font-weight:600;font-size:26px;margin:0}
+header p{margin:0;color:var(--mute);font-size:14px}
+.app{display:grid;grid-template-columns:minmax(300px,380px) minmax(0,1fr);gap:28px;padding:24px max(3vw,16px);align-items:start}
+form{position:sticky;top:16px;display:grid;gap:10px;max-height:calc(100vh - 32px);overflow:auto;padding-right:6px}
+fieldset{border:1px solid var(--line);padding:12px 14px 14px;margin:0;display:grid;gap:10px}
+legend{font-family:'Cormorant Garamond',serif;font-size:20px;font-weight:600;color:var(--gold);padding:0 6px}
+label{display:grid;gap:4px;font-size:13px;font-weight:600;color:var(--mute)}
+input,select{font:16px Manrope,sans-serif;min-height:42px;padding:0 10px;border:1px solid var(--line);background:var(--bg2);color:var(--ink);border-radius:0;width:100%}
+input:focus-visible,select:focus-visible,button:focus-visible{outline:2px solid var(--gold2);outline-offset:2px}
+.row{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px}
+.btns{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px}
+button{min-height:46px;border:0;border-radius:0;font:700 15px Manrope,sans-serif;cursor:pointer;padding:0 16px}
+.go{background:var(--gold);color:#080B12}.go:hover{background:var(--gold2)}
+.go[disabled]{opacity:.6;cursor:wait}
+.ghost{background:transparent;color:var(--ink);border:1px solid var(--line)}
+#msg{font-size:13px;color:var(--mute);min-height:20px}
+.note{font-size:13px;color:var(--mute)}
+.stage{overflow-x:auto;background:#1a2130;padding:20px;border:1px solid var(--line)}
+.paper{width:210mm;margin:0 auto;background:#fff;box-shadow:0 2px 0 rgba(0,0,0,.4)}
+/* contract styles: full AYB look, night pages */
+.paper{background:#080B12}
+#doc{font:9.6pt/1.6 Manrope,sans-serif;color:#E4E1D9;background:#080B12}
+#doc .cover{height:262mm;position:relative;padding:16mm 20mm;display:flex;flex-direction:column;overflow:hidden}
+#doc .frame{position:absolute;inset:8mm 10mm;border:1px solid #C8A56B;opacity:.55}
+#doc .frame2{position:absolute;inset:10mm 12mm;border:1px solid #C8A56B;opacity:.22}
+#doc .clogo{font-family:'Cormorant Garamond',serif;font-size:34pt;font-weight:600;color:#C8A56B;letter-spacing:.04em;position:relative}
+#doc .big30{position:absolute;right:16mm;top:40mm;font-family:'Cormorant Garamond',serif;font-size:150pt;line-height:1;font-weight:500;color:#C8A56B;opacity:.13}
+#doc .ctitle{margin-top:auto;position:relative}
+#doc .cover h2{font-family:'Cormorant Garamond',serif;font-weight:600;font-size:40pt;line-height:1.02;margin:0 0 4mm;color:#F3F0E8;border:0;padding:0}
+#doc .cover .sub{margin:0;color:#B9BDC6;font-size:10.5pt;max-width:120mm}
+#doc .gl{width:38mm;height:2px;background:#C8A56B;margin:9mm 0 7mm}
+#doc .for{font-size:8.5pt;color:#C8A56B;font-weight:600;letter-spacing:.06em}
+#doc .for b{display:block;font-family:'Cormorant Garamond',serif;font-size:26pt;line-height:1.1;color:#F3F0E8;font-weight:600;margin-top:2mm;letter-spacing:0}
+#doc .for span{display:block;font-size:11pt;color:#B9BDC6;font-weight:500;letter-spacing:0;margin-top:1mm}
+#doc .cfoot{margin-top:18mm;display:flex;justify-content:space-between;font-size:8pt;color:#8a919d;position:relative;border-top:1px solid #243045;padding-top:3mm}
+#doc main{padding:4mm 20mm 6mm}
+#doc .hi{font-family:'Cormorant Garamond',serif;font-size:20pt;font-weight:600;margin:0 0 3mm;color:#F3F0E8}
+#doc .intro{border-left:2px solid #C8A56B;padding:1mm 0 1mm 6mm;margin-bottom:5mm;font-size:10.5pt;color:#F3F0E8}
+#doc .intro p{margin:0 0 2.5mm}
+#doc h2{font-family:'Cormorant Garamond',serif;font-weight:600;font-size:16pt;color:#C8A56B;margin:6mm 0 2.5mm;padding-bottom:1.5mm;border-bottom:1px solid #2c374b}
+#doc p{margin:0 0 2.2mm}
+#doc b{color:#F3F0E8}
+#doc ul{margin:0 0 2mm;padding-left:5mm}#doc li{margin-bottom:1.2mm}#doc li::marker{color:#C8A56B}
+#doc .fields{width:100%;border-collapse:collapse;margin:1mm 0 3mm}
+#doc .fields td{padding:2.6mm 0 1mm;vertical-align:bottom}
+#doc .fields td.l{width:46mm;font-weight:600;font-size:8.5pt;color:#8a919d;padding-right:4mm}
+#doc .fields td.v{border-bottom:1px solid #4a5568;font-size:10pt;color:#F3F0E8;font-weight:600}
+#doc .party{font-weight:700;font-size:9pt;color:#F3F0E8;margin-top:3mm}
+#doc .party span{color:#C8A56B}
+#doc .small{font-size:8.5pt;color:#8a919d}
+#doc table.c{width:100%;border-collapse:collapse;margin:2mm 0;font-variant-numeric:tabular-nums}
+#doc table.c th{background:#C8A56B;color:#080B12;font-weight:700;font-size:8.5pt;padding:2mm 3mm;text-align:right}
+#doc table.c td{padding:2mm 3mm;border-bottom:1px solid #243045;text-align:right}
+#doc table.c th:first-child,#doc table.c td:first-child{text-align:left}
+#doc table.c td.g{color:#C8A56B;font-weight:700}
+#doc .sig{display:grid;grid-template-columns:1fr 1fr;gap:8mm;margin-top:4mm}
+#doc .sig>div{border:1px solid #C8A56B;padding:5mm;background:#0e1420}
+#doc .sig h3{margin:0 0 3mm;font-family:'Cormorant Garamond',serif;font-size:15pt;font-weight:600;color:#F3F0E8}
+#doc .sig .line{border-bottom:1px solid #4a5568;min-height:8mm;margin-bottom:1mm;padding-top:2mm;font-size:10pt;color:#F3F0E8;font-weight:600}
+#doc .sig small{display:block;font-size:8pt;color:#8a919d;margin-bottom:2mm}
+#doc .sig .box{height:26mm;border-bottom:1px solid #4a5568;margin-bottom:1mm}
+#doc h2,#doc p,#doc li,#doc tr,#doc .keep,#doc .intro{break-inside:avoid;page-break-inside:avoid}
+@media(max-width:900px){.app{grid-template-columns:minmax(0,1fr)}form{position:static;max-height:none}.stage{padding:10px}}
+</style></head><body>
+<header><span class="logo">AYB</span><h1>Contractmaker ambassadeurs</h1><p>Vul de naam in, kijk het contract na en download de pdf om te laten tekenen.</p></header>
+<div class="app">
+<form id="f" autocomplete="off">
+<fieldset><legend>Ambassadeur</legend>
+<div class="row"><label>Voornaam<input id="vn" value="Jan"></label><label>Achternaam<input id="an" value="Peeters"></label></div>
+<label>Bedrijfsnaam<input id="bn" value="Peeters Dakwerken"></label>
+<label>Adres<input id="ad" placeholder="Straat 1, 9000 Gent"></label>
+<div class="row"><label>Ondernemingsnummer<input id="kbo" placeholder="BE 0123.456.789"></label>
+<label>Btw<select id="btw"><option value="">Laten invullen</option><option>Btw-plichtig</option><option>Vrijstellingsregeling kleine onderneming</option></select></label></div>
+<div class="row"><label>E-mail<input id="em" type="email"></label><label>Telefoon<input id="tel" type="tel"></label></div>
+<label>IBAN<input id="iban" placeholder="BE00 0000 0000 0000"></label>
+<p class="note">Wat je leeg laat, blijft een invullijn op de pdf.</p>
+</fieldset>
+<fieldset><legend>AYB</legend>
+<label>Naam en rechtsvorm<input id="a1"></label>
+<label>Zetel<input id="a2"></label>
+<div class="row"><label>Ondernemingsnummer<input id="a3"></label><label>Vertegenwoordigd door<input id="a4"></label></div>
+<label>Functie<input id="a5" placeholder="Zaakvoerder"></label>
+<div class="row"><label>Plaats<input id="pl"></label><label>Datum<input id="dt" type="date"></label></div>
+<p class="note">De gegevens van AYB worden onthouden op dit toestel.</p>
+</fieldset>
+<div class="btns"><button type="button" class="go" id="dl">Download pdf</button><button type="button" class="ghost" id="clr">Nieuwe ambassadeur</button></div>
+<div id="msg" role="status"></div>
+</form>
+<div class="stage"><div class="paper"><div id="doc">
+<div class="cover"><div class="frame"></div><div class="frame2"></div><div class="big30">30%</div>
+<div class="clogo">AYB</div>
+<div class="ctitle"><h2>Ambassadeurs&shy;overeenkomst</h2><p class="sub">Overeenkomst voor het aanbrengen van klanten, met 30% commissie de eerste 2 jaar en 10% daarna, zolang de klant blijft.</p>
+<div class="gl"></div>
+<div class="for">OPGEMAAKT VOOR<b id="c-naam"></b><span id="c-bedr"></span></div></div>
+<div class="cfoot"><span>AYB · software voor vaklui</span><span>getayb.io</span><span id="c-dt"></span></div>
+</div>
+<div class="html2pdf__page-break"></div>
+<main>
+<div class="intro"><p class="hi" id="c-hi"></p><p>Fijn dat je AYB wil aanbevelen bij je collega's. Voor elke klant die via jou komt, ontvang je de eerste 2 jaar 30% van zijn abonnement, en daarna 10%, elke maand, zolang hij klant blijft. In deze overeenkomst staan alle afspraken. Lees ze rustig na, vul aan wat nog open staat, paraferen elke pagina en teken onderaan.</p><p>Welkom bij AYB.</p></div>
+<h2>Partijen</h2>
+<div class="party"><span>1.</span> AYB</div>
+<table class="fields"><tbody id="t-ayb"></tbody></table>
+<p class="small">hierna "AYB"</p>
+<div class="party"><span>2.</span> De Ambassadeur</div>
+<table class="fields"><tbody id="t-amb"></tbody></table>
+<p class="small">hierna "de Ambassadeur"</p>
+<h2>Overwegingen</h2>
+<ul>
+<li>AYB biedt software aan voor vaklui (meten, offertes, ondertekening, facturatie) via een maandelijks of jaarlijks abonnement, te koop via getayb.io.</li>
+<li>De Ambassadeur is een zelfstandige met een netwerk in de bouw- en renovatiesector en wil AYB aanbevelen aan nieuwe klanten.</li>
+<li>Partijen leggen hieronder vast onder welke voorwaarden de Ambassadeur een commissie krijgt op de klanten die hij of zij aanbrengt.</li>
+</ul>
+
+<div class="art">
+<h2>Artikel 1. Definities</h2>
+<ul>
+<li><b>Aangebrachte Klant</b>: een nieuwe klant die zich voor het eerst abonneert op AYB via de Referralcode of Referrallink van de Ambassadeur, en die in de 12 maanden daarvoor geen betalend abonnement bij AYB had.</li>
+<li><b>Referralcode / Referrallink</b>: de persoonlijke code en link die AYB aan de Ambassadeur toekent en die in het klantaccount wordt geregistreerd.</li>
+<li><b>Netto Ontvangen Abonnementsbedrag</b>: het bedrag dat AYB effectief ontvangt van een Aangebrachte Klant voor een AYB-abonnement (elk pakket, onder welke naam ook), exclusief btw, na kortingen en promoties, en na aftrek van terugbetalingen en terugboekingen.</li>
+<li><b>Commissie</b>: de vergoeding van artikel 5.</li>
+</ul>
+
+<h2>Artikel 2. Voorwerp</h2>
+<p>2.1 De Ambassadeur beveelt AYB aan bij potentiële klanten en verwijst hen door naar de website van AYB met de Referralcode of Referrallink.</p>
+<p>2.2 De Ambassadeur onderhandelt niet in naam van AYB, sluit geen overeenkomsten af in naam van AYB en mag geen prijzen, kortingen of voorwaarden toezeggen die AYB niet publiek aanbiedt. De klant sluit het abonnement zelf af op de website van AYB.</p>
+<p>2.3 Er is geen exclusiviteit: AYB mag andere ambassadeurs aanstellen en de Ambassadeur mag andere producten aanbevelen, behalve rechtstreeks concurrerende software voor vaklui zolang deze overeenkomst loopt.</p>
+
+<h2>Artikel 3. Zelfstandig statuut</h2>
+<p>3.1 De Ambassadeur werkt als zelfstandige, zonder gezagsverhouding. Hij of zij bepaalt zelf werktijden, werkwijze en kosten. Deze overeenkomst is geen arbeidsovereenkomst en geen handelsagentuur in de zin van Boek X, titel 1 van het Wetboek van economisch recht, omdat de Ambassadeur niet bestendig onderhandelt of contracten afsluit voor AYB.</p>
+<p>3.2 De Ambassadeur verklaart ingeschreven te zijn in de Kruispuntbank van Ondernemingen als zelfstandige of vennootschap, en draagt zelf alle kosten (verplaatsing, telefoon, materiaal). Hij of zij is zelf verantwoordelijk voor sociale bijdragen, belastingen en eventuele btw op de Commissie.</p>
+
+<h2>Artikel 4. Registratie van klanten</h2>
+<p>4.1 Een klant wordt aan de Ambassadeur toegewezen wanneer de klant (a) zich registreert met de Referralcode, of (b) binnen 90 dagen na een klik op de Referrallink een abonnement start.</p>
+<p>4.2 Gebruikt de klant meerdere codes of links, dan telt de laatste vóór de start van het betalende abonnement.</p>
+<p>4.3 Een klant die al in onderhandeling was met AYB of al een account had, wordt niet toegewezen. Een toewijzing kan na de start van het abonnement niet meer gewijzigd worden, behalve bij fraude.</p>
+<p>4.4 De Ambassadeur ziet in een persoonlijk overzicht welke klanten aan hem of haar zijn toegewezen, hun abonnement (zonder andere klantgegevens) en de opgebouwde Commissie. De registratie in het systeem van AYB geldt als bewijs, behoudens tegenbewijs.</p>
+
+<h2>Artikel 5. Commissie</h2>
+<p>5.1 De Ambassadeur ontvangt een Commissie op het Netto Ontvangen Abonnementsbedrag van elke Aangebrachte Klant, volgens artikel 5.2.</p>
+<p>5.2 De Commissie bedraagt 30% gedurende de eerste 24 maanden na de eerste betaling van de Aangebrachte Klant (de Startperiode). Daarna bedraagt ze 10%, zolang de Aangebrachte Klant een betalend abonnement heeft, zonder einddatum. Een overstap naar een ander abonnement verandert daar niets aan. De Commissie loopt ook na het einde van deze overeenkomst door, behalve in de gevallen van artikel 12.3.</p>
+<p>5.3 Stopt de klant en neemt hij binnen 12 maanden opnieuw een abonnement, dan blijft hij aan de Ambassadeur toegewezen. Na 12 maanden vervalt de toewijzing.</p>
+<p>5.4 Geen Commissie is verschuldigd op: hardware, opleidingen, installatie, maatwerk, eenmalige diensten, btw, en bedragen die niet ontvangen werden.</p>
+<p>5.5 Bij een jaarabonnement wordt de Commissie berekend op het ontvangen jaarbedrag, aan het percentage dat geldt op de dag van ontvangst, en uitbetaald in de maand na ontvangst. Wordt een jaarabonnement later deels terugbetaald, dan geldt artikel 7.</p>
+<p>5.6 AYB mag haar prijzen en abonnementen vrij wijzigen. De Commissie volgt altijd het werkelijk ontvangen bedrag.</p>
+
+<h2>Artikel 6. Afrekening, facturatie en uitbetaling</h2>
+<p>6.1 AYB bezorgt de Ambassadeur uiterlijk op de 10e van elke maand een afrekening van de Commissie over de vorige maand.</p>
+<p>6.2 De Ambassadeur factureert het bedrag van de afrekening, met btw waar van toepassing (of met de vermelding van de vrijstellingsregeling voor kleine ondernemingen). Partijen kunnen schriftelijk afspreken dat AYB de factuur in naam van de Ambassadeur opmaakt (selfbilling). Facturatie tussen Belgische ondernemingen verloopt elektronisch (Peppol).</p>
+<p>6.3 AYB betaalt uiterlijk op de 20e van de maand na de afrekening, of binnen 15 dagen na ontvangst van een correcte factuur, op het IBAN van de Ambassadeur.</p>
+<p>6.4 Is de opgebouwde Commissie lager dan €50, dan wordt ze overgedragen naar de volgende maand. Op 31 december wordt elk saldo uitbetaald, ongeacht het bedrag.</p>
+<p>6.5 De Ambassadeur kan een afrekening betwisten binnen 60 dagen na ontvangst. Daarna geldt ze als aanvaard.</p>
+
+<h2>Artikel 7. Terugbetalingen en terugboekingen</h2>
+<p>7.1 Betaalt AYB een klant (deels) terug, of wordt een betaling teruggeboekt, dan wordt de Commissie op dat bedrag verrekend met de volgende afrekening(en).</p>
+<p>7.2 Volstaat de toekomstige Commissie niet om het bedrag te verrekenen binnen 6 maanden, dan betaalt de Ambassadeur het saldo terug binnen 30 dagen na een schriftelijke vraag van AYB.</p>
+
+<h2>Artikel 8. Gebruik van naam en merk AYB</h2>
+<p>8.1 AYB geeft de Ambassadeur een niet-exclusief, niet-overdraagbaar en herroepbaar recht om de naam AYB, het logo en het promotiemateriaal van AYB te gebruiken, enkel om AYB aan te bevelen en volgens de richtlijnen van AYB.</p>
+<p>8.2 De Ambassadeur mag niet: domeinnamen, social-media-accounts of advertenties registreren met "AYB" in de naam; op de merknaam AYB adverteren in zoekmachines; zich voorstellen als werknemer of vertegenwoordiger van AYB; het merk of de huisstijl wijzigen.</p>
+<p>8.3 Bij het einde van de overeenkomst stopt de Ambassadeur binnen 14 dagen met elk gebruik van naam, logo en materiaal.</p>
+
+<h2>Artikel 9. Gedragsregels</h2>
+<p>9.1 De Ambassadeur geeft eerlijke en juiste informatie over AYB, haar prijzen en functies, en belooft niets wat AYB niet aanbiedt.</p>
+<p>9.2 Verboden: spam en ongevraagde e-mail of berichten in strijd met de wet, misleidende reclame, valse reviews, het aanbieden van een deel van de Commissie aan de klant zonder akkoord van AYB, en het aanbrengen van zichzelf, de eigen onderneming of verbonden ondernemingen.</p>
+<p>9.3 Maakt de Ambassadeur reclame voor AYB op sociale media, dan vermeldt hij of zij duidelijk dat hij of zij daarvoor een vergoeding krijgt.</p>
+
+<h2>Artikel 10. Vertrouwelijkheid</h2>
+<p>De Ambassadeur houdt vertrouwelijk wat hij of zij te weten komt over AYB (niet-publieke prijzen, plannen, software, klantgegevens) en over de Commissie. Deze plicht loopt tot 3 jaar na het einde van de overeenkomst.</p>
+
+<h2>Artikel 11. Persoonsgegevens</h2>
+<p>11.1 Elke partij is zelf verwerkingsverantwoordelijke voor de gegevens die ze verwerkt en respecteert de AVG (GDPR).</p>
+<p>11.2 AYB deelt met de Ambassadeur enkel de gegevens die nodig zijn om de Commissie te controleren (naam van de klant of onderneming, abonnement, betaalde bedragen). De Ambassadeur gebruikt die gegevens voor niets anders.</p>
+
+<h2>Artikel 12. Duur en beëindiging</h2>
+<p>12.1 Deze overeenkomst geldt voor onbepaalde duur vanaf de ondertekening.</p>
+<p>12.2 Elke partij kan de overeenkomst opzeggen met een opzegtermijn van 1 maand, per e-mail of aangetekende brief. De Commissie op Aangebrachte Klanten loopt daarna door volgens artikel 5.2.</p>
+<p>12.3 AYB kan de overeenkomst onmiddellijk beëindigen, zonder vergoeding, bij een zware fout van de Ambassadeur, zoals fraude, valse registraties, een ernstige inbreuk op artikel 8, 9 of 10, of reputatieschade aan AYB. In dat geval vervalt elke Commissie vanaf de datum van beëindiging, en kan AYB Commissie die onterecht werd uitbetaald terugvorderen.</p>
+<p>12.4 De Commissie is persoonlijk en kan niet worden overgedragen zonder schriftelijk akkoord van AYB. Wordt de onderneming van de Ambassadeur overgenomen, dan kan AYB dat akkoord niet zonder redelijke grond weigeren. Bij overlijden van de Ambassadeur (natuurlijk persoon) betaalt AYB de Commissie nog 12 maanden aan de erfgenamen.</p>
+<p>12.5 Bij de verkoop van AYB of van haar activiteiten gaat deze overeenkomst mee over naar de koper.</p>
+
+<h2>Artikel 13. Aansprakelijkheid</h2>
+<p>13.1 AYB garandeert geen minimale inkomsten. AYB is niet aansprakelijk voor de keuze van een klant om niet te abonneren of te stoppen.</p>
+<p>13.2 De Ambassadeur vrijwaart AYB voor schade door eigen uitspraken of handelingen in strijd met deze overeenkomst.</p>
+<p>13.3 Behalve bij opzet of fraude is de aansprakelijkheid van AYB beperkt tot het bedrag van de Commissie over de laatste 12 maanden.</p>
+
+<h2>Artikel 14. Wijzigingen</h2>
+<p>AYB kan deze voorwaarden wijzigen met een schriftelijke kennisgeving 30 dagen op voorhand. De percentages en de duur van artikel 5.2 voor reeds Aangebrachte Klanten kunnen alleen met akkoord van de Ambassadeur gewijzigd worden. Wie niet akkoord gaat, kan opzeggen volgens artikel 12.2.</p>
+
+<h2>Artikel 15. Toepasselijk recht en geschillen</h2>
+<p>15.1 Deze overeenkomst valt onder Belgisch recht.</p>
+<p>15.2 Partijen zoeken eerst samen een minnelijke oplossing. Lukt dat niet binnen 30 dagen, dan zijn de rechtbanken van het arrondissement van de zetel van AYB bevoegd.</p>
+<p>15.3 Is een bepaling ongeldig, dan blijven de andere van kracht en vervangen partijen ze door een geldige bepaling die zo dicht mogelijk aansluit.</p>
+</div>
+
+<div class="keep">
+<h2>Bijlage 1. Commissie per abonnement</h2>
+<p>Voorbeeldbedragen bij de huidige prijzen, excl. btw. De Commissie volgt altijd wat de klant echt betaalt (artikel 5.6).</p>
+<table class="c">
+<tr><th>Abonnement</th><th>Prijs per maand</th><th>Commissie per maand, eerste 2 jaar (30%)</th><th>Commissie per maand daarna (10%)</th></tr>
+<tr><td>Meten</td><td>€200</td><td class="g">€60,00</td><td>€20,00</td></tr>
+<tr><td>Vakman</td><td>€499</td><td class="g">€149,70</td><td>€49,90</td></tr>
+<tr><td>Pro</td><td>€899</td><td class="g">€269,70</td><td>€89,90</td></tr>
+<tr><td>Bedrijf</td><td>€1.499</td><td class="g">€449,70</td><td>€149,90</td></tr>
+</table>
+<p class="small">Bij een jaarabonnement is de Commissie 30% (na de Startperiode 10%) van het betaalde jaarbedrag. Bij kortingen en actieprijzen geldt het percentage op het bedrag dat de klant echt betaalt.</p>
+</div>
+
+
+<div class="keep">
+<h2>Ondertekening</h2>
+<p>Opgemaakt in twee exemplaren, waarvan elke partij er een ontvangt. Elektronische ondertekening is geldig. Elke partij parafeert elke pagina.</p>
+<table class="fields"><tr><td class="l">Plaats</td><td class="v" id="s-pl"></td><td class="l" style="width:20mm;padding-left:8mm">Datum</td><td class="v" style="width:50mm" id="s-dt"></td></tr></table>
+<div class="sig">
+<div><h3>Voor AYB</h3><small>Naam</small><div class="line" id="s-an"></div><small>Functie</small><div class="line" id="s-af"></div><div class="box"></div><small>Handtekening</small></div>
+<div><h3 id="s-h"></h3><small>Naam</small><div class="line" id="s-bn"></div><small>Onderneming</small><div class="line" id="s-bo"></div><div class="box"></div><small>Handtekening, voorafgegaan door "gelezen en goedgekeurd"</small></div>
+</div></div>
+</main></div></div></div>
+</div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
+<script>
+{
+const $=id=>document.getElementById(id);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const keep=['a1','a2','a3','a4','a5','pl'];
+try{const d=JSON.parse(localStorage.getItem('ayb-contract-ayb')||'{}');keep.forEach(k=>{if(d[k])$(k).value=d[k]})}catch(e){}
+const t=new Date();$('dt').value=t.getFullYear()+'-'+String(t.getMonth()+1).padStart(2,'0')+'-'+String(t.getDate()).padStart(2,'0');
+const v=id=>$(id).value.trim();
+const rows=a=>a.map(([l,x])=>`<tr><td class="l">${l}</td><td class="v">${x?esc(x):'&nbsp;'}</td></tr>`).join('');
+const fmtD=s=>{if(!s)return'';const[y,m,d]=s.split('-');return `${+d} ${['januari','februari','maart','april','mei','juni','juli','augustus','september','oktober','november','december'][m-1]} ${y}`};
+const naam=()=>[v('vn'),v('an')].filter(Boolean).join(' ');
+const render=()=>{
+const n=naam();
+$('c-naam').textContent=n||'Naam ambassadeur';$('c-bedr').textContent=v('bn');$('c-dt').textContent=fmtD(v('dt'));
+$('c-hi').textContent=v('vn')?'Beste '+v('vn')+',':'Beste ambassadeur,';
+$('t-ayb').innerHTML=rows([['Naam en rechtsvorm',v('a1')],['Zetel',v('a2')],['Ondernemingsnummer',v('a3')],['Vertegenwoordigd door',v('a4')]]);
+$('t-amb').innerHTML=rows([['Naam',n],['Bedrijfsnaam',v('bn')],['Adres',v('ad')],['Ondernemingsnummer',v('kbo')],['Btw',v('btw')||'ja  /  nee, vrijstellingsregeling kleine onderneming'],['E-mail en telefoon',[v('em'),v('tel')].filter(Boolean).join('  ·  ')],['IBAN',v('iban')]]);
+$('s-pl').textContent=v('pl');$('s-dt').textContent=fmtD(v('dt'));
+$('s-an').textContent=v('a4');$('s-af').textContent=v('a5');
+$('s-h').textContent=n?n:'De Ambassadeur';$('s-bn').textContent=n;$('s-bo').textContent=v('bn');
+try{const d={};keep.forEach(k=>d[k]=v(k));localStorage.setItem('ayb-contract-ayb',JSON.stringify(d))}catch(e){}
+};
+$('f').addEventListener('input',render);
+$('clr').addEventListener('click',()=>{['vn','an','bn','ad','kbo','em','tel','iban'].forEach(k=>$(k).value='');$('btw').value='';render();$('vn').focus()});
+const fname=()=>'AYB-ambassadeursovereenkomst-'+(naam()||'ambassadeur').normalize('NFD').replace(/[̀-ͯ]/g,'').replace(/[^A-Za-z0-9]+/g,'-').replace(/^-|-$/g,'')+'.pdf';
+const makePdf=async()=>{
+await document.fonts.ready;
+const opt={margin:[14,0,18,0],image:{type:'jpeg',quality:.95},html2canvas:{scale:2,useCORS:true,backgroundColor:'#ffffff'},jsPDF:{unit:'mm',format:'a4',orientation:'portrait'},pagebreak:{mode:['css','legacy'],avoid:['h2','p','li','tr','.keep','.intro','.party']}};
+const pdf=await html2pdf().set(opt).from($('doc')).toPdf().get('pdf');
+const N=pdf.internal.getNumberOfPages();
+for(let i=1;i<=N;i++){pdf.setPage(i);
+pdf.setFillColor(8,11,18);pdf.rect(0,0,210,14.2,'F');pdf.rect(0,278.8,210,18.2,'F');
+if(i>1){pdf.setFont('helvetica','bold');pdf.setFontSize(9);pdf.setTextColor(200,165,107);pdf.text('AYB',20,9.5);
+pdf.setFont('helvetica','normal');pdf.setFontSize(7.5);pdf.setTextColor(138,145,157);pdf.text('Ambassadeursovereenkomst'+(naam()?'  ·  '+naam():''),190,9.5,{align:'right'});
+pdf.setDrawColor(200,165,107);pdf.setLineWidth(.25);pdf.line(20,284,190,284);
+pdf.setTextColor(138,145,157);pdf.text('Paraaf AYB ________      Paraaf Ambassadeur ________',20,289.5);
+pdf.text((i)+' / '+N,190,289.5,{align:'right'});}}
+return pdf.output('blob');
+};
+window.__makePdf=makePdf;
+let dls=null;(async()=>{try{dls=await window.claude?.use?.('downloads')}catch(e){}})();
+$('dl').addEventListener('click',async()=>{
+const b=$('dl');b.disabled=true;$('msg').textContent='Pdf wordt gemaakt…';
+try{
+if(typeof html2pdf==='undefined')throw new Error('lib');
+const blob=await makePdf();
+if(dls){await dls.save({filename:fname(),data:blob});$('msg').textContent='Klaar: '+fname();}
+else{const u=URL.createObjectURL(blob);const a=document.createElement('a');a.href=u;a.download=fname();document.body.appendChild(a);a.click();a.remove();$('msg').textContent='Klaar: '+fname();}
+}catch(e){$('msg').textContent=e&&e.message==='lib'?'De pdf-maker kon niet laden. Herlaad de pagina.':'Downloaden lukte niet of werd geweigerd. Probeer opnieuw.';}
+b.disabled=false;
+});
+render();
+}
+</script>
+</body></html>
