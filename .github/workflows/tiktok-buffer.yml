@@ -37,7 +37,7 @@ jobs:
       - name: Goedgekeurde video's inplannen in Buffer
         env:
           BUFFER_API_KEY: ${{ secrets.BUFFER_API_KEY }}
-          MODUS: ${{ github.event.inputs.modus || 'post' }}
+          MODUS: ${{ github.event.inputs.modus || 'test' }}  # GEPAUZEERD: zet terug op 'post' na akkoord Boss
           LOG_PATH: ${{ github.workspace }}/state/tiktok-buffer-log.json
         run: python3 -I code/automatisering/tiktok_buffer.py
       - name: Logboek bewaren
