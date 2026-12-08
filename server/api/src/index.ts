@@ -1,6 +1,7 @@
 /// <reference types="@cloudflare/workers-types" />
 import type { Account, Customer } from '../../../src/store';
 import { applyEvent, crewCustomer, publicAccount, publicCustomer, type Ev } from '../../../src/sync/events';
+import { demoAccount, demoCustomers } from '../../../src/lib/demo';
 import { BooksError, mock, PROVIDERS, providerById, withEnv, type BooksEnv, type Conn } from './books';
 
 /**
@@ -62,6 +63,30 @@ async function tooMany(env: Env, key: string) {
   return (n?.n ?? 0) >= 8;
 }
 const attempt = (env: Env, key: string) => env.DB.prepare('INSERT INTO attempts (key, at) VALUES (?, ?)').bind(key, Date.now()).run();
+
+/** Nieuw bedrijf + login. Geeft het bedrijf terug, of null als het e-mailadres al bestaat. */
+async function createUser(env: Env, email: string, pass: string, name: string) {
+  if (await env.DB.prepare('SELECT 1 FROM users WHERE email = ?').bind(email).first()) return null;
+  const company = crypto.randomUUID(), salt = random(16);
+  let c = code();
+  while (await env.DB.prepare('SELECT 1 FROM companies WHERE code = ?').bind(c).first()) c = code();
+  await env.DB.batch([
+    env.DB.prepare('INSERT INTO companies (id, code, created) VALUES (?, ?, ?)').bind(company, c, Date.now()),
+    env.DB.prepare('INSERT INTO users (email, company, name, pass, salt) VALUES (?, ?, ?, ?, ?)').bind(email, company, name, await hashPass(pass, salt), salt),
+  ]);
+  return { company, code: c };
+}
+/** Demo-account: een voorbeeldbedrijf met klanten, met een tijdelijk wachtwoord dat alleen de oprichter één keer ziet. */
+async function demoUser(env: Env, email: string, naam: string) {
+  const pass = tempPass();
+  const u = await createUser(env, email, pass, naam);
+  if (!u) return null;
+  const account = { ...demoAccount(), email };
+  await env.STATE.put(`state:${u.company}`, JSON.stringify({ rev: 1, seen: 0, account, customers: demoCustomers() }));
+  return { ...u, password: pass };
+}
+const emailOk = (e: string) => /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(e);
+const clip = (v: unknown, n = 200) => (typeof v === 'string' ? v.trim().slice(0, n) : '');
 
 /* ---------------- gegevens van een bedrijf ---------------- */
 async function snapshot(env: Env, company: string): Promise<Snapshot | null> {
@@ -178,15 +203,9 @@ async function api(req: Request, env: Env, url: URL, ctx: ExecutionContext): Pro
     const b = await body<{ email: string; password: string; name?: string }>();
     const email = (b.email ?? '').trim().toLowerCase();
     if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email) || (b.password ?? '').length < 8) return fail('Geef een geldig e-mailadres en een wachtwoord van minstens 8 tekens.');
-    if (await env.DB.prepare('SELECT 1 FROM users WHERE email = ?').bind(email).first()) return fail('Er bestaat al een account met dit e-mailadres. Meld u aan.', 409);
-    const company = crypto.randomUUID(), salt = random(16);
-    let c = code();
-    while (await env.DB.prepare('SELECT 1 FROM companies WHERE code = ?').bind(c).first()) c = code();
-    await env.DB.batch([
-      env.DB.prepare('INSERT INTO companies (id, code, created) VALUES (?, ?, ?)').bind(company, c, Date.now()),
-      env.DB.prepare('INSERT INTO users (email, company, name, pass, salt) VALUES (?, ?, ?, ?, ?)').bind(email, company, b.name ?? '', await hashPass(b.password, salt), salt),
-    ]);
-    return json({ token: await session(env, company, 'owner'), code: c });
+    const u = await createUser(env, email, b.password, b.name ?? '');
+    if (!u) return fail('Er bestaat al een account met dit e-mailadres. Meld u aan.', 409);
+    return json({ token: await session(env, u.company, 'owner'), code: u.code });
   }
   if (path === '/login' && req.method === 'POST') {
     const b = await body<{ email: string; password: string }>();
@@ -195,6 +214,22 @@ async function api(req: Request, env: Env, url: URL, ctx: ExecutionContext): Pro
     const u = await env.DB.prepare('SELECT u.company, u.pass, u.salt, c.code FROM users u JOIN companies c ON c.id = u.company WHERE u.email = ?').bind(email).first<{ company: string; pass: string; salt: string; code: string }>();
     if (!u || (await hashPass(b.password ?? '', u.salt)) !== u.pass) { await attempt(env, `u:${email}`); return fail('E-mailadres of wachtwoord klopt niet.', 401); }
     return json({ token: await session(env, u.company, 'owner'), code: u.code });
+  }
+
+  // --- website: een demo aanvragen (de oprichter keurt goed in Beheer)
+  if (path === '/demo-aanvragen' && req.method === 'POST') {
+    const b = await body<Record<string, unknown>>();
+    if (clip(b.website)) return json({ ok: true, id: 0 }, 201); // honingpot: bots vullen dit in
+    const ip = req.headers.get('cf-connecting-ip') ?? 'x';
+    if (await tooMany(env, `demo:${ip}`)) return json({ ok: false, error: 'Te veel aanvragen. Probeer het later opnieuw.' }, 429);
+    await attempt(env, `demo:${ip}`);
+    const naam = clip(b.naam, 120), email = clip(b.email, 160).toLowerCase(), telefoon = clip(b.telefoon, 40);
+    if (!naam || !emailOk(email) || telefoon.replace(/\D/g, '').length < 8) return json({ ok: false, error: 'Vul uw naam, een geldig e-mailadres en uw telefoonnummer in.' }, 400);
+    const open = await env.DB.prepare("SELECT id FROM demo_requests WHERE email = ? AND status = 'nieuw'").bind(email).first<{ id: number }>();
+    if (open) return json({ ok: true, id: open.id }, 201);
+    const r = await env.DB.prepare("INSERT INTO demo_requests (naam, email, telefoon, bedrijf, vak, land, bericht, ref, bron, status, created) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 'nieuw', ?)")
+      .bind(naam, email, telefoon, clip(b.bedrijf, 120), clip(b.vak, 60), clip(b.land, 40), clip(b.bericht, 1000), clip(b.ref, 60), clip(b.bron, 40) || 'website', Date.now()).run();
+    return json({ ok: true, id: r.meta.last_row_id }, 201);
   }
 
   // --- ploeg: aanmelden met bedrijfscode + pincode
@@ -384,15 +419,45 @@ async function api(req: Request, env: Env, url: URL, ctx: ExecutionContext): Pro
     if (path === '/admin/accounts' && req.method === 'GET') {
       const { results } = await env.DB.prepare(`SELECT u.email, u.name, c.id, c.code, c.created,
           (SELECT MAX(created) FROM sessions s WHERE s.company = c.id) AS seen,
-          (SELECT COUNT(*) FROM crews k WHERE k.company = c.id) AS crews
-        FROM users u JOIN companies c ON c.id = u.company ORDER BY c.created DESC`).all<{ email: string; name: string; id: string; code: string; created: number; seen: number | null; crews: number }>();
+          (SELECT COUNT(*) FROM crews k WHERE k.company = c.id) AS crews,
+          EXISTS (SELECT 1 FROM demo_requests d WHERE d.company = c.id) AS demo
+        FROM users u JOIN companies c ON c.id = u.company ORDER BY c.created DESC`).all<{ email: string; name: string; id: string; code: string; created: number; seen: number | null; crews: number; demo: number }>();
       const list = await Promise.all(results.map(async (r) => {
         const s = await snapshot(env, r.id);
         const a = s?.account;
         return { email: r.email, name: a?.name || r.name || '', company: a?.company ?? '', phone: a?.phone ?? '', trade: a?.trade ?? '', country: a?.country ?? '',
-          code: r.code, created: r.created, seen: r.seen ?? undefined, crews: r.crews, customers: s?.customers.length ?? 0 };
+          code: r.code, created: r.created, seen: r.seen ?? undefined, crews: r.crews, demo: !!r.demo, customers: s?.customers.length ?? 0 };
       }));
       return json({ accounts: list });
+    }
+    if (path === '/admin/demo' && req.method === 'GET') {
+      const { results } = await env.DB.prepare('SELECT id, naam, email, telefoon, bedrijf, vak, land, bericht, ref, bron, status, created, decided FROM demo_requests ORDER BY id DESC LIMIT 300').all();
+      return json({ requests: results });
+    }
+    if (path === '/admin/demo/approve' && req.method === 'POST') {
+      const b = await body<{ id: number }>();
+      const r = await env.DB.prepare('SELECT id, naam, email, status FROM demo_requests WHERE id = ?').bind(b.id).first<{ id: number; naam: string; email: string; status: string }>();
+      if (!r) return fail('Deze aanvraag bestaat niet.', 404);
+      if (r.status === 'goedgekeurd') return fail('Deze aanvraag is al goedgekeurd. Vergat de persoon het wachtwoord? Maak dan een tijdelijk wachtwoord bij Accounts.');
+      const u = await demoUser(env, r.email, r.naam);
+      if (!u) return fail('Er bestaat al een account met dit e-mailadres.', 409);
+      await env.DB.prepare("UPDATE demo_requests SET status = 'goedgekeurd', decided = ?, company = ? WHERE id = ?").bind(Date.now(), u.company, r.id).run();
+      return json({ email: r.email, password: u.password });
+    }
+    if (path === '/admin/demo/reject' && req.method === 'POST') {
+      const b = await body<{ id: number }>();
+      await env.DB.prepare("UPDATE demo_requests SET status = 'afgewezen', decided = ? WHERE id = ? AND status = 'nieuw'").bind(Date.now(), b.id).run();
+      return json({ ok: true });
+    }
+    if (path === '/admin/demo/account' && req.method === 'POST') {
+      // zelf een demo-account maken (bv. voor Apple of Google die de app nakijken)
+      const b = await body<{ email: string; naam?: string }>();
+      const email = clip(b.email, 160).toLowerCase(), naam = clip(b.naam, 120) || 'Demo';
+      if (!emailOk(email)) return fail('Geef een geldig e-mailadres.');
+      const u = await demoUser(env, email, naam);
+      if (!u) return fail('Er bestaat al een account met dit e-mailadres.', 409);
+      await env.DB.prepare("INSERT INTO demo_requests (naam, email, telefoon, bron, status, created, decided, company) VALUES (?, ?, '', 'beheer', 'goedgekeurd', ?, ?, ?)").bind(naam, email, Date.now(), Date.now(), u.company).run();
+      return json({ email, password: u.password });
     }
     if (path === '/admin/reset' && req.method === 'POST') {
       const b = await body<{ email: string }>();

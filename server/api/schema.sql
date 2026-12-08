@@ -13,3 +13,5 @@ CREATE TABLE IF NOT EXISTS attempts (key TEXT NOT NULL, at INTEGER NOT NULL);
 CREATE TABLE IF NOT EXISTS books (company TEXT PRIMARY KEY, provider TEXT NOT NULL, data TEXT NOT NULL, since INTEGER NOT NULL, error TEXT);
 CREATE TABLE IF NOT EXISTS book_refs (company TEXT NOT NULL, provider TEXT NOT NULL, kind TEXT NOT NULL, local TEXT NOT NULL, ext TEXT NOT NULL, state TEXT NOT NULL, at INTEGER NOT NULL, PRIMARY KEY (company, provider, kind, local));
 DROP TABLE IF EXISTS outbox;
+-- Demo-aanvragen van de website; de oprichter keurt goed in Beheer. company = het demo-account dat daarvoor gemaakt werd.
+CREATE TABLE IF NOT EXISTS demo_requests (id INTEGER PRIMARY KEY AUTOINCREMENT, naam TEXT NOT NULL, email TEXT NOT NULL, telefoon TEXT NOT NULL, bedrijf TEXT, vak TEXT, land TEXT, bericht TEXT, ref TEXT, bron TEXT, status TEXT NOT NULL, created INTEGER NOT NULL, decided INTEGER, company TEXT);

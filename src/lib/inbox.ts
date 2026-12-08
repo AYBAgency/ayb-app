@@ -23,7 +23,7 @@ export async function fetchInbox(code: string, since: number): Promise<InboxMail
   if (!INBOX_URL) return [];
   const r = await fetch(`${INBOX_URL.replace(/\/$/, '')}/inbox/${code}?since=${since}`);
   if (!r.ok) throw new Error('Mailbox niet bereikbaar');
-  return (await r.json()).mails ?? [];
+  return ((await r.json()) as { mails?: InboxMail[] }).mails ?? [];
 }
 
 export function fileBytes(f: InboxFile): ArrayBuffer {
