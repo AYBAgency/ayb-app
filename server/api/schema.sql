@@ -15,3 +15,8 @@ CREATE TABLE IF NOT EXISTS book_refs (company TEXT NOT NULL, provider TEXT NOT N
 DROP TABLE IF EXISTS outbox;
 -- Demo-aanvragen van de website; de oprichter keurt goed in Beheer. company = het demo-account dat daarvoor gemaakt werd.
 CREATE TABLE IF NOT EXISTS demo_requests (id INTEGER PRIMARY KEY AUTOINCREMENT, naam TEXT NOT NULL, email TEXT NOT NULL, telefoon TEXT NOT NULL, bedrijf TEXT, vak TEXT, land TEXT, bericht TEXT, ref TEXT, bron TEXT, status TEXT NOT NULL, created INTEGER NOT NULL, decided INTEGER, company TEXT);
+-- Abonnement via Mollie (betalen enkel op de website). status: pending, unpaid, trial, active, past_due, canceled.
+CREATE TABLE IF NOT EXISTS billing (company TEXT PRIMARY KEY, plan TEXT NOT NULL, period TEXT NOT NULL, country TEXT NOT NULL, vat TEXT, customer TEXT, mandate TEXT, subscription TEXT, status TEXT NOT NULL, ref TEXT, trial_ends INTEGER NOT NULL, next INTEGER, updated INTEGER NOT NULL);
+CREATE INDEX IF NOT EXISTS billing_sub ON billing (subscription);
+-- Betalingen (blijven bewaard voor de boekhouding, ook na het wissen van een account).
+CREATE TABLE IF NOT EXISTS billing_payments (id TEXT PRIMARY KEY, company TEXT NOT NULL, amount REAL NOT NULL, status TEXT NOT NULL, kind TEXT NOT NULL, at INTEGER NOT NULL);
