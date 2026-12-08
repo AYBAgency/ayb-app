@@ -4,6 +4,7 @@ import { applyEvent, crewCustomer, publicAccount, publicCustomer, type Ev } from
 import { demoAccount, demoCustomers } from '../../../src/lib/demo';
 import { BooksError, mock, PROVIDERS, providerById, withEnv, type BooksEnv, type Conn } from './books';
 import { deletePage, pickLang, privacyPage, supportPage } from './legal';
+import * as billing from './billing';
 
 /**
  * AYB-server (Cloudflare Worker, gratis plan):
@@ -14,13 +15,14 @@ import { deletePage, pickLang, privacyPage, supportPage } from './legal';
  * AYB verstuurt zelf geen mails of sms, behalve de bevestigingscode bij een nieuw account
  * (van noreply@getayb.io via Resend, alleen als RESEND_API_KEY is ingesteld).
  */
-export interface Env extends BooksEnv {
+export interface Env extends BooksEnv, billing.BillingEnv {
   DB: D1Database;
   STATE: KVNamespace;
   ASSETS?: Fetcher;
   BOOKS_KEY?: string; // versleutelt de sleutels van de facturatieprogramma's
   RESEND_API_KEY?: string; // mailt de bevestigingscode bij een nieuw account
   MAIL_FROM?: string; // afzender, standaard "AYB <noreply@getayb.io>"
+  MOLLIE_API_KEY?: string; // abonnementen betalen op de website
 }
 interface Snapshot { rev: number; seen: number; account: Account; customers: Customer[] }
 interface Who { company: string; role: 'owner' | 'crew'; crew?: string }
@@ -220,9 +222,10 @@ async function cron(env: Env) {
 
 /** Een bedrijf volledig wissen: logins, ploegen, klantlinks, gebeurtenissen, koppelingen en alle gegevens. */
 async function deleteCompany(env: Env, company: string) {
+  await billing.cancel(env, company).catch(() => undefined); // niets meer afschrijven
   const emails = (await env.DB.prepare('SELECT email FROM users WHERE company = ?').bind(company).all<{ email: string }>()).results.map((r) => r.email);
   await env.DB.batch([
-    ...['sessions', 'crews', 'links', 'events', 'books', 'book_refs', 'users', 'demo_requests'].map((t) => env.DB.prepare(`DELETE FROM ${t} WHERE company = ?`).bind(company)),
+    ...['sessions', 'crews', 'links', 'events', 'books', 'book_refs', 'users', 'demo_requests', 'billing'].map((t) => env.DB.prepare(`DELETE FROM ${t} WHERE company = ?`).bind(company)),
     ...emails.flatMap((e) => [env.DB.prepare('DELETE FROM demo_requests WHERE email = ?').bind(e), env.DB.prepare('DELETE FROM attempts WHERE key = ?').bind(`u:${e}`)]),
     env.DB.prepare('DELETE FROM attempts WHERE key = ?').bind(`p:${company}`),
     env.DB.prepare('DELETE FROM companies WHERE id = ?').bind(company),
@@ -357,6 +360,14 @@ async function api(req: Request, env: Env, url: URL, ctx: ExecutionContext): Pro
       return page('Koppelen mislukt', `${p.name} gaf een fout: ${(e as Error).message.slice(0, 160)}`);
     }
     return page(`Gekoppeld met ${p.name}`, 'Vanaf nu vertrekken uw facturen en herinneringen uit uw eigen programma. U mag dit venster sluiten en teruggaan naar AYB.');
+  }
+
+  // --- website: prijslijst en meldingen van Mollie (zonder login)
+  if (path === '/plans' && req.method === 'GET') return json({ plans: billing.plans(), trialDays: billing.TRIAL_DAYS });
+  if (path === '/billing/webhook' && req.method === 'POST') {
+    const id = String((await req.formData().catch(() => null))?.get('id') ?? '');
+    await billing.webhook(env, url.origin, id);
+    return new Response('ok');
   }
 
   const me = await who(env, req);
@@ -497,11 +508,14 @@ async function api(req: Request, env: Env, url: URL, ctx: ExecutionContext): Pro
   }
 
   // --- abonnement van de vakman (betalen gebeurt op de website; facturen komen later van daar)
-  if (path === '/abonnement' && req.method === 'GET') {
-    const c = await env.DB.prepare('SELECT created FROM companies WHERE id = ?').bind(me.company).first<{ created: number }>();
-    const created = c?.created ?? Date.now();
-    return json({ plan: null, created, trialEnds: created + 14 * 86400000, invoices: [] });
+  if (path === '/abonnement' && req.method === 'GET') return json(await billing.status(env, me.company));
+  if (path.startsWith('/billing/') && me.role !== 'owner') return fail('Alleen de eigenaar beheert het abonnement.', 403);
+  if (path === '/billing/start' && req.method === 'POST') {
+    const u = await env.DB.prepare('SELECT email FROM users WHERE company = ?').bind(me.company).first<{ email: string }>();
+    return json(await billing.start(env, url.origin, me.company, u?.email ?? '', await body()));
   }
+  if (path === '/billing/change' && req.method === 'POST') { await billing.change(env, url.origin, me.company, await body()); return json(await billing.status(env, me.company)); }
+  if (path === '/billing/cancel' && req.method === 'POST') { await billing.cancel(env, me.company); return json(await billing.status(env, me.company)); }
 
   // --- beheer (alleen de oprichter van AYB)
   if (path === '/admin/me' && req.method === 'GET') return json({ founder: await founder(env, me) });
@@ -584,7 +598,7 @@ export default {
     const legal = ({ '/privacy': privacyPage, '/support': supportPage, '/account-verwijderen': deletePage } as Record<string, typeof privacyPage>)[url.pathname.replace(/\/$/, '') || '/'];
     if (legal && (req.method === 'GET' || req.method === 'HEAD')) return legal(pickLang(url, req));
     if (url.pathname.startsWith('/api/')) {
-      try { return await api(req, env, url, ctx); } catch (e) { return e instanceof BooksError ? fail(e.message, e.status) : fail(`Serverfout: ${(e as Error).message}`, 500); }
+      try { return await api(req, env, url, ctx); } catch (e) { return e instanceof BooksError || e instanceof billing.MollieError ? fail(e.message, e.status) : fail(`Serverfout: ${(e as Error).message}`, 500); }
     }
     return env.ASSETS ? env.ASSETS.fetch(req) : new Response('AYB', { status: 200 });
   },
