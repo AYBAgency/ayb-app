@@ -1,3 +1,4 @@
+import { RoofFacesCard } from '../components/RoofSketch';
 import { useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { useStore, euro, type Account, type Customer } from '../store';
@@ -72,6 +73,7 @@ export function PortaalView({ account, c, send, remote }: { account: Account; c:
               {signed ? <span className="tag st-getekend">{T('Getekend op {d}', { d: dateL(lang, c.quote.signedAt!) })}</span>
                 : <button className="btn primary" onClick={() => setSign('offerte')}>{T('Offerte tekenen')}</button>}
             </div>
+            <RoofFacesCard customer={c} title={T('Uw dak: de dakvlakken')} />
             <table className="tbl"><thead><tr><th>{T('Omschrijving')}</th><th className="n">{T('Aantal')}</th><th className="n">{T('Totaal')}</th></tr></thead><tbody>
               {lines.map((l) => <tr key={l.id}><td><small className="muted">{term(lang, l.group)}</small><br />{term(lang, l.label)}</td><td className="n">{l.unit === 'forfait' ? unit(lang, 'forfait') : `${l.unit === 'stuk' ? l.qty : fmtM(l.qty)} ${unit(lang, l.unit)}`}</td><td className="n">{euro(l.qty * (l.material + l.labour))}</td></tr>)}
             </tbody></table>

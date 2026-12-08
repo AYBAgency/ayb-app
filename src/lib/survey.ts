@@ -39,6 +39,8 @@ export interface RoofFace {
   length: number; // van goot tot nok, langs de helling
   slope: number; // hellingshoek
   covering: Covering;
+  /** Waar het vlak op de luchtfoto ligt (meters oost, noord t.o.v. het adres), voor het nummer op het huis. */
+  spot?: [number, number];
 }
 
 export interface Survey {

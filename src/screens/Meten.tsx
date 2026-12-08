@@ -308,13 +308,23 @@ function DakMeten({ survey, save, customer }: { survey: Survey; save: (s: Survey
   const commit = (f2: typeof form) => {
     const fw = parseMeters(f2.width), fl = parseMeters(f2.length), fs = Number(f2.slope.replace(',', '.'));
     if (!fw || !fl) return false;
-    const face: RoofFace = { id: editId ?? uid(), name: f2.name, width: fw, length: fl, slope: isFinite(fs) ? fs : 0, covering: f2.covering };
+    const old = editId ? survey.roof.find((x) => x.id === editId) : undefined;
+    const face: RoofFace = { id: editId ?? uid(), name: f2.name, width: fw, length: fl, slope: isFinite(fs) ? fs : 0, covering: f2.covering, ...(old?.spot ? { spot: old.spot } : {}) };
     const roof = editId ? survey.roof.map((x) => (x.id === editId ? face : x)) : [...survey.roof, face];
     save({ ...survey, roof });
     fresh(roof.length, f2);
     return true;
   };
   const add = () => { commit(form); };
+  // tikken op de luchtfoto: op een nummer = dat vlak kiezen; elders = het gekozen vlak daar leggen
+  const onSpot = ([x, y]: [number, number]) => {
+    const near = survey.roof.filter((f) => f.spot).map((f) => ({ f, d: Math.hypot(f.spot![0] - x, f.spot![1] - y) })).sort((a, b) => a.d - b.d)[0];
+    if (near && near.d < 1.6 && near.f.id !== editId) { pick(near.f); return; }
+    if (!editId) { setNote(tx('Kies eerst een dakvlak (tik op een nummer of in de lijst), tik dan op de foto waar het ligt.')); return; }
+    save({ ...survey, roof: survey.roof.map((f) => (f.id === editId ? { ...f, spot: [x, y] } : f)) });
+    setNote(tx('Nummer {n} staat nu op het huis.', { n: curNo }));
+  };
+  const unplaced = survey.roof.findIndex((f) => !f.spot);
   /** Inspreken: "breedte acht meter twintig", "lengte vijf meter", "35 graden", "leien", "toevoegen". Zonder woord vooraan vult het het actieve vak. */
   const voice = (t: string) => {
     setHeard('');
@@ -380,6 +390,17 @@ function DakMeten({ survey, save, customer }: { survey: Survey; save: (s: Survey
             <text x="5.6" y="11" fontSize="1" fill="#9EA5B0" textAnchor="middle" fontFamily="IBM Plex Mono" transform="rotate(-90 5.6 11)">{tx('goot → nok')}</text>
             <text x="20" y="4" fontSize="1.1" fill="#C8A56B" textAnchor="middle" fontFamily="Manrope" letterSpacing=".1">{sk === undefined ? tx('LUCHTFOTO VAN HET DAK OPHALEN…') : tx('MEET ELK DAKVLAK')}</text>
           </svg>
+        )}
+        {survey.roof.length > 0 && sk && (
+          <div className="sketch-wrap">
+            <RoofSketchView sketch={sk.sketch} photo={sk.photo} faces={survey.roof} numbers active={editId} onSpot={onSpot} />
+            <div className="sketch-bar">
+              <span className="muted">{editId
+                ? tx('Tik op de foto waar dakvlak {n} ligt. Zo ziet de klant welk vlak welk is.', { n: curNo })
+                : unplaced >= 0 ? tx('Dakvlak {n} staat nog niet op het huis: kies het en tik op de foto.', { n: unplaced + 1 })
+                  : tx('Elk nummer staat op het huis. De klant ziet dezelfde nummers in de offerte.')}</span>
+            </div>
+          </div>
         )}
         {faces.length > 0 && (
             <svg className="plan roof-plan" viewBox={`-1.2 -1.6 ${rowW + 2.4} ${totalH + 1.8}`}>

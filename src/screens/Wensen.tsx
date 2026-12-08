@@ -31,7 +31,7 @@ export function Wensen() {
   const pick = (g: string, o: string) => { if (!signed) update(customer.id, { wishes: { ...wishes, [g]: o } }); };
   const done = () => {
     if (!customer.quote) update(customer.id, { quote: { nr: nextQuoteNr(customers), lines: [], vat: defaultVat(customer), createdAt: Date.now() }, status: 'offerte' });
-    nav(`/klant/${customer.id}/offerte`);
+    nav(`/klant/${customer.id}/offerte${signed ? '' : '?bereken=1'}`);
   };
 
   return (
