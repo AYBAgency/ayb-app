@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { Globe } from '../components/Globe';
 import { useNavigate } from 'react-router-dom';
 import { useStore, type Country } from '../store';
 import { suggestAddress, split, type AddressHit } from '../lib/address';
@@ -41,7 +42,7 @@ export function NieuweKlus() {
   return (
     <>
       <section className="hero">
-        <div className="globe" />
+        <Globe className="hero-globe" />
         <div style={{ position: 'relative', display: 'grid', gap: 22 }}>
           <div>
             <div className="eyebrow">{t('Nieuwe klus')}</div>

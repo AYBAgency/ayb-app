@@ -978,4 +978,5 @@ export const UI: Record<string, [string, string]> = {
   'Uitzetten': ['Désactiver', 'Turn off'],
   'Vul één keer uw wachtwoord in. Daarna logt u in met {b}.': ['Saisissez une fois votre mot de passe. Ensuite, vous vous connectez avec {b}.', 'Enter your password once. After that you sign in with {b}.'],
   'Aanzetten': ['Activer', 'Turn on'],
+  'Luchtfoto laden…': ['Chargement de la photo aérienne…', 'Loading aerial photo…'],
 };

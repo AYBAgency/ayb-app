@@ -687,10 +687,10 @@ body::before { content: ''; position: fixed; top: 0; left: 0; right: 0; height: 
 .qcalc-steps li { display: flex; gap: 12px; align-items: center; color: var(--muted); opacity: .45; transition: opacity .3s, color .3s; }
 .qcalc-steps li i { width: 22px; height: 22px; flex: none; border: 1px solid var(--line2); border-radius: 50%; display: grid; place-items: center; font-style: normal; font-size: 13px; color: var(--bg); }
 .qcalc-steps li.now { opacity: 1; color: var(--ink); }
-.qcalc-steps li.now i { border-color: var(--accent); border-top-color: transparent; animation: spin .8s linear infinite; }
+.qcalc-steps li.now i { border-color: var(--accent); border-top-color: transparent; animation: qspin .8s linear infinite; }
 .qcalc-steps li.done { opacity: 1; color: var(--ink); }
 .qcalc-steps li.done i { background: var(--accent); border-color: var(--accent); }
-@keyframes spin { to { transform: rotate(360deg); } }
+@keyframes qspin { to { transform: rotate(360deg); } }
 
 /* knoppen onder de offerte */
 .quote-actions { display: grid; gap: 12px; margin-top: 18px; }
@@ -760,3 +760,13 @@ html, body { overflow-x: clip; max-width: 100%; overscroll-behavior-x: none; }
 .bio-box { background: var(--card, #121a2b); border: 1px solid var(--line2); padding: 22px; max-width: 380px; width: 100%; display: grid; gap: 10px; box-sizing: border-box; }
 .bio-box p { margin: 0; color: var(--muted); }
 .bio-row { display: flex; gap: 8px; flex-wrap: wrap; }
+
+/* echte draaiende aardbol */
+.globe3d { width: 100%; height: 100%; }
+.globe3d canvas { display: block; width: 100% !important; height: 100% !important; }
+.hero-globe { position: absolute; right: -90px; top: 50%; transform: translateY(-50%); width: 440px; height: 440px; opacity: .85; pointer-events: none; }
+@media (max-width: 860px) { .hero-globe { width: 280px; height: 280px; right: -90px; opacity: .55; } }
+.globe-stage { position: absolute; inset: 0; z-index: 3; background: radial-gradient(circle at 50% 45%, #0f1a2e, #05080f 75%); transition: opacity .7s; display: grid; }
+.globe-stage .globe3d { grid-area: 1 / 1; }
+.globe-stage.gone { opacity: 0; pointer-events: none; }
+.globe-cap { grid-area: 1 / 1; align-self: end; justify-self: center; margin-bottom: 14px; padding: 6px 12px; background: rgba(8,11,18,.7); border: 1px solid var(--line2); font-size: 13px; color: var(--ink); max-width: calc(100% - 24px); text-align: center; }
