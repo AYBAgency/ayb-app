@@ -219,17 +219,17 @@ async function api(req: Request, env: Env, url: URL, ctx: ExecutionContext): Pro
   // --- website: een demo aanvragen (de oprichter keurt goed in Beheer)
   if (path === '/demo-aanvragen' && req.method === 'POST') {
     const b = await body<Record<string, unknown>>();
-    if (clip(b.website)) return json({ ok: true, id: 0 }, 201); // honingpot: bots vullen dit in
+    if (clip(b.website)) return json({ ok: true, id: '0' }, 201); // honingpot: bots vullen dit in
     const ip = req.headers.get('cf-connecting-ip') ?? 'x';
     if (await tooMany(env, `demo:${ip}`)) return json({ ok: false, error: 'Te veel aanvragen. Probeer het later opnieuw.' }, 429);
     await attempt(env, `demo:${ip}`);
     const naam = clip(b.naam, 120), email = clip(b.email, 160).toLowerCase(), telefoon = clip(b.telefoon, 40);
     if (!naam || !emailOk(email) || telefoon.replace(/\D/g, '').length < 8) return json({ ok: false, error: 'Vul uw naam, een geldig e-mailadres en uw telefoonnummer in.' }, 400);
     const open = await env.DB.prepare("SELECT id FROM demo_requests WHERE email = ? AND status = 'nieuw'").bind(email).first<{ id: number }>();
-    if (open) return json({ ok: true, id: open.id }, 201);
+    if (open) return json({ ok: true, id: String(open.id) }, 201);
     const r = await env.DB.prepare("INSERT INTO demo_requests (naam, email, telefoon, bedrijf, vak, land, bericht, ref, bron, status, created) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 'nieuw', ?)")
       .bind(naam, email, telefoon, clip(b.bedrijf, 120), clip(b.vak, 60), clip(b.land, 40), clip(b.bericht, 1000), clip(b.ref, 60), clip(b.bron, 40) || 'website', Date.now()).run();
-    return json({ ok: true, id: r.meta.last_row_id }, 201);
+    return json({ ok: true, id: String(r.meta.last_row_id) }, 201);
   }
 
   // --- ploeg: aanmelden met bedrijfscode + pincode
