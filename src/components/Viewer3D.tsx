@@ -38,7 +38,8 @@ export function Viewer3D({ account, customer, height = 460 }: { account: Account
     if (site === undefined) return;
     const el = host.current!; let r: THREE.WebGLRenderer;
     try { r = new THREE.WebGLRenderer({ antialias: true }); } catch { el.insertAdjacentHTML('beforeend', t('<p class="muted" style="padding:20px">3D werkt niet op dit toestel.</p>')); return; }
-    r.setPixelRatio(Math.min(2, devicePixelRatio)); r.shadowMap.enabled = true; r.shadowMap.type = THREE.PCFSoftShadowMap;
+    const phone = Math.min(screen.width, screen.height) < 600;
+    r.setPixelRatio(Math.min(phone ? 1.5 : 2, devicePixelRatio)); r.shadowMap.enabled = true; r.shadowMap.type = THREE.PCFSoftShadowMap;
     r.toneMapping = THREE.ACESFilmicToneMapping; r.toneMappingExposure = 1.05;
     el.appendChild(r.domElement);
     const m = buildModel(account, latest.current.customer, site, { nieuw: latest.current.nieuw }); model.current = m;
@@ -46,7 +47,8 @@ export function Viewer3D({ account, customer, height = 460 }: { account: Account
     const cam = camFor(m, el.clientWidth / height);
     // echt huis: schaduw in hoeken en tegen muren (ambient occlusion), randen glad (MSAA)
     let comp: EffectComposer | null = null, ao: GTAOPass | null = null;
-    if (m.kind === 'echt') {
+    // op een telefoon zonder zware nabewerking: minder geheugen, geen vastlopers
+    if (m.kind === 'echt' && !phone) {
       try {
         comp = new EffectComposer(r, new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType, samples: 4 }));
         comp.addPass(new RenderPass(m.scene, cam));

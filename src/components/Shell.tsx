@@ -85,7 +85,8 @@ export function Shell() {
             <span className="who">{account.company} · <b>{tradeById(account.trade)?.name}</b></span>
           </div>
         </header>
-        <div className="mobile-status"><LaserStatus compact /></div>
+        {/* op de telefoon alleen bij het meten: elders neemt het enkel plaats in */}
+        {pathname.endsWith('/meten') && <div className="mobile-status"><LaserStatus compact /></div>}
         <div className="route" key={pathname}><Outlet /></div>
       </div>
       <nav className="tabbar">

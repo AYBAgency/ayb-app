@@ -11,6 +11,7 @@ import {
 } from '../lib/survey';
 import { PlanSvg } from '../components/PlanSvg';
 import { MicButton } from '../components/MicButton';
+import { RoofSketchView, useRoofSketch } from '../components/RoofSketch';
 import { spokenMeters, spokenDegrees, normalizeSpoken, DEG, SAY } from '../lib/speech';
 import { t as tx } from '../lib/ui';
 
@@ -44,7 +45,7 @@ export function Meten() {
         </div>
       </div>
       {trade.module === '3d-dak'
-        ? <DakMeten survey={survey} save={save} />
+        ? <DakMeten survey={survey} save={save} customer={customer} />
         : <PlanMeten survey={survey} save={save} defaultArea={(params.get('waar') as Area) || 'binnen'} customer={customer} />}
     </>
   );
@@ -277,7 +278,8 @@ const COVERINGS: { id: Covering; label: string }[] = [
   { id: 'pannen', label: tx('Pannen') }, { id: 'leien', label: tx('Leien') }, { id: 'plat', label: tx('Plat dak') }, { id: 'zink', label: tx('Zink') },
 ];
 
-function DakMeten({ survey, save }: { survey: Survey; save: (s: Survey) => void }) {
+function DakMeten({ survey, save, customer }: { survey: Survey; save: (s: Survey) => void; customer: Customer }) {
+  const sk = useRoofSketch(customer);
   const blank = { name: tx('Dakvlak {v}', { v: survey.roof.length + 1 }), width: '', length: '', slope: '35', covering: 'pannen' as Covering };
   const [form, setForm] = useState(blank);
   const [field, setField] = useState<'width' | 'length'>('width');
@@ -339,9 +341,28 @@ function DakMeten({ survey, save }: { survey: Survey; save: (s: Survey) => void 
   return (
     <div className="meten">
       <div className="plan-wrap">
-        {faces.length === 0
-          ? <div className="plan-empty">{tx('Meet elk dakvlak: de breedte langs de goot en de lengte van goot tot nok.')}</div>
-          : (
+        {faces.length === 0 && sk && (
+          <div className="sketch-wrap">
+            <RoofSketchView sketch={sk.sketch} photo={sk.photo} />
+            <div className="sketch-bar">
+              <span className="muted">{tx('Dit is een schatting uit de luchtfoto. Neem ze over als start en meet daarna elk vlak met de laser.')}</span>
+              <button className="btn small primary" onClick={() => { save({ ...survey, roof: sk.sketch.faces.map((f) => ({ ...f, name: tx(f.name), id: uid(), covering: f.covering === 'plat' ? 'plat' : form.covering })) }); setForm({ ...blank, name: tx('Dakvlak {v}', { v: sk.sketch.faces.length + 1 }) }); }}>{tx('Dakvlakken overnemen')}</button>
+            </div>
+          </div>
+        )}
+        {faces.length === 0 && !sk && (
+          <svg className="plan" viewBox="0 0 40 30" role="img" aria-label={tx('Voorbeeld van een dak van bovenaf')}>
+            <rect x="7" y="7" width="26" height="16" fill="#7a3b2a" stroke="#C8A56B" strokeWidth=".2" />
+            {Array.from({ length: 15 }, (_, i) => <line key={i} x1="7" x2="33" y1={8 + i} y2={8 + i} stroke="rgba(0,0,0,.25)" strokeWidth=".08" />)}
+            <line x1="7" y1="15" x2="33" y2="15" stroke="#F3F0E8" strokeWidth=".18" strokeDasharray=".8 .5" />
+            <text x="20" y="11.6" fontSize="1.2" fill="#F3F0E8" textAnchor="middle" fontFamily="Manrope">{tx('Dakvlak 1')}</text>
+            <text x="20" y="19.6" fontSize="1.2" fill="#F3F0E8" textAnchor="middle" fontFamily="Manrope">{tx('Dakvlak 2')}</text>
+            <text x="20" y="25.4" fontSize="1" fill="#9EA5B0" textAnchor="middle" fontFamily="IBM Plex Mono">{tx('breedte langs de goot')}</text>
+            <text x="5.6" y="11" fontSize="1" fill="#9EA5B0" textAnchor="middle" fontFamily="IBM Plex Mono" transform="rotate(-90 5.6 11)">{tx('goot → nok')}</text>
+            <text x="20" y="4" fontSize="1.1" fill="#C8A56B" textAnchor="middle" fontFamily="Manrope" letterSpacing=".1">{sk === undefined ? tx('LUCHTFOTO VAN HET DAK OPHALEN…') : tx('MEET ELK DAKVLAK')}</text>
+          </svg>
+        )}
+        {faces.length > 0 && (
             <svg className="plan" viewBox={`-1 -1.5 ${totalW + faces.length * 0.6 + 2} ${maxL + 3.5}`}>
               {faces.map((f) => {
                 const g = (
@@ -369,20 +390,31 @@ function DakMeten({ survey, save }: { survey: Survey; save: (s: Survey) => void 
       </div>
 
       <div className="werf-panel">
-        <input className="input" value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} />
-        <div className="grid2" style={{ gap: 10 }}>
-          <label className="field"><span>{tx('Breedte (langs goot)')}</span>
-            <input className={'input mono big' + (field === 'width' ? ' active' : '')} inputMode="decimal" placeholder="0,000" value={form.width}
-              onFocus={() => setField('width')} onChange={(e) => setForm({ ...form, width: e.target.value })} /></label>
-          <label className="field"><span>{tx('Lengte (goot tot nok)')}</span>
-            <input className={'input mono big' + (field === 'length' ? ' active' : '')} inputMode="decimal" placeholder="0,000" value={form.length}
-              onFocus={() => setField('length')} onChange={(e) => setForm({ ...form, length: e.target.value })}
-              onKeyDown={(e) => e.key === 'Enter' && !laser.justMeasured() && add()} /></label>
+        <div className="face-head">
+          <span className="face-no">{survey.roof.length + 1}</span>
+          <input className="face-name" value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} aria-label={tx('Naam van het dakvlak')} />
+          {w && l ? <span className="face-area mono">{fmtM(w * l)} m²</span> : null}
         </div>
-        <label className="field"><span>{tx('Hellingshoek: {slope}°', { slope: form.slope })}</span>
-          <input type="range" min={0} max={70} value={form.slope} onChange={(e) => setForm({ ...form, slope: e.target.value })} style={{ accentColor: 'var(--accent)' }} /></label>
-        <div className="seg" style={{ flexWrap: 'wrap' }}>
-          {COVERINGS.map((c) => <button key={c.id} className={form.covering === c.id ? 'on' : ''} onClick={() => setForm({ ...form, covering: c.id })}>{c.label}</button>)}
+        <div className="mtiles">
+          <label className={'mtile' + (field === 'width' ? ' active' : '')}>
+            <span>{tx('Breedte')}<small>{tx('langs de goot')}</small></span>
+            <span className="mval"><input className="mono" inputMode="decimal" placeholder="0,000" value={form.width}
+              onFocus={() => setField('width')} onChange={(e) => setForm({ ...form, width: e.target.value })} /><i>m</i></span>
+          </label>
+          <label className={'mtile' + (field === 'length' ? ' active' : '')}>
+            <span>{tx('Lengte')}<small>{tx('goot tot nok')}</small></span>
+            <span className="mval"><input className="mono" inputMode="decimal" placeholder="0,000" value={form.length}
+              onFocus={() => setField('length')} onChange={(e) => setForm({ ...form, length: e.target.value })}
+              onKeyDown={(e) => e.key === 'Enter' && !laser.justMeasured() && add()} /><i>m</i></span>
+          </label>
+        </div>
+        <div className="slope">
+          <div className="row" style={{ justifyContent: 'space-between' }}><span className="lbl" style={{ margin: 0 }}>{tx('Helling')}</span><b className="mono">{form.slope}°</b></div>
+          <input type="range" min={0} max={70} value={form.slope} onChange={(e) => setForm({ ...form, slope: e.target.value })} />
+          <div className="slope-quick">{[0, 15, 25, 35, 45].map((v) => <button key={v} className={form.slope === String(v) ? 'on' : ''} onClick={() => setForm({ ...form, slope: String(v) })}>{v}°</button>)}</div>
+        </div>
+        <div className="cov-grid">
+          {COVERINGS.map((c) => <button key={c.id} className={form.covering === c.id ? 'on' : ''} onClick={() => setForm({ ...form, covering: c.id })}><i className={'cov-' + c.id} />{c.label}</button>)}
         </div>
         <div className="row" style={{ justifyContent: 'space-between', flexWrap: 'wrap', gap: 8 }}>
           <LaserButton simulate={laser.simulate} busy={laser.busy} />

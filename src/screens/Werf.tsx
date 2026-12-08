@@ -6,6 +6,7 @@ import { DEVICES, KIND_LABEL } from '../devices/registry';
 import { geocode, aerialUrl, aerialSource } from '../lib/geo';
 import { loadSite } from '../lib/site';
 import { t as tx } from '../lib/ui';
+import { RoofSketchView, useRoofSketch } from '../components/RoofSketch';
 
 type Phase = 'zoeken' | 'inzoomen' | 'klaar' | 'niet-gevonden' | 'geen-net';
 const WIDE = 600; // m op de grond
@@ -22,6 +23,7 @@ export function Werf() {
   const [area, setArea] = useState<'binnen' | 'buiten' | 'tuin'>(trade.id === 'tuin' ? 'tuin' : 'binnen');
   const [method, setMethod] = useState(account.deviceId);
   const nav = useNavigate();
+  const sk = useRoofSketch(customer ?? ({} as never));
 
   const lat = customer?.lat;
   const lon = customer?.lon;
@@ -99,11 +101,13 @@ export function Werf() {
               : <><span>{tx('De luchtfoto kan nu niet laden.')}</span>
                   <span className="muted" style={{ fontSize: 13 }}>{tx('Geen verbinding met de kaartdienst. Kijk uw internet na; u kan wel gewoon meten.')}</span></>}</div>
           )}
+          {/* ingezoomd op het huis van de klant: scherpe luchtfoto, omgeving gedimd, omtrek in goud */}
+          {phase === 'klaar' && sk && <RoofSketchView sketch={sk.sketch} photo={sk.photo} north />}
           {phase === 'klaar' && (
             <>
-              <div className="pin" />
+              {!sk && <div className="pin" />}
               <div className="north">N</div>
-              <div className="scale"><i style={{ width: `${(10 / CLOSE) * 100}cqw` }} /><span>10 m</span></div>
+              {!sk && <div className="scale"><i style={{ width: `${(10 / CLOSE) * 100}cqw` }} /><span>10 m</span></div>}
               <div className="credit">{aerialSource(customer.country, pos)}</div>
             </>
           )}
@@ -117,14 +121,12 @@ export function Werf() {
               </div></div>
           )}
           <div className="field"><span>{tx('Hoe meet u {v}?', { v: trade.module === '3d-dak' ? tx('het dak') : tx('deze ruimte') })}</span>
-            <div style={{ display: 'grid', gap: 8 }}>
-              {methods.map((m) => (
-                <button key={m.id} disabled={m.off} className={'choice' + (method === m.id ? ' on' : '')} onClick={() => setMethod(m.id)} style={{ padding: 14 }}>
-                  <div className="row" style={{ justifyContent: 'space-between' }}><b>{m.label}</b><span className={'tag' + (m.tag === 'Test' ? ' gold' : m.tag === 'Klaar' ? ' ok' : '')}>{m.tag}</span></div>
-                  <span className="muted" style={{ fontSize: 13 }}>{m.sub}</span>
-                </button>
-              ))}
-            </div>
+            {/* uitklaplijst: alle toestellen in één keuzevak, met uitleg van het gekozen toestel eronder */}
+            <select className="input dev-select" value={method} onChange={(e) => setMethod(e.target.value)} aria-label={tx('Meettoestel')}>
+              {methods.map((m) => <option key={m.id} value={m.id} disabled={m.off}>{m.label}{m.off ? ` (${tx('binnenkort')})` : ''}</option>)}
+            </select>
+            {(() => { const m = methods.find((x) => x.id === method); return m && (
+              <div className="dev-sel"><span className="muted">{m.sub}</span><span className={'tag' + (m.tag === 'Test' ? ' gold' : m.tag === 'Klaar' ? ' ok' : '')}>{tx(m.tag)}</span></div>); })()}
           </div>
           <button className="btn primary" onClick={() => { if (method !== account.deviceId && !methods.find((m) => m.id === method)?.off) useStore.getState().updateAccount({ deviceId: method }); nav(`/klant/${customer.id}/meten?waar=${area}`); }}>
             {customer.survey ? tx('Verder meten') : tx('Begin met meten')}
