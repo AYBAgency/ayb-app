@@ -7,6 +7,7 @@ import { geocode, aerialUrl, aerialSource } from '../lib/geo';
 import { loadSite } from '../lib/site';
 import { t as tx } from '../lib/ui';
 import { RoofSketchView, useRoofSketch } from '../components/RoofSketch';
+import { Globe } from '../components/Globe';
 
 type Phase = 'zoeken' | 'inzoomen' | 'klaar' | 'niet-gevonden' | 'geen-net';
 const WIDE = 600; // m op de grond
@@ -20,6 +21,8 @@ export function Werf() {
   const trade = tradeById(account.trade)!;
   const [phase, setPhase] = useState<Phase>('zoeken');
   const [loaded, setLoaded] = useState({ wide: false, close: false });
+  // eerst de draaiende aardbol die naar het adres vliegt, dan de luchtfoto (tik om over te slaan)
+  const [globeDone, setGlobeDone] = useState(false);
   const [area, setArea] = useState<'binnen' | 'buiten' | 'tuin'>(trade.id === 'tuin' ? 'tuin' : 'binnen');
   const [method, setMethod] = useState(account.deviceId);
   const nav = useNavigate();
@@ -45,11 +48,12 @@ export function Werf() {
 
 
   useEffect(() => {
-    if (!pos || !loaded.wide) return;
+    if (!pos || !loaded.wide || !globeDone) return;
     setPhase((p) => (p === 'zoeken' ? 'inzoomen' : p));
     const t = setTimeout(() => setPhase('klaar'), 1900);
     return () => clearTimeout(t);
-  }, [pos, loaded.wide]);
+  }, [pos, loaded.wide, globeDone]);
+  const failed = phase === 'niet-gevonden' || phase === 'geen-net';
 
   if (!customer) return <div className="empty">{tx('Klant niet gevonden.')}{' '}<Link to="/klanten">{tx('Terug naar klanten')}</Link></div>;
 
@@ -87,8 +91,14 @@ export function Werf() {
                 onLoad={() => setLoaded((l) => ({ ...l, close: true }))} style={{ opacity: phase === 'klaar' && loaded.close ? 1 : 0 }} />
             </>
           )}
-          {(phase === 'zoeken' || (pos && !loaded.wide && phase !== 'niet-gevonden' && phase !== 'geen-net')) && (
-            <div className="aerial-msg"><div className="globe-mini" /><span>{tx('Adres zoeken op de kaart…')}</span></div>
+          {!failed && (
+            <div className={'globe-stage' + (globeDone ? ' gone' : '')} onClick={() => pos && setGlobeDone(true)}>
+              <Globe target={pos} onDone={() => setGlobeDone(true)} />
+              <span className="globe-cap">{pos ? `${customer.address}, ${customer.city}` : tx('Adres zoeken op de kaart…')}</span>
+            </div>
+          )}
+          {globeDone && pos && !loaded.wide && !failed && (
+            <div className="aerial-msg"><div className="globe-mini" /><span>{tx('Luchtfoto laden…')}</span></div>
           )}
           {phase === 'niet-gevonden' && (
             <div className="aerial-msg"><span>{tx('Geen luchtfoto gevonden voor dit adres.')}</span>
