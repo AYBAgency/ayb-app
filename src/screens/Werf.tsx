@@ -43,8 +43,8 @@ export function Werf() {
   }, [customer, pos, updateCustomer]);
 
   // het echte huis en de straat alvast ophalen en op de tablet bewaren: aan tafel werkt de 3D dan ook zonder internet
-  const country = customer?.country;
-  useEffect(() => { if (pos && country) void loadSite(pos.lat, pos.lon, country); }, [pos, country]);
+  const country = customer?.country, postcode = customer?.postcode;
+  useEffect(() => { if (pos && country) void loadSite(pos.lat, pos.lon, country, postcode); }, [pos, country, postcode]);
 
 
   useEffect(() => {
@@ -85,9 +85,9 @@ export function Werf() {
         <div className="aerial">
           {pos && (
             <>
-              <img className="wide" src={aerialUrl(pos, customer.country, WIDE, 768)} alt="" onLoad={() => setLoaded((l) => ({ ...l, wide: true }))}
+              <img className="wide" src={aerialUrl(pos, customer.country, WIDE, 768, customer.postcode)} alt="" onLoad={() => setLoaded((l) => ({ ...l, wide: true }))}
                 onError={() => setPhase('geen-net')} style={{ transform: `scale(${zoom})`, opacity: phase === 'klaar' && loaded.close ? 0 : 1 }} />
-              <img className="close" src={aerialUrl(pos, customer.country, CLOSE, 1024)} alt={tx('Luchtfoto')}
+              <img className="close" src={aerialUrl(pos, customer.country, CLOSE, 1024, customer.postcode)} alt={tx('Luchtfoto')}
                 onLoad={() => setLoaded((l) => ({ ...l, close: true }))} style={{ opacity: phase === 'klaar' && loaded.close ? 1 : 0 }} />
             </>
           )}
@@ -118,7 +118,7 @@ export function Werf() {
               {!sk && <div className="pin" />}
               <div className="north">N</div>
               {!sk && <div className="scale"><i style={{ width: `${(10 / CLOSE) * 100}cqw` }} /><span>10 m</span></div>}
-              <div className="credit">{aerialSource(customer.country, pos)}</div>
+              <div className="credit">{aerialSource(customer.country, pos, customer.postcode)}</div>
             </>
           )}
         </div>

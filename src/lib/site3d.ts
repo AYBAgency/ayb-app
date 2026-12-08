@@ -67,7 +67,7 @@ export function prepare(data: SiteData): Promise<PreparedSite> {
 /** Omgeving voor deze klant laden (null = geen adres of geen gegevens: dan het eenvoudige model). */
 export async function siteFor(c: Customer): Promise<PreparedSite | null> {
   if (c.lat == null || c.lon == null) return null;
-  const d = await loadSite(c.lat, c.lon, c.country);
+  const d = await loadSite(c.lat, c.lon, c.country, c.postcode);
   return d ? prepare(d) : null;
 }
 

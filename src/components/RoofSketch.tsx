@@ -8,11 +8,11 @@ import { t as tx } from '../lib/ui';
 /** Haalt de schets van het dak op (uit het geheugen van de tablet als die er al is). */
 export function useRoofSketch(customer: Customer) {
   const [sk, setSk] = useState<{ sketch: Sketch; photo: string } | null | undefined>(undefined);
-  const { lat, lon, country } = customer;
+  const { lat, lon, country, postcode } = customer;
   useEffect(() => {
     if (lat == null || lon == null) { setSk(null); return; }
     let stop = false, url = '';
-    loadSite(lat, lon, country).then((d) => {
+    loadSite(lat, lon, country, postcode).then((d) => {
       if (stop) return;
       const s = d && roofSketch(d);
       if (!d || !s) { setSk(null); return; }
@@ -20,7 +20,7 @@ export function useRoofSketch(customer: Customer) {
       setSk({ sketch: s, photo: url });
     }, () => { if (!stop) setSk(null); });
     return () => { stop = true; if (url) URL.revokeObjectURL(url); };
-  }, [lat, lon, country]);
+  }, [lat, lon, country, postcode]);
   return sk;
 }
 
