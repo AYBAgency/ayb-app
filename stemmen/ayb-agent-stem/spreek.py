@@ -1,5 +1,5 @@
 """AYB-agentstem (vaste keuze van Boss, 8 dec 2026).
-Stem: libritts_r speaker 805. Naam AYB = versie 3 "AY - WHY - BEE": rustig, elke letter apart met nadruk.
+Stem: libritts_r speaker 805. Naam AYB = versie 3 "AY - WHY - BEE" = fonemen [[ ˈeɪ wˈaɪ bˈiː ]], vloeiend in de zin (Boss: "geweldig, blijven gebruiken", 8 dec 23u49). LET OP: "Ay." spreekt espeak uit als "eye" = fout.
 Gebruik: python spreek.py "Tekst met AYB" uitvoer.wav [pauze_tussen_zinnen_sec]
 """
 import sys, os, re, wave, numpy as np
@@ -26,12 +26,8 @@ def main():
     audio=[]
     for zi,z in enumerate(zinnen):
         if zi: audio.append(stil(pauze,sr))
-        stukken=re.split(r'\bAYB\b',z)
-        for si,s in enumerate(stukken):
-            if si:
-                audio.append(stil(0.15,sr)); audio.append(naam(v,sr)); audio.append(stil(0.15,sr))
-            s=s.strip(" ,")
-            if re.search(r'\w',s): audio.append(synth(v,s,ZIN))
+        z=re.sub(r'\bAYB\b','[[ ˈeɪ wˈaɪ bˈiː ]]',z)
+        audio.append(synth(v,z,ZIN))
     a=np.concatenate(audio); a=np.clip(a,-1,1)
     with wave.open(out,'wb') as w:
         w.setnchannels(1); w.setsampwidth(2); w.setframerate(sr); w.writeframes((a*32767).astype(np.int16).tobytes())
