@@ -22,6 +22,8 @@ MIN_VOORSPRONG_MIN = 5   # niet meer inplannen als het minder dan 5 min is
 LOG = os.environ.get("LOG_PATH", "tiktok-buffer-log.json")
 KEY = os.environ.get("BUFFER_API_KEY", "").strip()
 MODUS = os.environ.get("MODUS", "post")  # "post" of "test" (enkel verbinding controleren)
+# Video's die Boss NIET op TikTok wil (8 dec: wachten op de nieuwe video's)
+OVERSLAAN = {"en-tip-06-ordering-materials.mp4"}
 
 
 def http(url, data=None, method=None):
@@ -114,7 +116,7 @@ def main():
     nu = datetime.now(timezone.utc)
     nieuw = 0
     for p in planning.get("posts", []):
-        if p.get("goedgekeurd") is not True:
+        if p.get("goedgekeurd") is not True or p.get("bestand") in OVERSLAAN:
             continue
         sleutel = f"{p['datum']} {int(p['uur']):02d}u {p['bestand']}"
         if sleutel in log:
