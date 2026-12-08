@@ -24,6 +24,14 @@ export function useRoofSketch(customer: Customer) {
   return sk;
 }
 
+/** Vlakken zonder plek op de foto: als het aantal klopt met de schets, de plekken van de schets gebruiken (in volgorde). */
+export function withSpots(faces: RoofFace[], sketch?: Sketch | null): RoofFace[] {
+  if (!sketch) return faces;
+  const free = sketch.faces.filter((f) => f.spot);
+  if (faces.length !== free.length) return faces;
+  return faces.map((f, i) => (f.spot ? f : { ...f, spot: free[i].spot }));
+}
+
 /** Het huis van bovenaf: echte luchtfoto, omtrek in goud en de geschatte nok.
  * Met `faces`: elk dakvlak met zijn nummer op het huis, zodat de klant ziet welk vlak welk is.
  * Met `onSpot`: tikken op de foto zet het nummer van het gekozen vlak op die plek. */
@@ -96,7 +104,7 @@ export function RoofFacesCard({ customer, title, lang }: { customer: Customer; t
     <section className="roof-card">
       <div className="sheet-label">{title}</div>
       <div className="roof-card-grid">
-        {sk && faces.some((f) => f.spot) && <RoofSketchView sketch={sk.sketch} photo={sk.photo} faces={faces} numbers />}
+        {sk && withSpots(faces, sk.sketch).some((f) => f.spot) && <RoofSketchView sketch={sk.sketch} photo={sk.photo} faces={withSpots(faces, sk.sketch)} numbers />}
         <ol className="roof-card-list">
           {faces.map((f, i) => (
             <li key={f.id}><span className="fno">{i + 1}</span><span>{T(f.name)}</span>

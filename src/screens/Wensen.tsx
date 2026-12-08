@@ -42,7 +42,6 @@ export function Wensen() {
           <h1>{tx('Wat wil de klant?')}</h1>
           <span className="muted">{tx('Kies samen met de klant. De prijs komt pas als alles nagekeken is.')}</span>
         </div>
-        <Link className="btn small" to={`/klant/${customer.id}/meten`}>{tx('Terug naar meten')}</Link>
       </div>
 
       {relevant.length === 0 && (
@@ -95,6 +94,8 @@ export function Wensen() {
           <span className="muted" style={{ fontSize: 13 }}>{tx('Komt op de offerte onder "Afspraken".')}</span>
         </section>
       )}
+
+      <div className="page-next"><Link className="btn small" to={`/klant/${customer.id}/meten`}>{tx('Terug naar meten')}</Link></div>
 
       {relevant.length > 0 && (
         <div className="sticky-bar">
