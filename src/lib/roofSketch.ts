@@ -59,11 +59,16 @@ export function roofSketch(d: SiteData, covering: Covering = 'pannen'): RoofSket
     if (rise > 0.9) { flat = false; slope = Math.round(Math.max(15, Math.min(60, (Math.atan(rise / (b.short / 2)) * 180) / Math.PI))); }
   }
   const r1 = (v: number) => Math.round(v * 10) / 10;
+  // nummer op het huis: midden van elke dakhelft (loodrecht op de nok); "voorkant" = de kant naar de straat
+  // (de kant die het dichtst bij het adrespunt ligt, want dat punt staat meestal aan de straatkant)
+  const px = -Math.sin(b.angle), py = Math.cos(b.angle), q = b.short / 4;
+  const sA: [number, number] = [r1(b.cx + px * q), r1(b.cy + py * q)], sB: [number, number] = [r1(b.cx - px * q), r1(b.cy - py * q)];
+  const [front, back] = Math.hypot(...sA) <= Math.hypot(...sB) ? [sA, sB] : [sB, sA];
   const faces: Omit<RoofFace, 'id'>[] = flat
-    ? [{ name: 'Plat dak', width: r1(b.long), length: r1(b.short), slope: 0, covering: 'plat' }]
+    ? [{ name: 'Plat dak', width: r1(b.long), length: r1(b.short), slope: 0, covering: 'plat', spot: [r1(b.cx), r1(b.cy)] }]
     : [
-      { name: 'Dakvlak voorkant', width: r1(b.long), length: r1(b.short / 2 / Math.cos((slope * Math.PI) / 180)), slope, covering },
-      { name: 'Dakvlak achterkant', width: r1(b.long), length: r1(b.short / 2 / Math.cos((slope * Math.PI) / 180)), slope, covering },
+      { name: 'Dakvlak voorkant', width: r1(b.long), length: r1(b.short / 2 / Math.cos((slope * Math.PI) / 180)), slope, covering, spot: front },
+      { name: 'Dakvlak achterkant', width: r1(b.long), length: r1(b.short / 2 / Math.cos((slope * Math.PI) / 180)), slope, covering, spot: back },
     ];
   return { ring, angle: b.angle, center: [b.cx, b.cy], long: b.long, short: b.short, slope, flat, faces };
 }

@@ -672,3 +672,41 @@ body::before { content: ''; position: fixed; top: 0; left: 0; right: 0; height: 
 .mtiles, .cov-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .slope input[type=range] { width: 100%; min-width: 0; }
 .v3d-load.soft { background: rgba(10, 14, 22, .55); pointer-events: none; }
+
+/* offerte berekenen */
+.qcalc { position: fixed; inset: 0; z-index: 200; display: grid; place-items: center; padding: 24px; background: radial-gradient(circle at 50% 30%, #18223a, var(--bg) 70%); animation: qIn .3s ease both; }
+.qcalc.out { animation: qOut .45s ease both; }
+@keyframes qIn { from { opacity: 0; } } @keyframes qOut { to { opacity: 0; transform: scale(1.02); } }
+.qcalc-box { width: min(420px, 100%); display: grid; gap: 14px; justify-items: center; text-align: center; }
+.qcalc-ring { width: 120px; height: 120px; transform: rotate(-90deg); }
+.qcalc-ring circle { fill: none; stroke-width: 5; }
+.qcalc-ring .bg { stroke: var(--line); }
+.qcalc-ring .fg { stroke: var(--accent); stroke-dasharray: 327; stroke-linecap: round; transition: stroke-dashoffset .55s var(--ease-out, ease); }
+.qcalc-sum { font-size: clamp(30px, 9vw, 42px); color: var(--ink); letter-spacing: .02em; }
+.qcalc-steps { list-style: none; margin: 6px 0 0; padding: 0; display: grid; gap: 10px; width: 100%; text-align: left; }
+.qcalc-steps li { display: flex; gap: 12px; align-items: center; color: var(--muted); opacity: .45; transition: opacity .3s, color .3s; }
+.qcalc-steps li i { width: 22px; height: 22px; flex: none; border: 1px solid var(--line2); border-radius: 50%; display: grid; place-items: center; font-style: normal; font-size: 13px; color: var(--bg); }
+.qcalc-steps li.now { opacity: 1; color: var(--ink); }
+.qcalc-steps li.now i { border-color: var(--accent); border-top-color: transparent; animation: spin .8s linear infinite; }
+.qcalc-steps li.done { opacity: 1; color: var(--ink); }
+.qcalc-steps li.done i { background: var(--accent); border-color: var(--accent); }
+@keyframes spin { to { transform: rotate(360deg); } }
+
+/* knoppen onder de offerte */
+.quote-actions { display: grid; gap: 12px; margin-top: 18px; }
+.quote-actions .btn.big { min-height: 56px; font-size: 15px; width: 100%; justify-content: center; }
+.quote-actions-row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.quote-lang { display: inline-flex; gap: 8px; align-items: center; margin-left: auto; }
+
+/* genummerde dakvlakken op het huis */
+.roof-sketch.tappable { cursor: crosshair; }
+.roof-card { display: grid; gap: 10px; }
+.roof-card-grid { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr); gap: 14px; align-items: center; }
+.roof-card .roof-sketch { aspect-ratio: 4 / 3; width: 100%; border: 0; }
+.roof-card-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.roof-card-list li { display: grid; grid-template-columns: auto 1fr; gap: 2px 10px; align-items: center; }
+.roof-card-list li .mono { grid-column: 2; font-size: 12px; opacity: .75; }
+.roof-card-list .fno { grid-row: span 2; }
+@media (max-width: 600px) { .roof-card-grid { grid-template-columns: minmax(0, 1fr); } }
+@media print { .roof-card-grid { grid-template-columns: 1.2fr 1fr; } }
+.plan.roof-plan { aspect-ratio: auto; max-height: 60vh; }

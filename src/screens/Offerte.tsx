@@ -1,5 +1,7 @@
 import { useState } from 'react';
-import { Link, useParams } from 'react-router-dom';
+import { Link, useParams, useSearchParams } from 'react-router-dom';
+import { QuoteCalc } from '../components/QuoteCalc';
+import { RoofFacesCard } from '../components/RoofSketch';
 import { useStore, euro } from '../store';
 import { buildLines, totals, type QuoteLine } from '../lib/quote';
 import type { Account, Customer } from '../store';
@@ -24,6 +26,8 @@ export function Offerte() {
   const [agree, setAgree] = useState(false);
   const [mail, setMail] = useState(customer?.email ?? '');
   const [gsm, setGsm] = useState(customer?.phone ?? '');
+  const [params, setParams] = useSearchParams();
+  const calc = params.get('bereken') === '1';
   if (!customer?.quote) return <div className="empty">{tx('Nog geen offerte.')}{' '}<Link to={`/klant/${id}/wensen`}>{tx('Wensen kiezen')}</Link></div>;
 
   const quote = customer.quote;
@@ -48,46 +52,7 @@ export function Offerte() {
           <div className="eyebrow">{tx('Offerte {nr}', { nr: quote.nr })}</div>
           <h1>{customer.name}</h1>
         </div>
-        <div className="row" style={{ gap: 8, flexWrap: 'wrap' }}>
-          <select className="input sm" value={L} onChange={(e) => update(customer.id, { lang: e.target.value as Lang })} title={tx('Taal van de offerte')}>
-            {(Object.keys(LANGS) as Lang[]).map((l) => <option key={l} value={l}>{LANGS[l]}</option>)}
-          </select>
-          {!signed && <Link className="btn small" to={`/klant/${customer.id}/wensen`}>{tx('Wensen aanpassen')}</Link>}
-          <ClientLink account={account} c={customer} />
-          <button className="btn small" onClick={() => window.print()}>{tx('Afdrukken / PDF')}</button>
-          {!signed && <button className="btn small primary" disabled={!lines.length} onClick={() => setSigning(true)}>{tx('Laten tekenen')}</button>}
-        </div>
       </div>
-
-      {signed && (
-        <div className="card no-print" style={{ borderColor: 'var(--ok)', display: 'grid', gap: 12 }}>
-          <span className="eyebrow" style={{ color: 'var(--ok)' }}>{tx('Getekend op {v}', { v: new Date(quote.signedAt!).toLocaleString(uiLocale(), { dateStyle: 'long', timeStyle: 'short' }) })}</span>
-          <div className="grid3">
-            <div><b>{tx('Facturen')}</b>
-              <div style={{ display: 'grid', gap: 6, marginTop: 6 }}>
-                {(customer.invoices ?? []).map((i) => (
-                  <Link key={i.nr} className="btn small" to={`/factuur/${customer.id}/${i.nr}`}>{KIND_LABEL[i.kind]} {i.nr} · {euro(i.incl)}</Link>))}
-                {!(customer.invoices ?? []).some((i) => i.kind === 'eind') && (
-                  <button className="btn small primary" onClick={() => {
-                    const inv = finalInvoice(account, customers, customer);
-                    update(customer.id, { invoices: [...(customer.invoices ?? []), inv] });
-                  }}>{tx('Werf is af: eindfactuur maken')}</button>)}
-              </div></div>
-            <div><b>{tx('Bestelling leverancier')}</b>
-              <div style={{ display: 'grid', gap: 6, marginTop: 6 }}>{orders(account, customer, lines).map((o) => (
-                <a key={o.key} className="btn small" href={o.href}>{tx('Mail bestelling{v} ({count})', { v: o.name ? tx(' aan {name}', { name: o.name }) : '', count: o.count })}</a>))}</div></div>
-            <div><b>{tx('Klant')}</b><div className="muted">{customer.email || tx('geen e-mail')}{customer.phone ? ` · ${customer.phone}` : ''}</div>
-              {(customer.invoices ?? [])[0] && account.books && <span className="muted" style={{ fontSize: 13, marginTop: 6 }}>{tx('Voorschotfactuur gaat via {name}', { name: account.books.name })}</span>}
-              {(customer.invoices ?? [])[0] && !account.books && <a className="btn small" style={{ marginTop: 6 }} href={invoiceMail(account, customer, customer.invoices![0])}>{tx('Voorschotfactuur mailen')}</a>}
-              <div className="row" style={{ gap: 6, marginTop: 6, flexWrap: 'wrap' }}>
-                <Link className="btn small" to={`/meerwerk?klant=${customer.id}`}>{tx('Meerwerk{v}', { v: (customer.extras ?? []).length ? ` (${customer.extras!.length})` : '' })}</Link>
-                <Link className="btn small" to={`/portaal/${customer.id}`}>{tx('Klantenpagina')}</Link>
-              </div></div>
-          </div>
-          <span className="muted" style={{ fontSize: 12 }}>{tx('Mails openen in uw mailprogramma, klaar om te versturen. Een factuur printen of als PDF bewaren doet u op de factuur zelf.')}</span>
-        </div>
-      )}
-
       <article className="sheet">
         <header>
           <div>
@@ -109,6 +74,8 @@ export function Offerte() {
           <div>{customer.address}</div>
           <div>{customer.postcode} {customer.city}</div>
         </section>
+
+        <RoofFacesCard customer={customer} title={T('Uw dak: de dakvlakken')} />
 
         {customer.note?.trim() && <p className="sheet-note"><b>{T('Afspraken')}:</b> {customer.note}</p>}
 
@@ -154,7 +121,51 @@ export function Offerte() {
           {lines.some((l) => l.example) && <div className="sheet-small no-print">{tx('Let op: sommige prijzen zijn nog voorbeeldprijzen. Koppel ze bij Leveranciers.')}</div>}
         </footer>
       </article>
+      <div className="quote-actions no-print">
+        {!signed && <button className="btn primary big" disabled={!lines.length} onClick={() => setSigning(true)}>{tx('Laten tekenen')}</button>}
+        <div className="quote-actions-row">
+          <ClientLink account={account} c={customer} />
+          <button className="btn small" onClick={() => window.print()}>{tx('Afdrukken / PDF')}</button>
+          {!signed && <Link className="btn small" to={`/klant/${customer.id}/wensen`}>{tx('Wensen aanpassen')}</Link>}
+          <label className="quote-lang"><span className="muted">{tx('Taal')}</span>
+            <select className="input sm" value={L} onChange={(e) => update(customer.id, { lang: e.target.value as Lang })} title={tx('Taal van de offerte')}>
+              {(Object.keys(LANGS) as Lang[]).map((l) => <option key={l} value={l}>{LANGS[l]}</option>)}
+            </select>
+          </label>
+        </div>
+      </div>
+
+      {signed && (
+        <div className="card no-print" style={{ borderColor: 'var(--ok)', display: 'grid', gap: 12 }}>
+          <span className="eyebrow" style={{ color: 'var(--ok)' }}>{tx('Getekend op {v}', { v: new Date(quote.signedAt!).toLocaleString(uiLocale(), { dateStyle: 'long', timeStyle: 'short' }) })}</span>
+          <div className="grid3">
+            <div><b>{tx('Facturen')}</b>
+              <div style={{ display: 'grid', gap: 6, marginTop: 6 }}>
+                {(customer.invoices ?? []).map((i) => (
+                  <Link key={i.nr} className="btn small" to={`/factuur/${customer.id}/${i.nr}`}>{KIND_LABEL[i.kind]} {i.nr} · {euro(i.incl)}</Link>))}
+                {!(customer.invoices ?? []).some((i) => i.kind === 'eind') && (
+                  <button className="btn small primary" onClick={() => {
+                    const inv = finalInvoice(account, customers, customer);
+                    update(customer.id, { invoices: [...(customer.invoices ?? []), inv] });
+                  }}>{tx('Werf is af: eindfactuur maken')}</button>)}
+              </div></div>
+            <div><b>{tx('Bestelling leverancier')}</b>
+              <div style={{ display: 'grid', gap: 6, marginTop: 6 }}>{orders(account, customer, lines).map((o) => (
+                <a key={o.key} className="btn small" href={o.href}>{tx('Mail bestelling{v} ({count})', { v: o.name ? tx(' aan {name}', { name: o.name }) : '', count: o.count })}</a>))}</div></div>
+            <div><b>{tx('Klant')}</b><div className="muted">{customer.email || tx('geen e-mail')}{customer.phone ? ` · ${customer.phone}` : ''}</div>
+              {(customer.invoices ?? [])[0] && account.books && <span className="muted" style={{ fontSize: 13, marginTop: 6 }}>{tx('Voorschotfactuur gaat via {name}', { name: account.books.name })}</span>}
+              {(customer.invoices ?? [])[0] && !account.books && <a className="btn small" style={{ marginTop: 6 }} href={invoiceMail(account, customer, customer.invoices![0])}>{tx('Voorschotfactuur mailen')}</a>}
+              <div className="row" style={{ gap: 6, marginTop: 6, flexWrap: 'wrap' }}>
+                <Link className="btn small" to={`/meerwerk?klant=${customer.id}`}>{tx('Meerwerk{v}', { v: (customer.extras ?? []).length ? ` (${customer.extras!.length})` : '' })}</Link>
+                <Link className="btn small" to={`/portaal/${customer.id}`}>{tx('Klantenpagina')}</Link>
+              </div></div>
+          </div>
+          <span className="muted" style={{ fontSize: 12 }}>{tx('Mails openen in uw mailprogramma, klaar om te versturen. Een factuur printen of als PDF bewaren doet u op de factuur zelf.')}</span>
+        </div>
+      )}
+
       <QuoteExtras account={account} customer={customer} lines={lines} incl={t.incl} />
+      {calc && !signed && <QuoteCalc total={t.incl} premie={prem > 0} onDone={() => setParams({}, { replace: true })} />}
 
       {signing && (
         <div className="modal" onClick={(e) => e.target === e.currentTarget && setSigning(false)}>
