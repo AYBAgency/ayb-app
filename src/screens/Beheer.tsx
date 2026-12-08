@@ -1,7 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Navigate } from 'react-router-dom';
-import { tradeById } from '../data/trades';
-import type { TradeId } from '../store';
+import { tradeById, type TradeId } from '../data/trades';
 import { call, owner, type ApiError } from '../sync/cloud';
 
 interface Row { email: string; name: string; company: string; phone: string; trade: string; country: string; code: string; created: number; seen?: number; crews: number; customers: number }
