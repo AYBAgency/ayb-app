@@ -6,7 +6,7 @@ const fs = require('fs');
   const [url = 'http://localhost:5199/', out = 'g3d'] = process.argv.slice(2);
   fs.mkdirSync(out, { recursive: true });
   const b = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
-  const c = await b.newContext({ viewport: { width: 430, height: 932 }, deviceScaleFactor: 1, locale: 'nl-BE', isMobile: true, hasTouch: true });
+  const c = await b.newContext({ viewport: { width: 430, height: 932 }, deviceScaleFactor: 2, locale: 'nl-BE', isMobile: true, hasTouch: true });
   const p = await c.newPage();
   const log = [];
   p.on('console', (m) => log.push(`${m.type()}: ${m.text()}`));
