@@ -10,6 +10,7 @@ import { Start } from './screens/Start';
 import { Klanten } from './screens/Klanten';
 import { Instellingen } from './screens/Instellingen';
 import { Account } from './screens/Account';
+import { Beheer } from './screens/Beheer';
 import { Werf } from './screens/Werf';
 import { Meten } from './screens/Meten';
 import { Wensen } from './screens/Wensen';
@@ -69,6 +70,7 @@ export default function App() {
           <Route path="leveranciers" element={<Leveranciers />} />
           <Route path="instellingen" element={<Instellingen />} />
           <Route path="account" element={<Account />} />
+          <Route path="beheer" element={<Beheer />} />
           <Route path="*" element={<Navigate to="/" />} />
         </Route>
       </Routes>

@@ -3,7 +3,7 @@
 // De ontvangstdienst (server/mail-inbox) bewaart de bijlagen; de app haalt ze hier op.
 
 export const INBOX_DOMAIN = 'ayb.agency';
-export const INBOX_URL: string = import.meta.env.VITE_INBOX_URL ?? '';
+export const INBOX_URL: string = import.meta.env?.VITE_INBOX_URL ?? '';
 
 export interface InboxFile { name: string; type: string; data: string /* base64 */ }
 export interface InboxMail { id: string; at: number; from: string; subject: string; text: string; files: InboxFile[] }

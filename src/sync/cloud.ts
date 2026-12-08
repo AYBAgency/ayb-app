@@ -4,7 +4,7 @@ import { quoteLines } from '../lib/stats';
 import { t } from '../lib/ui';
 
 /** Adres van de AYB-server. Leeg = de app werkt zoals voorheen, alleen op dit toestel. */
-export const API = (import.meta.env.VITE_API_URL ?? '').replace(/\/$/, '');
+export const API = (import.meta.env?.VITE_API_URL ?? '').replace(/\/$/, '');
 export const cloudOn = !!API;
 
 /* ---------- opslag van de login (per toestel) ---------- */

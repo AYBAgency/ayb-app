@@ -26,7 +26,7 @@ function load(): UiLang {
     const v = localStorage.getItem(KEY);
     if (v === 'nl' || v === 'fr' || v === 'en') return v;
   } catch { /* geen opslag */ }
-  if (import.meta.env.MODE === 'test') return 'nl'; // tests lopen in het Nederlands
+  if (import.meta.env?.MODE === 'test') return 'nl'; // tests lopen in het Nederlands
   return deviceLang();
 }
 
