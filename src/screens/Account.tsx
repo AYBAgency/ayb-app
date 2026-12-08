@@ -1,5 +1,4 @@
 import { useStore } from '../store';
-import { tradeById } from '../data/trades';
 import { CloudCard } from '../components/CloudCard';
 import { call, owner } from '../sync/cloud';
 import { t } from '../lib/ui';
@@ -14,19 +13,12 @@ const DEMO_EMAIL = 'info@janssens-dakwerken.be';
 export function Account() {
   const a = useStore((s) => s.account)!;
   const reset = useStore((s) => s.reset);
-  const rows: [string, string][] = [
-    [t('Naam'), a.name], [t('Bedrijf'), a.company], [a.country === 'BE' ? t('Ondernemingsnummer') : t('KvK / btw'), a.vat || '—'],
-    [t('E-mail'), a.email || '—'], [t('Telefoon'), a.phone || '—'], [t('Land'), a.country === 'BE' ? t('België') : t('Nederland')],
-    [t('Vak'), tradeById(a.trade)?.name ?? ''],
-  ];
   return (
     <>
       <div><div className="eyebrow">{t('Bedrijf')}</div><h1>{t('Account')}</h1></div>
       {/* oprichter: beheer bovenaan, meteen zichtbaar */}
       <FounderLink />
       {!owner.get() && !import.meta.env.VITE_DEMO && <div className="card" style={{ borderColor: 'var(--warn)' }}><b>{t('Niet online aangemeld')}</b><div className="muted" style={{ fontSize: 13 }}>{t('Dit toestel werkt nu zonder online account. Meld u hieronder aan bij "Online account" met uw e-mailadres en wachtwoord.')}</div></div>}
-      <div className="list">{rows.map(([k, v]) => <div key={k}><span className="muted">{k}</span><span style={{ textAlign: 'right', overflowWrap: 'anywhere' }}>{v}</span></div>)}</div>
-      <div className="lbl">{t('Alles aanpassen')}</div>
       <div className="settings-menu">
         {SECTIONS.map((x) => (
           <Link key={x.id} className="settings-tile" to={x.to ?? `/instellingen?sectie=${x.id}`}>

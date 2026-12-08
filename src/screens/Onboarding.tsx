@@ -69,7 +69,7 @@ export function Onboarding({ onBack }: { onBack?: () => void }) {
     const local = form.phone.trim().replace(/^0+/, '');
     setAccount({
       ...form, phone: local ? (local.startsWith('+') ? local : `${dial} ${local}`) : '', trade: trade!, labourMode: mode, hourly, rates, marginMaterial, marginLabour,
-      deposit, travel, deviceId, inboxCode: newInboxCode(), createdAt: Date.now(),
+      deposit, travel, deviceId, inboxCode: newInboxCode(form.company), createdAt: Date.now(),
     });
   };
 

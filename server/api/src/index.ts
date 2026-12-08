@@ -412,6 +412,13 @@ async function api(req: Request, env: Env, url: URL, ctx: ExecutionContext): Pro
     return json({ ok: true });
   }
 
+  // --- abonnement van de vakman (betalen gebeurt op de website; facturen komen later van daar)
+  if (path === '/abonnement' && req.method === 'GET') {
+    const c = await env.DB.prepare('SELECT created FROM companies WHERE id = ?').bind(me.company).first<{ created: number }>();
+    const created = c?.created ?? Date.now();
+    return json({ plan: null, created, trialEnds: created + 14 * 86400000, invoices: [] });
+  }
+
   // --- beheer (alleen de oprichter van AYB)
   if (path === '/admin/me' && req.method === 'GET') return json({ founder: await founder(env, me) });
   if (path.startsWith('/admin/')) {

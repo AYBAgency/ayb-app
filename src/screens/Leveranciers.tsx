@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { ImportReview, ImportSource } from '../components/PriceImport';
 import { parseFile, parseText, type ParseResult } from '../lib/pricelist';
-import { addressFor, fetchInbox, fileBytes, inboxActive, newInboxCode, type InboxMail } from '../lib/inbox';
+import { addressFor, fetchInbox, fileBytes, inboxActive, newInboxCode, oldInboxCode, type InboxMail } from '../lib/inbox';
 import { useStore, euro } from '../store';
 import { BASIS_UNIT } from '../data/catalog';
 import { purchasePrice, suggest, tradeOptions, optionKey, type Article, type Supplier, type PriceLink, type PriceUpdate } from '../lib/suppliers';
@@ -41,7 +41,7 @@ export function Leveranciers() {
     setChecking(false);
   };
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  useEffect(() => { if (!account.inboxCode) update({ inboxCode: newInboxCode() }); else void checkInbox(); }, [account.inboxCode]);
+  useEffect(() => { if (!account.inboxCode || oldInboxCode(account.inboxCode)) update({ inboxCode: newInboxCode(account.company) }); else void checkInbox(); }, [account.inboxCode]);
 
   const openMail = async (m: InboxMail) => {
     let best: { r: ParseResult; name: string } | null = null;
@@ -104,14 +104,14 @@ export function Leveranciers() {
   return (
     <>
       <div><div className="eyebrow">{t('Bedrijf')}</div><h1>{t('Leveranciers')}</h1>
-        <p className="muted">{t('Laad de prijslijst van uw leverancier op. AYB vindt zelf de producten en prijzen en rekent uw offertes daarmee, plus uw winst ({marginMaterial}%).', { marginMaterial: account.marginMaterial })}</p></div>
+        <p className="muted">{t('Laad de prijslijst van uw leverancier op. AYB vindt zelf de producten en prijzen en rekent uw offertes daarmee, plus uw winst.')}</p></div>
 
       <section className="card" style={{ display: 'grid', gap: 16 }}>
         {topReview ? review({}) : <ImportSource big onResult={(r, f) => { setImportFor(null); onFile(r, f); }} />}
         <div style={{ borderTop: '1px solid var(--line)', paddingTop: 14, display: 'grid', gap: 8 }}>
           <span><b>{t('Of nog makkelijker:')}</b>{' '}{t('stuur de mail van uw leverancier door naar uw eigen AYB-adres.')}</span>
           <div className="inbox-addr">
-            <code>{address}</code>
+            <code>{address.split('@')[0]}<wbr />@{address.split('@')[1]}</code>
             <button className="btn small" onClick={copy}>{t('Kopiëren')}</button>
             {inboxActive() && <button className="btn small" disabled={checking} onClick={checkInbox}>{checking ? t('Kijken…') : t('Nu controleren')}</button>}
           </div>

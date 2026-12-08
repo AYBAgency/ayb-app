@@ -9,12 +9,25 @@ export interface InboxFile { name: string; type: string; data: string /* base64 
 export interface InboxMail { id: string; at: number; from: string; subject: string; text: string; files: InboxFile[] }
 
 const alphabet = 'abcdefghjkmnpqrstuvwxyz23456789';
-export function newInboxCode(): string {
-  const r = crypto.getRandomValues(new Uint8Array(10));
-  return Array.from(r, (b) => alphabet[b % alphabet.length]).join('');
+const rand = (n: number) => Array.from(crypto.getRandomValues(new Uint8Array(n)), (b) => alphabet[b % alphabet.length]).join('');
+
+/** Naam voor in een mailadres: kleine letters, zonder accenten of spaties. */
+export function slugName(name?: string): string {
+  return (name ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase()
+    .replace(/&/g, ' en ').replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 28).replace(/-+$/, '');
 }
 
-export const addressFor = (code: string) => `prijzen+${code}@${INBOX_DOMAIN}`;
+/** Adrescode: bedrijfsnaam + ayb + 4 willekeurige tekens (uniek en niet te raden,
+ *  want met de code kan men de doorgestuurde prijslijsten ophalen). */
+export function newInboxCode(company?: string): string {
+  const slug = slugName(company);
+  return slug ? `${slug}-ayb-${rand(4)}` : `ayb-${rand(10)}`;
+}
+
+/** Oude codes (10 willekeurige tekens) krijgen de bedrijfsnaam erbij. */
+export const oldInboxCode = (code?: string) => !!code && /^[a-z2-9]{10}$/.test(code);
+
+export const addressFor = (code: string) => `${code}@${INBOX_DOMAIN}`;
 
 export const inboxActive = () => !!INBOX_URL;
 
