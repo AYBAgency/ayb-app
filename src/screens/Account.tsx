@@ -6,6 +6,7 @@ import { t } from '../lib/ui';
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useFounder } from './Beheer';
+import { SECTIONS } from './Instellingen';
 import type { ApiError } from '../sync/cloud';
 
 const DEMO_EMAIL = 'info@janssens-dakwerken.be';
@@ -21,7 +22,14 @@ export function Account() {
   return (
     <>
       <div><div className="eyebrow">{t('Bedrijf')}</div><h1>{t('Account')}</h1></div>
-      <div className="list">{rows.map(([k, v]) => <div key={k}><span className="muted">{k}</span><span style={{ textAlign: 'right' }}>{v}</span></div>)}</div>
+      <div className="list">{rows.map(([k, v]) => <div key={k}><span className="muted">{k}</span><span style={{ textAlign: 'right', overflowWrap: 'anywhere' }}>{v}</span></div>)}</div>
+      <div className="lbl">{t('Alles aanpassen')}</div>
+      <div className="settings-menu">
+        {SECTIONS.map((x) => (
+          <Link key={x.id} className="settings-tile" to={x.to ?? `/instellingen?sectie=${x.id}`}>
+            <b>{x.label}</b><small>{x.sub}</small><i aria-hidden>›</i>
+          </Link>))}
+      </div>
       <CloudCard />
       {owner.get() && <PasswordCard />}
       <FounderLink />

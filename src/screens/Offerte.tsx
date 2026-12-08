@@ -7,11 +7,11 @@ import { buildLines, totals, type QuoteLine } from '../lib/quote';
 import type { Account, Customer } from '../store';
 import { fmtM } from '../lib/survey';
 import { SignaturePad } from '../components/SignaturePad';
-import { QuoteExtras } from '../components/QuoteExtras';
+import { premieMail } from '../components/QuoteExtras';
 import { ClientLink } from '../components/ClientLink';
 import { dateL, LANGS, LOCALE, langOf, term, translator, unit, type Lang } from '../lib/i18n';
 import { calcDefaults, premie } from '../lib/premies';
-import { signQuote, finalInvoice, invoiceMail, KIND_LABEL } from '../lib/invoice';
+import { signQuote } from '../lib/invoice';
 import { t as tx, uiLocale } from '../lib/ui';
 
 export function Offerte() {
@@ -35,6 +35,7 @@ export function Offerte() {
   const lines = signed ? quote.lines : buildLines(account, customer);
   const t = totals(lines, quote.vat, account.deposit);
   const prem = premie(account.trade, customer, lines, calcDefaults(customer)).total;
+  const pMail = signed ? premieMail(account, customer, lines, t.incl) : null;
   const vatOptions = customer.country === 'BE' ? [6, 21] : [21, 9];
   const L = langOf(account, customer), T = translator(L);
 
@@ -43,6 +44,9 @@ export function Offerte() {
     // voorschotfactuur wordt meteen aangemaakt
     update(customer.id, signQuote(account, customers, customer, lines, signer.trim(), sig, { email: mail.trim(), phone: gsm.trim() }));
     setSigning(false);
+    // meteen de mail met de premies klaarzetten in het mailprogramma van de vakman (één tik op verzenden)
+    const pm = mail.trim() ? premieMail(account, { ...customer, email: mail.trim() }, lines, t.incl) : null;
+    if (pm) setTimeout(() => { location.href = pm; }, 600);
   };
 
   return (
@@ -136,35 +140,16 @@ export function Offerte() {
       </div>
 
       {signed && (
-        <div className="card no-print" style={{ borderColor: 'var(--ok)', display: 'grid', gap: 12 }}>
+        <div className="card no-print" style={{ borderColor: 'var(--ok)', display: 'grid', gap: 12, marginTop: 18 }}>
           <span className="eyebrow" style={{ color: 'var(--ok)' }}>{tx('Getekend op {v}', { v: new Date(quote.signedAt!).toLocaleString(uiLocale(), { dateStyle: 'long', timeStyle: 'short' }) })}</span>
-          <div className="grid3">
-            <div><b>{tx('Facturen')}</b>
-              <div style={{ display: 'grid', gap: 6, marginTop: 6 }}>
-                {(customer.invoices ?? []).map((i) => (
-                  <Link key={i.nr} className="btn small" to={`/factuur/${customer.id}/${i.nr}`}>{KIND_LABEL[i.kind]} {i.nr} · {euro(i.incl)}</Link>))}
-                {!(customer.invoices ?? []).some((i) => i.kind === 'eind') && (
-                  <button className="btn small primary" onClick={() => {
-                    const inv = finalInvoice(account, customers, customer);
-                    update(customer.id, { invoices: [...(customer.invoices ?? []), inv] });
-                  }}>{tx('Werf is af: eindfactuur maken')}</button>)}
-              </div></div>
-            <div><b>{tx('Bestelling leverancier')}</b>
-              <div style={{ display: 'grid', gap: 6, marginTop: 6 }}>{orders(account, customer, lines).map((o) => (
-                <a key={o.key} className="btn small" href={o.href}>{tx('Mail bestelling{v} ({count})', { v: o.name ? tx(' aan {name}', { name: o.name }) : '', count: o.count })}</a>))}</div></div>
-            <div><b>{tx('Klant')}</b><div className="muted">{customer.email || tx('geen e-mail')}{customer.phone ? ` · ${customer.phone}` : ''}</div>
-              {(customer.invoices ?? [])[0] && account.books && <span className="muted" style={{ fontSize: 13, marginTop: 6 }}>{tx('Voorschotfactuur gaat via {name}', { name: account.books.name })}</span>}
-              {(customer.invoices ?? [])[0] && !account.books && <a className="btn small" style={{ marginTop: 6 }} href={invoiceMail(account, customer, customer.invoices![0])}>{tx('Voorschotfactuur mailen')}</a>}
-              <div className="row" style={{ gap: 6, marginTop: 6, flexWrap: 'wrap' }}>
-                <Link className="btn small" to={`/meerwerk?klant=${customer.id}`}>{tx('Meerwerk{v}', { v: (customer.extras ?? []).length ? ` (${customer.extras!.length})` : '' })}</Link>
-                <Link className="btn small" to={`/portaal/${customer.id}`}>{tx('Klantenpagina')}</Link>
-              </div></div>
+          <p className="muted" style={{ margin: 0 }}>{tx('Facturen, bestelling bij de leverancier, premies en financiering staan in het klantprofiel.')}</p>
+          <div className="row" style={{ gap: 8, flexWrap: 'wrap' }}>
+            <Link className="btn primary" to={`/klant/${customer.id}/profiel?map=financiering`}>{tx('Naar het klantprofiel')}</Link>
+            {pMail && <a className="btn small" href={pMail}>{tx('Premies mailen naar de klant')}</a>}
           </div>
-          <span className="muted" style={{ fontSize: 12 }}>{tx('Mails openen in uw mailprogramma, klaar om te versturen. Een factuur printen of als PDF bewaren doet u op de factuur zelf.')}</span>
         </div>
       )}
 
-      <QuoteExtras account={account} customer={customer} lines={lines} incl={t.incl} />
       {calc && !signed && <QuoteCalc total={t.incl} premie={prem > 0} onDone={() => setParams({}, { replace: true })} />}
 
       {signing && (
@@ -194,7 +179,7 @@ export function Offerte() {
 }
 
 /** Bestelling per leverancier als e-mail, klaar in het mailprogramma. */
-function orders(account: Account, customer: Customer, lines: QuoteLine[]) {
+export function orders(account: Account, customer: Customer, lines: QuoteLine[]) {
   const mat = lines.filter((l) => (l.purchase ?? 0) > 0);
   const bySupplier = new Map<string, QuoteLine[]>();
   for (const l of mat) { const k = l.supplierId ?? ''; bySupplier.set(k, [...(bySupplier.get(k) ?? []), l]); }

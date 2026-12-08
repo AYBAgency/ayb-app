@@ -30,6 +30,7 @@ import { Uren } from './screens/Uren';
 import { Ploeg } from './screens/Ploeg';
 import { Portaal } from './screens/Portaal';
 import { Boekhouding } from './screens/Boekhouding';
+import { Profiel } from './screens/Profiel';
 
 export default function App() {
   const account = useStore((s) => s.account);
@@ -42,6 +43,7 @@ export default function App() {
   if (!account) return <Welkom onCrew={() => setCrew(true)} />;
   return (
     <HashRouter>
+      <div className="safe-top" aria-hidden />
       <CloudSync />
       <Routes>
         <Route path="ploeg" element={<Ploeg />} />
@@ -53,6 +55,7 @@ export default function App() {
           <Route path="dashboard" element={<Dashboard />} />
           <Route path="klanten" element={<Klanten />} />
           <Route path="klant/:id" element={<Werf />} />
+          <Route path="klant/:id/profiel" element={<Profiel />} />
           <Route path="klant/:id/meten" element={<Meten />} />
           <Route path="klant/:id/wensen" element={<Wensen />} />
           <Route path="klant/:id/offerte" element={<Offerte />} />

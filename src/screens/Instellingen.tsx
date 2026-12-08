@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 import { useStore, euro, type Account } from '../store';
 import { tradeById } from '../data/trades';
 import { DeviceStep } from '../components/DeviceStep';
@@ -11,30 +11,47 @@ import { call, cloudOn, owner } from '../sync/cloud';
 import { BooksCard } from '../components/BooksCard';
 import { t, uiLang } from '../lib/ui';
 
+/** De categorieën van het bedrijfsaccount (menu op Account). */
+export const SECTIONS: { id: string; label: string; sub: string; to?: string }[] = [
+  { id: 'bedrijf', label: t('Bedrijfsgegevens'), sub: t('Naam, adres, btw, contact') },
+  { id: 'prijzen', label: t('Prijzen en percentages'), sub: t('Marges, verplaatsing, arbeidsprijzen') },
+  { id: 'leveranciers', label: t('Leveranciers'), sub: t('Prijslijsten en bestellen'), to: '/leveranciers' },
+  { id: 'facturatie', label: t('Facturatie'), sub: t('Voorschot, betaaltermijn, koppeling') },
+  { id: 'toestellen', label: t('Meettoestellen'), sub: t('Laser, scanner, verbinden') },
+  { id: 'ploegen', label: t('Ploegen'), sub: t('Ploegen en pincodes') },
+  { id: 'planning', label: t('Planning en opvolging'), sub: t('Levertijd, loonkost, nazorg') },
+  { id: 'taal', label: t('Taal'), sub: t('App en klanten') },
+];
+
 export function Instellingen() {
   const account = useStore((s) => s.account)!;
   const update = useStore((s) => s.updateAccount);
   const trade = tradeById(account.trade)!;
   const [saved, setSaved] = useState(false);
-  const [devices, setDevices] = useState(false);
+  const [params] = useSearchParams();
+  const sec = params.get('sectie');
+  const show = (k: string) => !sec || sec === k;
+  const [devices, setDevices] = useState(!!sec && sec === 'toestellen');
   const flash = () => { setSaved(true); setTimeout(() => setSaved(false), 1400); };
   const set = (p: Partial<Account>) => { update({ ...p, pricesSetAt: account.pricesSetAt ?? Date.now() }); flash(); };
   useEffect(() => { if (!account.pricesSetAt) update({ pricesSetAt: Date.now() }); }, []); // eslint-disable-line react-hooks/exhaustive-deps
   const num = (k: 'hourly' | 'marginMaterial' | 'marginLabour' | 'deposit' | 'travel' | 'paymentDays') =>
     (e: React.ChangeEvent<HTMLInputElement>) => set({ [k]: +e.target.value });
-  const txt = (k: 'company' | 'vat' | 'street' | 'postcode' | 'city' | 'iban' | 'email' | 'phone' | 'service') =>
+  const txt = (k: 'name' | 'company' | 'vat' | 'street' | 'postcode' | 'city' | 'iban' | 'email' | 'phone' | 'service') =>
     (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => set({ [k]: e.target.value });
 
   return (
     <section className="panel settings">
-      <div>
+      {sec ? <div><Link className="btn small" to="/account">{t('← Account')}</Link><h1 style={{ marginTop: 12 }}>{SECTIONS.find((x) => x.id === sec)?.label ?? t('Instellingen')}</h1></div> : <div>
         <div className="lbl">{t('Instellingen')}</div>
         <h1>{t('Bedrijf, prijzen en')}{' '}<em>{t('facturatie')}</em></h1>
         <p className="muted" style={{ margin: '8px 0 0', maxWidth: 640 }}>{t('Dit stelt u één keer in. Elke offerte rekent ermee: de prijs van uw leverancier plus uw percentages, en uw arbeidsprijzen. Uw leveranciers kiest u onder')}{' '}<Link to="/leveranciers">{t('Leveranciers')}</Link>.</p>
-      </div>
+      </div>}
 
+      {show('bedrijf') && <>
       <div className="lbl">{t('Uw bedrijf')}</div>
       <div className="grid2">
+        <label className="field"><span>{t('Uw naam')}</span><input className="input" value={account.name} onChange={txt('name')} /></label>
         <label className="field"><span>{t('Bedrijfsnaam')}</span><input className="input" value={account.company} onChange={txt('company')} /></label>
         <label className="field"><span>{account.country === 'BE' ? t('Btw-nummer') : t('Btw- of KvK-nummer')}</span><input className="input" value={account.vat} onChange={txt('vat')} placeholder={account.country === 'BE' ? t('BE 0123.456.789') : t('NL123456789B01')} /></label>
         <label className="field"><span>{t('Straat en nummer')}</span><input className="input" value={account.street ?? ''} onChange={txt('street')} /></label>
@@ -46,6 +63,8 @@ export function Instellingen() {
         <label className="field"><span>{t('Telefoon')}</span><input className="input" type="tel" value={account.phone} onChange={txt('phone')} /></label>
       </div>
 
+      </>}
+      {show('taal') && <>
       <div className="lbl">{t('Taal van de app')}</div>
       <LangPicker />
       <p className="muted" style={{ margin: '-8px 0 0', fontSize: 13 }}>{t('Alle schermen, knoppen en de spraakherkenning bij het meten volgen deze taal. Uw ploeg kiest zelf de taal op zijn eigen toestel.')}</p>
@@ -56,6 +75,8 @@ export function Instellingen() {
       </div>
       <p className="muted" style={{ margin: '-8px 0 0', fontSize: 13 }}>{t('Offertes, facturen, mails, sms en de klantenpagina komen in deze taal. Per klant kiest u een andere taal bovenaan de offerte, of de klant kiest zelf op zijn pagina. Uw eigen tekst hierboven en wat u zelf typt, vertaalt AYB niet.')}</p>
 
+      </>}
+      {show('prijzen') && <>
       <div className="lbl">{t('Uw percentages')}</div>
       <p className="muted" style={{ margin: '-8px 0 0' }}>{t('De prijs voor de klant is de prijs van uw leverancier plus deze percentages. De klant ziet nooit uw leveranciers of percentages.')}</p>
       <div className="grid3">
@@ -80,6 +101,8 @@ export function Instellingen() {
           </div>))}
       </div>
 
+      </>}
+      {show('facturatie') && <>
       <div className="lbl">{t('Facturatie')}</div>
       <p className="muted" style={{ margin: '-8px 0 0' }}>{t('Na de handtekening maakt AYB meteen de voorschotfactuur. Als de werf af is, maakt u met één tik de eindfactuur.')}</p>
       <div className="grid3">
@@ -92,12 +115,16 @@ export function Instellingen() {
         : <p className="muted" style={{ margin: 0, fontSize: 13 }}>{t('Herinneringen voor late betalingen stelt u in onder')}{' '}<Link to="/betalingen">{t('Betalingen')}</Link>.</p>}
       <BooksCard />
 
+      </>}
+      {show('planning') && <>
       <div className="lbl">{t('Planning en opvolging')}</div>
       <div className="grid3">
         <label className="field"><span>{t('Levertijd: werkdagen na de handtekening')}</span><input className="input mono" type="number" min={0} value={account.leadDays ?? 10} onChange={(e) => set({ leadDays: +e.target.value })} /></label>
         <label className="field"><span>{t('Loonkost per uur (€, voor uren en winst)')}</span><input className="input mono" type="number" min={0} value={account.costHour ?? 42} onChange={(e) => set({ costHour: +e.target.value })} /></label>
         <label className="field"><span>{t('Nazorg: bellen na (maanden)')}</span><input className="input mono" type="number" min={1} value={account.aftercareMonths ?? 12} onChange={(e) => set({ aftercareMonths: +e.target.value })} /></label>
       </div>
+      </>}
+      {show('ploegen') && <>
       <div className="lbl">{t('Ploegen')}</div>
       <div style={{ display: 'grid', gap: 8 }}>
         {crewsOf(account).map((c, i, all) => (
@@ -109,12 +136,15 @@ export function Instellingen() {
         <button className="btn small" style={{ justifySelf: 'start' }} onClick={() => { const all = crewsOf(account); set({ crews: [...all, { id: crypto.randomUUID(), name: t('Ploeg {v}', { v: all.length + 1 }), members: '' }] }); }}>{t('Ploeg toevoegen')}</button>
       </div>
 
-      {cloudOn && owner.get() && <CrewPins />}
+      {show('ploegen') && cloudOn && owner.get() && <CrewPins />}
 
+      </>}
+      {show('toestellen') && <>
       <div className="lbl">{t('Meettoestellen')}</div>
       {devices
         ? <DeviceStep trade={trade} value={account.deviceId} onChange={(id) => set({ deviceId: id })} />
         : <button className="btn" style={{ justifySelf: 'start' }} onClick={() => setDevices(true)}>{t('Toestellen kiezen en verbinden')}</button>}
+      </>}
       {saved && <div className="toast">{t('Opgeslagen')}</div>}
     </section>
   );
