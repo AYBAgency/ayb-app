@@ -40,7 +40,7 @@ let claudeDict: ClaudeDictation | null = null;
 const listeners = new Set<() => void>();
 const claudeHandlers: { cur: DictateOpts | null } = { cur: null };
 
-if (import.meta.env.VITE_DEMO) {
+if (import.meta.env?.VITE_DEMO) {
   const cl = (window as unknown as { claude?: { use?: (n: string) => Promise<unknown> } }).claude;
   cl?.use?.('dictation').then((d) => {
     if (!d) return;

@@ -32,6 +32,15 @@ async function hashPass(pass: string, salt: string) {
   const key = await crypto.subtle.importKey('raw', new TextEncoder().encode(pass), 'PBKDF2', false, ['deriveBits']);
   return b64u(await crypto.subtle.deriveBits({ name: 'PBKDF2', hash: 'SHA-256', salt: new TextEncoder().encode(salt), iterations: 100000 }, key, 256));
 }
+/** Oprichter van AYB (beheer). Alleen de hash van het e-mailadres staat hier, niet het adres zelf. */
+const FOUNDERS = new Set(['ctvEFf1j3DvwvwnqkK3IR7utVrrDZC3fqOtLPGTcHjs']);
+async function founder(env: Env, me: Who) {
+  if (me.role !== 'owner') return false;
+  const u = await env.DB.prepare('SELECT email FROM users WHERE company = ?').bind(me.company).first<{ email: string }>();
+  return !!u && FOUNDERS.has(await sha(u.email.trim().toLowerCase()));
+}
+/** Leesbaar tijdelijk wachtwoord, zonder tekens die op elkaar lijken. */
+const tempPass = () => Array.from(crypto.getRandomValues(new Uint8Array(10)), (x) => 'abcdefghjkmnpqrstuvwxyz23456789'[x % 31]).join('').replace(/^(.{5})/, '$1-');
 const code = () => Array.from(crypto.getRandomValues(new Uint8Array(6)), (x) => 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'[x % 32]).join('');
 
 async function session(env: Env, company: string, role: Who['role'], crew?: string) {
@@ -350,6 +359,57 @@ async function api(req: Request, env: Env, url: URL, ctx: ExecutionContext): Pro
     await syncBooks(env, me.company, url.origin, true);
     const row = await booksRow(env, me.company);
     return row?.error ? fail(row.error, 502) : json({ ok: true });
+  }
+  // --- eigen wachtwoord wijzigen
+  if (path === '/password' && req.method === 'POST') {
+    const b = await body<{ old: string; new: string }>();
+    if (await tooMany(env, `p:${me.company}`)) return fail('Te veel pogingen. Probeer het over een kwartier opnieuw.', 429);
+    const u = await env.DB.prepare('SELECT email, pass, salt FROM users WHERE company = ?').bind(me.company).first<{ email: string; pass: string; salt: string }>();
+    if (!u || (await hashPass(b.old ?? '', u.salt)) !== u.pass) { await attempt(env, `p:${me.company}`); return fail('Uw huidige wachtwoord klopt niet.', 401); }
+    if ((b.new ?? '').length < 8) return fail('Het nieuwe wachtwoord moet minstens 8 tekens hebben.');
+    const salt = random(16);
+    const t = req.headers.get('authorization')!.replace(/^Bearer /, '');
+    await env.DB.batch([
+      env.DB.prepare('UPDATE users SET pass = ?, salt = ? WHERE email = ?').bind(await hashPass(b.new, salt), salt, u.email),
+      // andere toestellen afmelden, dit toestel blijft aangemeld
+      env.DB.prepare("DELETE FROM sessions WHERE company = ? AND role = 'owner' AND token != ?").bind(me.company, await sha(t)),
+    ]);
+    return json({ ok: true });
+  }
+
+  // --- beheer (alleen de oprichter van AYB)
+  if (path === '/admin/me' && req.method === 'GET') return json({ founder: await founder(env, me) });
+  if (path.startsWith('/admin/')) {
+    if (!(await founder(env, me))) return fail('Niet toegelaten.', 403);
+    if (path === '/admin/accounts' && req.method === 'GET') {
+      const { results } = await env.DB.prepare(`SELECT u.email, u.name, c.id, c.code, c.created,
+          (SELECT MAX(created) FROM sessions s WHERE s.company = c.id) AS seen,
+          (SELECT COUNT(*) FROM crews k WHERE k.company = c.id) AS crews
+        FROM users u JOIN companies c ON c.id = u.company ORDER BY c.created DESC`).all<{ email: string; name: string; id: string; code: string; created: number; seen: number | null; crews: number }>();
+      const list = await Promise.all(results.map(async (r) => {
+        const s = await snapshot(env, r.id);
+        const a = s?.account;
+        return { email: r.email, name: a?.name || r.name || '', company: a?.company ?? '', phone: a?.phone ?? '', trade: a?.trade ?? '', country: a?.country ?? '',
+          code: r.code, created: r.created, seen: r.seen ?? undefined, crews: r.crews, customers: s?.customers.length ?? 0 };
+      }));
+      return json({ accounts: list });
+    }
+    if (path === '/admin/reset' && req.method === 'POST') {
+      const b = await body<{ email: string }>();
+      const email = (b.email ?? '').trim().toLowerCase();
+      const u = await env.DB.prepare('SELECT company FROM users WHERE email = ?').bind(email).first<{ company: string }>();
+      if (!u) return fail('Dit account bestaat niet.', 404);
+      if (u.company === me.company) return fail('Uw eigen wachtwoord wijzigt u bij Account.');
+      const pass = tempPass(), salt = random(16);
+      await env.DB.batch([
+        env.DB.prepare('UPDATE users SET pass = ?, salt = ? WHERE email = ?').bind(await hashPass(pass, salt), salt, email),
+        env.DB.prepare("DELETE FROM sessions WHERE company = ? AND role = 'owner'").bind(u.company),
+        env.DB.prepare('DELETE FROM attempts WHERE key = ?').bind(`u:${email}`),
+      ]);
+      // het tijdelijke wachtwoord wordt nergens bewaard: alleen nu één keer getoond
+      return json({ password: pass });
+    }
+    return fail('Onbekend adres.', 404);
   }
   if (path === '/logout' && req.method === 'POST') {
     const t = req.headers.get('authorization')!.replace(/^Bearer /, '');
