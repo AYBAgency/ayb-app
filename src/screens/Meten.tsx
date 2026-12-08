@@ -291,13 +291,30 @@ function DakMeten({ survey, save, customer }: { survey: Survey; save: (s: Survey
   const [heard, setHeard] = useState('');
   const [note, setNote] = useState('');
   const w = parseMeters(form.width), l = parseMeters(form.length), s = Number(form.slope.replace(',', '.'));
-  const add = () => {
-    if (!w || !l) return;
-    const f: RoofFace = { id: uid(), name: form.name, width: w, length: l, slope: isFinite(s) ? s : 0, covering: form.covering };
-    save({ ...survey, roof: [...survey.roof, f] });
-    setForm({ ...blank, name: tx('Dakvlak {v}', { v: survey.roof.length + 2 }), slope: form.slope, covering: form.covering });
-    setField('width');
+  // welk dakvlak wordt nu gemeten: een bestaand (aangetikt op de tekening) of een nieuw
+  const [editId, setEditId] = useState<string | null>(null);
+  const editIdx = editId ? survey.roof.findIndex((f) => f.id === editId) : -1;
+  const curNo = editIdx >= 0 ? editIdx + 1 : survey.roof.length + 1;
+  const pick = (f: RoofFace) => {
+    setEditId(f.id); setField('width');
+    // een standaardnaam ("Dakvlak 3") volgt het nummer op de tekening, zodat er nooit twee nummers staan
+    const no = survey.roof.findIndex((x) => x.id === f.id) + 1;
+    const name = /^(Dakvlak|Pan|Roof face) \d+$/i.test((f.name ?? '').trim()) || !f.name ? tx('Dakvlak {v}', { v: no }) : f.name;
+    setForm({ name, width: fmtM(f.width, 3), length: fmtM(f.length, 3), slope: String(f.slope), covering: f.covering });
+    setNote(tx('{name} gekozen: meet opnieuw of pas aan.', { name }));
   };
+  const fresh = (n = survey.roof.length, keep = form) => { setEditId(null); setField('width'); setForm({ ...blank, name: tx('Dakvlak {v}', { v: n + 1 }), slope: keep.slope, covering: keep.covering }); };
+  /** Bewaren: een gekozen dakvlak bijwerken, of een nieuw toevoegen. */
+  const commit = (f2: typeof form) => {
+    const fw = parseMeters(f2.width), fl = parseMeters(f2.length), fs = Number(f2.slope.replace(',', '.'));
+    if (!fw || !fl) return false;
+    const face: RoofFace = { id: editId ?? uid(), name: f2.name, width: fw, length: fl, slope: isFinite(fs) ? fs : 0, covering: f2.covering };
+    const roof = editId ? survey.roof.map((x) => (x.id === editId ? face : x)) : [...survey.roof, face];
+    save({ ...survey, roof });
+    fresh(roof.length, f2);
+    return true;
+  };
+  const add = () => { commit(form); };
   /** Inspreken: "breedte acht meter twintig", "lengte vijf meter", "35 graden", "leien", "toevoegen". Zonder woord vooraan vult het het actieve vak. */
   const voice = (t: string) => {
     setHeard('');
@@ -319,24 +336,26 @@ function DakMeten({ survey, save, customer }: { survey: Survey; save: (s: Survey
     setNote(said ? tx('Verstaan: {said}', { said }) : SAY.add.test(low) ? '' : tx('Niet verstaan: "{t}"', { t }));
     setForm(f);
     if (SAY.add.test(low)) {
-      const fw = parseMeters(f.width), fl = parseMeters(f.length);
-      if (fw && fl) {
-        const face: RoofFace = { id: uid(), name: f.name, width: fw, length: fl, slope: Number(f.slope) || 0, covering: f.covering };
-        save({ ...survey, roof: [...survey.roof, face] });
-        setForm({ ...blank, name: tx('Dakvlak {v}', { v: survey.roof.length + 2 }), slope: f.slope, covering: f.covering });
-        setField('width');
-        setNote(tx('{name} toegevoegd', { name: f.name }));
-      }
+      if (commit(f)) setNote(tx('{name} bewaard', { name: f.name }));
     }
   };
   const total = survey.roof.reduce((a, f) => a + faceArea(f), 0);
   const goot = survey.roof.filter((f) => f.covering !== 'plat').reduce((a, f) => a + f.width, 0);
 
   // eenvoudige tekening: vlakken naast elkaar, op schaal
-  const maxL = Math.max(...survey.roof.map((f) => f.length), l ?? 0, 4);
-  const faces = [...survey.roof, ...(w && l ? [{ id: 'nieuw', name: form.name, width: w, length: l, slope: s, covering: form.covering }] : [])];
-  const totalW = faces.reduce((a, f) => a + f.width, 0) || 8;
-  let x = 0;
+  // het gekozen vlak toont meteen wat u invult; een nieuw vlak verschijnt gestreept
+  const live = { name: form.name, width: w ?? 0, length: l ?? 0, slope: s, covering: form.covering };
+  const faces = [...survey.roof.map((f) => (f.id === editId && w && l ? { ...f, ...live } : f)), ...(!editId && w && l ? [{ id: 'nieuw', ...live }] : [])];
+  // op schaal, in rijen van twee zodat het ook op een telefoon groot genoeg is
+  const perRow = faces.length > 2 ? 2 : Math.max(1, faces.length);
+  const GAP = 0.8;
+  const rows: (typeof faces)[] = [];
+  faces.forEach((f, i) => { (rows[Math.floor(i / perRow)] ??= []).push(f); });
+  const rowW = Math.max(...rows.map((r) => r.reduce((a, f) => a + f.width, 0) + GAP * (r.length - 1)), 6);
+  const rowH = rows.map((r) => Math.max(...r.map((f) => f.length), 2));
+  const placed: { f: (typeof faces)[number]; x: number; y: number; no: number }[] = [];
+  { let y = 0, k = 0; rows.forEach((r, ri) => { let x = 0; r.forEach((f) => { placed.push({ f, x, y: y + rowH[ri] - f.length, no: ++k }); x += f.width + GAP; }); y += rowH[ri] + 1.6; }); }
+  const totalH = rowH.reduce((a, h) => a + h + 1.6, 0);
 
   return (
     <div className="meten">
@@ -363,22 +382,26 @@ function DakMeten({ survey, save, customer }: { survey: Survey; save: (s: Survey
           </svg>
         )}
         {faces.length > 0 && (
-            <svg className="plan" viewBox={`-1 -1.5 ${totalW + faces.length * 0.6 + 2} ${maxL + 3.5}`}>
-              {faces.map((f) => {
-                const g = (
-                  <g key={f.id} opacity={f.id === 'nieuw' ? 0.55 : 1}>
-                    <rect x={x} y={maxL - f.length} width={f.width} height={f.length} fill={f.covering === 'leien' ? '#2b3446' : f.covering === 'plat' ? '#1b2230' : f.covering === 'zink' ? '#59606b' : '#7a3b2a'}
-                      stroke="#C8A56B" strokeWidth={0.06} strokeDasharray={f.id === 'nieuw' ? '0.2 0.15' : undefined} />
+            <svg className="plan roof-plan" viewBox={`-1.2 -1.6 ${rowW + 2.4} ${totalH + 1.8}`}>
+              {placed.map(({ f, x, y, no }) => {
+                const sel = f.id === 'nieuw' ? !editId : f.id === editId;
+                const fsz = Math.max(0.42, Math.min(0.75, f.width / 7));
+                return (
+                  <g key={f.id} className={'rf' + (sel ? ' sel' : '')} opacity={editId && !sel ? 0.45 : 1}
+                    onClick={() => { const real = survey.roof.find((r) => r.id === f.id); if (real) (sel ? fresh() : pick(real)); }}>
+                    <rect x={x} y={y} width={f.width} height={f.length} fill={f.covering === 'leien' ? '#2b3446' : f.covering === 'plat' ? '#1b2230' : f.covering === 'zink' ? '#59606b' : '#7a3b2a'}
+                      stroke={sel ? '#E6C88E' : '#C8A56B'} strokeWidth={sel ? 0.16 : 0.05} strokeDasharray={f.id === 'nieuw' ? '0.25 0.15' : undefined} />
                     {f.covering === 'pannen' && Array.from({ length: Math.floor(f.length / 0.35) }, (_, i) => (
-                      <line key={i} x1={x} x2={x + f.width} y1={maxL - i * 0.35} y2={maxL - i * 0.35} stroke="rgba(0,0,0,.25)" strokeWidth={0.03} />))}
-                    <text x={x + f.width / 2} y={maxL - f.length / 2} fontSize={Math.min(0.6, f.width / 6)} fill="#F3F0E8" textAnchor="middle" fontFamily="Manrope">{f.name}</text>
-                    <text x={x + f.width / 2} y={maxL - f.length / 2 + 0.75} fontSize={Math.min(0.5, f.width / 7)} fill="#C8A56B" textAnchor="middle" fontFamily="IBM Plex Mono">{fmtM(faceArea(f))} m²</text>
-                    <text x={x + f.width / 2} y={maxL + 0.7} fontSize={0.42} fill="#9EA5B0" textAnchor="middle" fontFamily="IBM Plex Mono">{fmtM(f.width)} m</text>
-                    <text x={x - 0.25} y={maxL - f.length / 2} fontSize={0.42} fill="#9EA5B0" textAnchor="middle" fontFamily="IBM Plex Mono" transform={`rotate(-90 ${x - 0.25} ${maxL - f.length / 2})`}>{fmtM(f.length)} m · {f.slope}°</text>
+                      <line key={i} x1={x} x2={x + f.width} y1={y + f.length - i * 0.35} y2={y + f.length - i * 0.35} stroke="rgba(0,0,0,.25)" strokeWidth={0.03} />))}
+                    {/* nummer: hetzelfde als op de invoerkaart */}
+                    <circle cx={x + 0.75} cy={y + 0.75} r={0.52} fill={sel ? '#C8A56B' : 'rgba(8,11,18,.85)'} stroke="#C8A56B" strokeWidth={0.06} />
+                    <text x={x + 0.75} y={y + 0.95} fontSize={0.58} fill={sel ? '#121A2A' : '#C8A56B'} textAnchor="middle" fontFamily="IBM Plex Mono" fontWeight={700}>{no}</text>
+                    <text x={x + f.width / 2} y={y + f.length / 2} fontSize={fsz} fill="#F3F0E8" textAnchor="middle" fontFamily="Manrope">{f.name}</text>
+                    <text x={x + f.width / 2} y={y + f.length / 2 + fsz * 1.3} fontSize={fsz * 0.85} fill="#E6C88E" textAnchor="middle" fontFamily="IBM Plex Mono">{fmtM(faceArea(f))} m²</text>
+                    <text x={x + f.width / 2} y={y + f.length + 0.6} fontSize={0.42} fill="#9EA5B0" textAnchor="middle" fontFamily="IBM Plex Mono">{fmtM(f.width)} m</text>
+                    <text x={x - 0.3} y={y + f.length / 2} fontSize={0.42} fill="#9EA5B0" textAnchor="middle" fontFamily="IBM Plex Mono" transform={`rotate(-90 ${x - 0.3} ${y + f.length / 2})`}>{fmtM(f.length)} m · {f.slope}°</text>
                   </g>
                 );
-                x += f.width + 0.6;
-                return g;
               })}
             </svg>
           )}
@@ -391,10 +414,13 @@ function DakMeten({ survey, save, customer }: { survey: Survey; save: (s: Survey
 
       <div className="werf-panel">
         <div className="face-head">
-          <span className="face-no">{survey.roof.length + 1}</span>
+          <span className="face-no">{curNo}</span>
           <input className="face-name" value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} aria-label={tx('Naam van het dakvlak')} />
           {w && l ? <span className="face-area mono">{fmtM(w * l)} m²</span> : null}
         </div>
+        <div className="face-mode">{editId
+          ? <><span>{tx('U meet nu dakvlak {n}, goud op de tekening.', { n: curNo })}</span><button className="linkbtn" onClick={() => fresh()}>{tx('+ Nieuw dakvlak')}</button></>
+          : <span>{survey.roof.length ? tx('Nieuw dakvlak. Tik op een vlak in de tekening om het opnieuw te meten.') : tx('Meet het eerste dakvlak.')}</span>}</div>
         <div className="mtiles">
           <label className={'mtile' + (field === 'width' ? ' active' : '')}>
             <span>{tx('Breedte')}<small>{tx('langs de goot')}</small></span>
@@ -418,16 +444,16 @@ function DakMeten({ survey, save, customer }: { survey: Survey; save: (s: Survey
         </div>
         <div className="row" style={{ justifyContent: 'space-between', flexWrap: 'wrap', gap: 8 }}>
           <LaserButton simulate={laser.simulate} busy={laser.busy} />
-          <button className="btn primary" disabled={!w || !l} onClick={add}>{tx('Dakvlak toevoegen')}</button>
+          <button className="btn primary" disabled={!w || !l} onClick={add}>{editId ? tx('Dakvlak {n} bewaren', { n: curNo }) : tx('Dakvlak toevoegen')}</button>
         </div>
         <MicButton auto onText={voice} onPartial={setHeard} label={tx('Maten inspreken')} />
         <span className="muted" style={{ fontSize: 12 }}>{heard ? `"${heard}"` : note || tx('Spreek gewoon: "breedte acht meter twintig", "lengte vijf meter", "35 graden, leien" en daarna "toevoegen".')}</span>
         {survey.roof.length > 0 && (
-          <div className="list walls">{survey.roof.map((f) => (
-            <div key={f.id}>
-              <span>{f.name} <span className="muted">· {COVERINGS.find((c) => c.id === f.covering)?.label}, {f.slope}°</span></span>
+          <div className="list walls faces">{survey.roof.map((f, i) => (
+            <div key={f.id} className={f.id === editId ? 'sel' : ''} onClick={() => (f.id === editId ? fresh() : pick(f))}>
+              <span><b className="fno">{i + 1}</b>{f.name} <span className="muted">· {COVERINGS.find((c) => c.id === f.covering)?.label}, {f.slope}°</span></span>
               <span className="row" style={{ gap: 8 }}><b className="mono">{fmtM(f.width)} × {fmtM(f.length)}</b>
-                <button className="x" onClick={() => save({ ...survey, roof: survey.roof.filter((x) => x.id !== f.id) })}>✕</button></span>
+                <button className="x" onClick={(e) => { e.stopPropagation(); save({ ...survey, roof: survey.roof.filter((x) => x.id !== f.id) }); if (f.id === editId) fresh(survey.roof.length - 1); }}>✕</button></span>
             </div>
           ))}</div>
         )}
