@@ -3,6 +3,9 @@ name: TikTok via Buffer (alleen goedgekeurd)
 on:
   schedule:
     - cron: "17 * * * *"   # elk uur
+  push:
+    branches: [main]
+    paths: [".github/workflows/tiktok-buffer.yml", "automatisering/tiktok_buffer.py"]
   workflow_dispatch:
     inputs:
       modus:
@@ -37,7 +40,7 @@ jobs:
       - name: Goedgekeurde video's inplannen in Buffer
         env:
           BUFFER_API_KEY: ${{ secrets.BUFFER_API_KEY }}
-          MODUS: ${{ github.event.inputs.modus || 'test' }}  # GEPAUZEERD: zet terug op 'post' na akkoord Boss
+          MODUS: ${{ github.event_name == 'push' && 'test' || github.event.inputs.modus || 'test' }}  # GEPAUZEERD: zet terug op 'post' na akkoord Boss
           LOG_PATH: ${{ github.workspace }}/state/tiktok-buffer-log.json
         run: python3 -I code/automatisering/tiktok_buffer.py
       - name: Logboek bewaren
