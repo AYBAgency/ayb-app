@@ -3,7 +3,9 @@ import { TRADES, tradeById, type LabourRate, type TradeId, type LabourMode } fro
 import { useStore, type Country } from '../store';
 import { DeviceStep } from '../components/DeviceStep';
 import { newInboxCode } from '../lib/inbox';
-import { call, cloudOn, owner } from '../sync/cloud';
+import { call, cloudOn, owner, type ApiError } from '../sync/cloud';
+import { checkCode, sendCode } from '../lib/verify';
+import { offerBiometric } from '../lib/biometric';
 import { askMicrophone, setMicMuted, type Perm } from '../lib/speech';
 import { t as tx } from '../lib/ui';
 import { LangPicker } from '../components/LangPicker';
@@ -20,6 +22,10 @@ export function Onboarding({ onBack }: { onBack?: () => void }) {
   const [pass, setPass] = useState('');
   const [err, setErr] = useState('');
   const [busy, setBusy] = useState(false);
+  // bevestigingscode per mail: voor welk adres is ze gevraagd / bevestigd
+  const [codeFor, setCodeFor] = useState('');
+  const [okFor, setOkFor] = useState('');
+  const [vcode, setVcode] = useState('');
   const setAccount = useStore((s) => s.setAccount);
   // na het kiezen van een taal laadt de app opnieuw: dan meteen verder bij stap 2
   const [step, setStep] = useState(() => { try { const v = sessionStorage.getItem(STEP_KEY); sessionStorage.removeItem(STEP_KEY); return v ? Number(v) : 0; } catch { return 0; } });
@@ -50,8 +56,29 @@ export function Onboarding({ onBack }: { onBack?: () => void }) {
   };
   const f = (k: keyof typeof form) => (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => setForm({ ...form, [k]: e.target.value });
 
+  const mail = form.email.trim().toLowerCase();
+  const asking = cloudOn && codeFor === mail && okFor !== mail;
   const okEmail = /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(form.email.trim());
-  const canNext = [true, !!trade, !!form.name.trim() && !!form.company.trim() && (!cloudOn || (okEmail && pass.length >= 8)), !!deviceId, true][step];
+  const canNext = [true, !!trade, !!form.name.trim() && !!form.company.trim() && (!cloudOn || (okEmail && pass.length >= 8)) && (!asking || vcode.length === 6), !!deviceId, true][step];
+
+  /** Stap 3 → 4: eerst het e-mailadres bevestigen met een code. */
+  const nextFromCompany = async () => {
+    if (!cloudOn || okFor === mail) { setStep(3); return; }
+    setBusy(true); setErr('');
+    try {
+      if (codeFor !== mail) {
+        if (await sendCode(mail)) { setCodeFor(mail); setVcode(''); }
+        else { setOkFor(mail); setStep(3); }
+      } else {
+        await checkCode(mail, vcode); setOkFor(mail); setStep(3);
+      }
+    } catch (e) {
+      if ((e as ApiError).status === 0) setStep(3); // geen internet: bij het aanmaken opnieuw
+      else { setErr((e as Error).message); if ((e as ApiError).status === 410) setCodeFor(''); }
+    }
+    setBusy(false);
+  };
+  const resend = async () => { setErr(''); setVcode(''); try { await sendCode(mail); setErr(tx('Er is een nieuwe code verstuurd.')); } catch (e) { setErr((e as Error).message); } };
 
   const finish = async () => {
     // met de server: meteen een online account, zodat de ploeg en de klanten kunnen meedoen
@@ -60,6 +87,7 @@ export function Onboarding({ onBack }: { onBack?: () => void }) {
       try {
         const r = await call<{ token: string; code: string }>('/register', { body: { email: form.email.trim(), password: pass, name: form.name.trim() } });
         owner.set({ token: r.token, code: r.code, email: form.email.trim().toLowerCase(), rev: 0, seen: 0 });
+        await offerBiometric(form.email.trim().toLowerCase(), pass);
       } catch (e) {
         setBusy(false);
         if ((e as { status?: number }).status !== 0) { setErr((e as Error).message); setStep(2); return; }
@@ -135,6 +163,13 @@ export function Onboarding({ onBack }: { onBack?: () => void }) {
               {cloudOn && <label className="field"><span>{tx('Kies een wachtwoord (minstens 8 tekens)')}</span><input className="input" type="password" value={pass} onChange={(e) => setPass(e.target.value)} autoComplete="new-password" /></label>}
             </div>
             {cloudOn && <span className="muted" style={{ fontSize: 13, marginTop: -8 }}>{tx('Met uw e-mail en wachtwoord meldt u zich ook aan op een ander toestel. Uw gegevens worden veilig bewaard.')}</span>}
+            {asking && <div className="card code-ask">
+              <b>{tx('Bevestig uw e-mailadres')}</b>
+              <span className="muted">{tx('We stuurden een code van 6 cijfers naar {e}. Vul ze hier in.', { e: mail })}</span>
+              <input className="input mono code-input" inputMode="numeric" autoComplete="one-time-code" maxLength={7} value={vcode} autoFocus
+                onChange={(e) => setVcode(e.target.value.replace(/\D/g, '').slice(0, 6))} placeholder="000000" aria-label={tx('Code uit de mail')} />
+              <button className="linkbtn" style={{ justifySelf: 'start' }} onClick={resend}>{tx('Geen mail gekregen? Nieuwe code sturen')}</button>
+            </div>}
             {err && <div className="err">{err}</div>}
           </>
         )}
@@ -174,7 +209,7 @@ export function Onboarding({ onBack }: { onBack?: () => void }) {
         <div className="onb-foot">
           <button className="btn" onClick={() => (step ? setStep(step - 1) : onBack?.())} style={{ visibility: step || onBack ? 'visible' : 'hidden' }}>{tx('Terug')}</button>
           {step < 4
-            ? <button className="btn primary" disabled={!canNext} onClick={() => setStep(step + 1)}>{tx('Volgende')}</button>
+            ? <button className="btn primary" disabled={!canNext || busy} onClick={() => (step === 2 ? nextFromCompany() : setStep(step + 1))}>{busy && step === 2 ? tx('Even geduld…') : asking && step === 2 ? tx('Bevestigen') : tx('Volgende')}</button>
             : <button className="btn primary" disabled={!canNext || busy} onClick={finish}>{busy ? tx('Even geduld…') : tx('Account aanmaken')}</button>}
         </div>
       </main>

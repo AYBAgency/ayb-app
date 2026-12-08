@@ -38,6 +38,8 @@ jobs:
           BILLIT_SANDBOX: ${{ secrets.BILLIT_SANDBOX }}
           MONEYBIRD_ID: ${{ secrets.MONEYBIRD_ID }}
           MONEYBIRD_SECRET: ${{ secrets.MONEYBIRD_SECRET }}
+          RESEND_API_KEY: ${{ secrets.RESEND_API_KEY }}
+          MAIL_FROM: ${{ vars.MAIL_FROM }}
         run: bash server/api/deploy.sh
       # Met VITE_API_URL (na de vorige stap) krijgt de app ploeglogin, klantlink en de koppeling met het facturatieprogramma
       - run: npm run build
