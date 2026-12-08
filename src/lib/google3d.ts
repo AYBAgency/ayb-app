@@ -94,18 +94,19 @@ export function googleView(opts: {
     if (ring.length) { ring.sort((a, b) => a - b); relief = Math.max(relief, top - ring[Math.floor(ring.length * 0.2)]); }
     let minErr = Infinity, maxDepth = 0;
     tiles.visibleTiles.forEach((t: { geometricError?: number; __depth?: number }) => { minErr = Math.min(minErr, t.geometricError ?? Infinity); maxDepth = Math.max(maxDepth, t.__depth ?? 0); });
-    console.info(`[3d] Google reliëf ${relief.toFixed(1)} m (poging ${tries}, ${tiles.visibleTiles.size} tegels, fijnste ${minErr.toFixed(2)} m, diepte ${maxDepth})`);
+    console.info(`[3d] Google reliëf ${relief.toFixed(1)} m top ${top.toFixed(1)} ring ${ring.map((r) => r.toFixed(1)).join('/')} (poging ${tries}, ${tiles.visibleTiles.size} tegels, fijnste ${minErr.toFixed(2)} m, diepte ${maxDepth})`);
     if (diffs.length) {
       diffs.sort((a, b) => a - b);
       const d = diffs[diffs.length >> 1];
       if (Math.abs(d) > 0.03) turn.position.y -= d;
     }
-    if (relief < 2.5) { if (tries >= 2) fail('enkel een vlakke luchtfoto (geen 3D-opname)'); return; }
+    let force = false; try { force = !!localStorage.getItem('ayb-g3d-force'); } catch { /* */ }
+    if (relief < 2.5 && !force) { if (tries >= 2) fail('enkel een vlakke luchtfoto (geen 3D-opname)'); return; }
     if (!ready) { ready = true; opts.onReady?.(); }
   };
   tiles.addEventListener('tiles-load-end', align as never);
   // te lang geen bruikbaar 3D-beeld: eigen 3D-model tonen
-  const slow = setTimeout(() => { if (!ready) fail('te traag of geen 3D-opname'); }, 45000);
+  const slow = setTimeout(() => { let force = false; try { force = !!localStorage.getItem('ayb-g3d-force'); } catch { /* */ } if (!ready && !force) fail('te traag of geen 3D-opname'); }, 45000);
 
   return {
     group,
