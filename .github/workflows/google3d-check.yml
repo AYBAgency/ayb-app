@@ -1,0 +1,32 @@
+name: Google 3D nakijken
+# Met de hand te starten: maakt schermafbeeldingen van het echte Google 3D-beeld en zet ze bij release "google3d-check".
+on:
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm i --no-save playwright@1.49.1 && npx playwright install --with-deps chromium
+      - name: App starten met de sleutel
+        env:
+          VITE_DEMO: '1'
+          VITE_GOOGLE_MAPS_KEY: ${{ secrets.GOOGLE_MAPS_KEY }}
+        run: |
+          (npx vite --port 5199 > vite.log 2>&1 &)
+          for i in $(seq 1 60); do curl -sf http://localhost:5199/ >/dev/null && break; sleep 1; done
+      - run: node scripts/google3d-check.cjs http://localhost:5199/ g3d
+      - name: Resultaat bij de release zetten
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          gh release view google3d-check >/dev/null 2>&1 || gh release create google3d-check --prerelease --title "Google 3D nakijken" --notes "Schermafbeeldingen van het echte Google 3D-beeld."
+          gh release upload google3d-check g3d/* --clobber

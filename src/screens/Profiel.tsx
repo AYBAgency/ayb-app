@@ -9,7 +9,7 @@ import { finalInvoice, invoiceMail, KIND_LABEL } from '../lib/invoice';
 import { orders } from './Offerte';
 import { fmtM } from '../lib/survey';
 import { LANGS, type Lang } from '../lib/i18n';
-import { t as tx, uiLocale } from '../lib/ui';
+import { t as tx, uiLang, uiLocale } from '../lib/ui';
 
 type Map = 'gegevens' | 'meting' | 'offerte' | 'leverancier' | 'premies' | 'financiering';
 
@@ -156,8 +156,7 @@ function Gegevens({ c, save }: { c: Customer; save: (p: Partial<Customer>) => vo
         <label><span>{tx('Gemeente')}</span><input className="input" value={f.city} onChange={set('city')} disabled={signed} /></label>
       </div>
       <label><span>{tx('Taal van de klant')}</span>
-        <select className="input" value={c.lang ?? ''} onChange={(e) => save({ lang: (e.target.value || undefined) as Lang | undefined })}>
-          <option value="">{tx('Zoals de app')}</option>
+        <select className="input" value={c.lang ?? uiLang()} onChange={(e) => save({ lang: e.target.value as Lang })}>
           {(Object.keys(LANGS) as Lang[]).map((l) => <option key={l} value={l}>{LANGS[l]}</option>)}
         </select></label>
       <button className="btn primary" disabled={!changed} onClick={store}>{ok ? tx('Bewaard') : tx('Gegevens bewaren')}</button>

@@ -40,7 +40,7 @@ export function googleView(opts: {
   tiles.registerPlugin(new TileCompressionPlugin());
   tiles.registerPlugin(new UnloadTilesPlugin());
   tiles.registerPlugin(new ReorientationPlugin({ lat: opts.lat * DEG, lon: opts.lon * DEG, height: opts.ground }));
-  tiles.errorTarget = opts.phone ? 10 : 6;
+  tiles.errorTarget = opts.phone ? 6 : 4;
   tiles.setCamera(camera);
   tiles.setResolutionFromRenderer(camera, renderer);
 

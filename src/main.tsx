@@ -13,6 +13,8 @@ startLaserDetection();
 const langSwitch = justSwitchedLang(); // na het wisselen van taal: gewoon verder waar men was
 if (import.meta.env.VITE_DEMO && !langSwitch) useStore.getState().reset();
 // demo: luchtfoto en hoogtes van de voorbeeldklanten zitten in de app (de preview mag niet naar buiten)
+// demo: voor de automatische schermafbeeldingen (scripts/google3d-check.cjs)
+if (import.meta.env.VITE_DEMO) (window as unknown as { __ayb: typeof useStore }).__ayb = useStore;
 if (import.meta.env.VITE_DEMO) setBundledSites(import('./lib/demoSites').then((m) => m.loadDemoSite));
 
 function Root() {

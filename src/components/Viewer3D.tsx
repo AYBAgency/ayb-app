@@ -73,7 +73,8 @@ export function Viewer3D({ account, customer, height = 460 }: { account: Account
       // grond boven de ellipsoïde ≈ hoogte boven zeeniveau + geoïde (België en Nederland: ±44 m)
       g = googleView({
         lat: customer.lat!, lon: customer.lon!, ground: h0 + 44, grid: gridAngle(customer.lat!, customer.lon!, customer.country),
-        focus: focus ? { ...focus, radius: focus.radius + 6 } : { x: m.target.x, z: m.target.z, radius: 30, sharp: 8 }, roofNow: roofs.now,
+        // Google: ruimer beeld (zoals Google Earth van op ±50 m), het huis scherp in het midden
+        focus: focus ? { ...focus, radius: Math.max(34, focus.radius + 14), sharp: focus.sharp + 4 } : { x: m.target.x, z: m.target.z, radius: 40, sharp: 10 }, roofNow: roofs.now,
         camera: cam, renderer: r, phone,
         onFail: (why) => { console.warn('[3d] Google 3D niet beschikbaar:', why); setGoogle('uit'); },
         onReady: () => setGoogle('klaar'),
@@ -109,15 +110,16 @@ export function Viewer3D({ account, customer, height = 460 }: { account: Account
     let fly: { from: THREE.Vector3; to: THREE.Vector3; tFrom: THREE.Vector3; t0: number } | null = null;
     const spot = (v: 'voor' | 'achter' | 'boven') => {
       if (!front || !sk) return null;
-      const el2 = v === 'boven' ? 1.2 : 0.52, dir = v === 'achter' ? front.clone().negate() : front.clone();
+      const el2 = v === 'boven' ? 1.2 : g ? 0.62 : 0.52, dir = v === 'achter' ? front.clone().negate() : front.clone();
       const vf = (cam.fov * Math.PI) / 180, hf = 2 * Math.atan(Math.tan(vf / 2) * cam.aspect);
-      const dist = Math.max(16, (sk.long / 2 + 7) / Math.tan(Math.min(vf, hf) / 2));
+      // Google 3D is van dichtbij wazig: verder weg, zodat huis en buurt als maquette in beeld staan
+      const dist = g ? Math.max(48, (sk.long / 2 + 26) / Math.tan(Math.min(vf, hf) / 2)) : Math.max(16, (sk.long / 2 + 7) / Math.tan(Math.min(vf, hf) / 2));
       return m.target.clone().addScaledVector(dir, Math.cos(el2) * dist).add(new THREE.Vector3(0, Math.sin(el2) * dist, 0));
     };
     goView.current = (v) => { const to = spot(v); if (to) fly = { from: cam.position.clone(), to, tFrom: ctl.target.clone(), t0: performance.now() }; };
     if (front && !camState.current) { const p0 = spot('voor'); if (p0) cam.position.copy(p0); }
     setHasViews(!!front);
-    if (focus) ctl.maxDistance = Math.max(30, focus.radius * 2.2);
+    if (focus) ctl.maxDistance = g ? 140 : Math.max(30, focus.radius * 2.2);
     ctl.update();
     const size = () => { const w = el.clientWidth; r.setSize(w, height); comp?.setSize(w, height); cam.aspect = w / height; cam.updateProjectionMatrix(); };
     size(); const ro = new ResizeObserver(size); ro.observe(el);

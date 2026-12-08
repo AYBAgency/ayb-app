@@ -150,7 +150,7 @@ export function Offerte() {
         </div>
       )}
 
-      {calc && !signed && <QuoteCalc total={t.incl} premie={prem > 0} onDone={() => setParams({}, { replace: true })} />}
+      {calc && !signed && <QuoteCalc premie={prem > 0} onDone={() => setParams({}, { replace: true })} />}
 
       {signing && (
         <div className="modal" onClick={(e) => e.target === e.currentTarget && setSigning(false)}>
