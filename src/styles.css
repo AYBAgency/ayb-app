@@ -249,7 +249,7 @@ table.mini td { padding: 7px 6px; border-bottom: 1px solid var(--line); }
 table.mini .n { text-align: right; white-space: nowrap; }
 table.mini .up { color: #f0a585; } table.mini .down { color: var(--ok); }
 .inbox-addr { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
-.inbox-addr code { font: 500 16px var(--mono); color: var(--accent); padding: 10px 12px; border: 1px solid var(--line2); background: var(--soft); word-break: break-all; }
+.inbox-addr code { flex: 1 1 100%; min-width: 0; max-width: 100%; box-sizing: border-box; font: 500 15px var(--mono); color: var(--accent); padding: 10px 12px; border: 1px solid var(--line2); background: var(--soft); overflow-wrap: anywhere; }
 .drop.big { padding: 34px 22px; gap: 10px; }
 .drop .btn { pointer-events: none; }
 .chip.pick { background: none; color: inherit; cursor: pointer; font-size: 15px; padding: 10px 14px; }

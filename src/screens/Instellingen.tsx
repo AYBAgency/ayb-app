@@ -13,6 +13,7 @@ import { t, uiLang } from '../lib/ui';
 
 /** De categorieën van het bedrijfsaccount (menu op Account). */
 export const SECTIONS: { id: string; label: string; sub: string; to?: string }[] = [
+  { id: 'abonnement', label: t('Abonnement'), sub: t('Uw pakket en facturen van AYB'), to: '/abonnement' },
   { id: 'bedrijf', label: t('Bedrijfsgegevens'), sub: t('Naam, adres, btw, contact') },
   { id: 'prijzen', label: t('Prijzen en percentages'), sub: t('Marges, verplaatsing, arbeidsprijzen') },
   { id: 'leveranciers', label: t('Leveranciers'), sub: t('Prijslijsten en bestellen'), to: '/leveranciers' },
@@ -108,7 +109,6 @@ export function Instellingen() {
       <div className="grid3">
         <label className="field"><span>{t('Voorschot bij handtekening (%)')}</span><input className="input mono" type="number" value={account.deposit} onChange={num('deposit')} /></label>
         <label className="field"><span>{t('Betaaltermijn (dagen)')}</span><input className="input mono" type="number" value={payDays(account)} onChange={num('paymentDays')} /></label>
-        <label className="field"><span>{t('Rekeningnummer (IBAN)')}</span><input className="input mono" value={account.iban ?? ''} onChange={txt('iban')} placeholder={account.country === 'BE' ? t('BE00 0000 0000 0000') : t('NL00 BANK 0000 0000 00')} /></label>
       </div>
       {account.books
         ? <p className="muted" style={{ margin: 0, fontSize: 13 }}>{t('Facturen en herinneringen vertrekken uit {name}. De herinneringen stelt u daar in.', { name: account.books.name })}</p>

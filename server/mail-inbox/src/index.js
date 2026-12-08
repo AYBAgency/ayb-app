@@ -1,12 +1,13 @@
 // AYB mail-ontvangst voor prijslijsten (Cloudflare Email Worker).
-// De vakman stuurt de mail van zijn leverancier door naar prijzen+<code>@ayb.agency.
+// De vakman stuurt de mail van zijn leverancier door naar <bedrijfsnaam>-ayb-<code>@ayb.agency
+// (oude adressen prijzen+<code>@ayb.agency blijven werken).
 // Deze dienst bewaart de mail en bijlagen 30 dagen onder die code.
 // De app haalt ze op via GET /inbox/<code>?since=<tijd>.
 import PostalMime from 'postal-mime';
 
 const MAX_FILE = 8 * 1024 * 1024; // 8 MB per bijlage
 const KEEP = 60 * 60 * 24 * 30; // 30 dagen
-const CODE = /^[a-z2-9]{10}$/;
+const CODE = /^([a-z2-9]{10}|[a-z0-9-]{1,30}-ayb-[a-z2-9]{4}|ayb-[a-z2-9]{10})$/;
 
 function codeFrom(address) {
   const local = String(address).split('@')[0].toLowerCase();

@@ -9,7 +9,7 @@ export function demoAccount(): Account {
   return {
     name: 'Kevin Janssens', company: 'Janssens Dakwerken', vat: 'BE 0712.345.678', email: 'info@janssens-dakwerken.be', phone: '0470 11 22 33', country: 'BE',
     service: t.serviceExample, trade: 'dak', labourMode: t.defaultMode, hourly: t.hourly, rates: t.rates.map((r) => ({ ...r })),
-    marginMaterial: 25, marginLabour: 0, deposit: 30, travel: 45, deviceId: 'sim-laser', inboxCode: newInboxCode(), createdAt: Date.now() - 200 * 86400000,
+    marginMaterial: 25, marginLabour: 0, deposit: 30, travel: 45, deviceId: 'sim-laser', inboxCode: newInboxCode('Janssens Dakwerken'), createdAt: Date.now() - 200 * 86400000,
     street: 'Industrieweg 12', postcode: '9050', city: 'Gentbrugge', iban: 'BE68 5390 0754 7034', paymentDays: 14,
     crews: [{ id: 'p1', name: 'Ploeg 1', members: 'Tom en Yannick' }, { id: 'p2', name: 'Ploeg 2', members: 'Bart' }],
   } as Account;
