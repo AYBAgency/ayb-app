@@ -289,6 +289,18 @@ function DakMeten({ survey, save, customer }: { survey: Survey; save: (s: Survey
     if (field === 'width') setField('length');
   });
 
+  // dakvlakken uit de luchtfoto: meteen en vanzelf overnemen, zodat de dakdekker ze meteen ziet
+  const takeOver = () => {
+    if (!sk) return;
+    save({ ...survey, roof: sk.sketch.faces.map((f) => ({ ...f, name: tx(f.name), id: uid(), covering: f.covering === 'plat' ? 'plat' : form.covering })) });
+    setForm({ ...blank, name: tx('Dakvlak {v}', { v: sk.sketch.faces.length + 1 }) });
+  };
+  const auto = useRef(false);
+  useEffect(() => {
+    if (auto.current || !sk || survey.roof.length > 0 || !sk.sketch.faces.length) return;
+    auto.current = true; takeOver();
+  }, [sk]); // eslint-disable-line react-hooks/exhaustive-deps
+
   const [heard, setHeard] = useState('');
   const [note, setNote] = useState('');
   const w = parseMeters(form.width), l = parseMeters(form.length), s = Number(form.slope.replace(',', '.'));
@@ -376,7 +388,7 @@ function DakMeten({ survey, save, customer }: { survey: Survey; save: (s: Survey
             <RoofSketchView sketch={sk.sketch} photo={sk.photo} />
             <div className="sketch-bar">
               <span className="muted">{tx('Dit is een schatting uit de luchtfoto. Neem ze over als start en meet daarna elk vlak met de laser.')}</span>
-              <button className="btn small primary" onClick={() => { save({ ...survey, roof: sk.sketch.faces.map((f) => ({ ...f, name: tx(f.name), id: uid(), covering: f.covering === 'plat' ? 'plat' : form.covering })) }); setForm({ ...blank, name: tx('Dakvlak {v}', { v: sk.sketch.faces.length + 1 }) }); }}>{tx('Dakvlakken overnemen')}</button>
+              <button className="btn small primary" onClick={takeOver}>{tx('Dakvlakken overnemen')}</button>
             </div>
           </div>
         )}

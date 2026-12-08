@@ -675,7 +675,7 @@ body::before { content: ''; position: fixed; top: 0; left: 0; right: 0; height: 
 
 /* offerte berekenen */
 .qcalc { position: fixed; inset: 0; z-index: 200; display: grid; place-items: center; padding: 24px; background: radial-gradient(circle at 50% 30%, #18223a, var(--bg) 70%); animation: qIn .3s ease both; }
-.qcalc.out { animation: qOut .45s ease both; }
+.qcalc.out { animation: none; }
 @keyframes qIn { from { opacity: 0; } } @keyframes qOut { to { opacity: 0; transform: scale(1.02); } }
 .qcalc-box { width: min(420px, 100%); display: grid; gap: 14px; justify-items: center; text-align: center; }
 .qcalc-ring { width: 120px; height: 120px; transform: rotate(-90deg); }
@@ -761,11 +761,10 @@ html, body { overflow-x: clip; max-width: 100%; overscroll-behavior-x: none; }
 .bio-box p { margin: 0; color: var(--muted); }
 .bio-row { display: flex; gap: 8px; flex-wrap: wrap; }
 
-/* echte draaiende aardbol */
+
+/* echte draaiende aardbol (na het adres) */
 .globe3d { width: 100%; height: 100%; }
 .globe3d canvas { display: block; width: 100% !important; height: 100% !important; }
-.hero-globe { position: absolute; right: -90px; top: 50%; transform: translateY(-50%); width: 440px; height: 440px; opacity: .85; pointer-events: none; }
-@media (max-width: 860px) { .hero-globe { width: 280px; height: 280px; right: -90px; opacity: .55; } }
 .globe-stage { position: absolute; inset: 0; z-index: 3; background: radial-gradient(circle at 50% 45%, #0f1a2e, #05080f 75%); transition: opacity .7s; display: grid; }
 .globe-stage .globe3d { grid-area: 1 / 1; }
 .globe-stage.gone { opacity: 0; pointer-events: none; }
