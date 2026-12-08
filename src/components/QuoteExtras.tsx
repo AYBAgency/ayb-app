@@ -5,7 +5,7 @@ import { t as tx, uiLocale } from '../lib/ui';
 import { langOf, translator } from '../lib/i18n';
 
 /** Premie, besparing en lening per maand onder de offerte. */
-export function QuoteExtras({ account, customer, lines, incl }: { account: Account; customer: Customer; lines: QuoteLine[]; incl: number }) {
+export function QuoteExtras({ account, customer, lines, incl, part }: { account: Account; customer: Customer; lines: QuoteLine[]; incl: number; part?: 'premie' | 'financiering' }) {
   const update = useStore((s) => s.updateCustomer);
   const inp = calcDefaults(customer);
   const set = (p: Partial<CalcInput>) => update(customer.id, { calc: { ...customer.calc, ...p } });
@@ -19,7 +19,7 @@ export function QuoteExtras({ account, customer, lines, incl }: { account: Accou
   if (!lines.length) return null;
   return (
     <div className="extras no-print">
-      <div className="card">
+      {part !== 'financiering' && <><div className="card">
         <div className="row" style={{ justifyContent: 'space-between', flexWrap: 'wrap', gap: 10 }}>
           <div><div className="lbl">{tx('Premies en subsidies')}</div><b style={{ fontSize: 18 }}>{tx('Geschatte premie: {v}', { v: euro(pr.total) })}</b></div>
           <div className="row" style={{ gap: 8, flexWrap: 'wrap' }}>
@@ -59,7 +59,8 @@ export function QuoteExtras({ account, customer, lines, incl }: { account: Accou
         </> : <p className="muted" style={{ margin: 0 }}>{en.why}</p>}
       </div>
 
-      <div className="card">
+      </>}
+      {part !== 'premie' && <div className="card">
         <div className="lbl">{tx('Financiering{v}', { v: ln.name ? `: ${ln.name}` : '' })}</div>
         {ln.none ? <p className="muted" style={{ margin: 0 }}>{ln.why}</p> : <>
           <div className="egrid gold">
@@ -75,7 +76,7 @@ export function QuoteExtras({ account, customer, lines, incl }: { account: Accou
           </div>
           <p className="muted" style={{ margin: 0, fontSize: 14 }}>{tx('{why} Bron: {src}.', { why: ln.why, src: ln.src })}</p>
         </>}
-      </div>
+      </div>}
     </div>
   );
 }

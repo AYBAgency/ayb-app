@@ -25,8 +25,8 @@ export function Klanten() {
       {list.length === 0
         ? <div className="empty">{customers.length ? t('Geen klant gevonden.') : t('Nog geen klanten. Tik op Nieuwe klus en vul het adres in.')}</div>
         : <div className="rl">{list.map((c) => (
-            <Link key={c.id} to={`/klant/${c.id}`} className="rr">
-              <div><b>{c.name}</b><small>{c.country === 'BE' ? t('België') : t('Nederland')}</small></div>
+            <Link key={c.id} to={`/klant/${c.id}/profiel`} className="rr">
+              <div><b>{c.name}</b><small>{c.address}{c.city ? `, ${c.city}` : ''}</small></div>
               <div className="hm">{c.address}<small>{c.postcode} {c.city}</small></div>
               <div className="hm">{fmtDate(c.createdAt)}</div>
               <div className="num">{c.quote ? t('OF-{nr}', { nr: c.quote.nr }) : ''}</div>

@@ -13,6 +13,8 @@ export function NieuweKlus() {
   const [q, setQ] = useState('');
   const [hits, setHits] = useState<AddressHit[]>([]);
   const [name, setName] = useState('');
+  const [phone, setPhone] = useState('');
+  const [email, setEmail] = useState('');
   const [picked, setPicked] = useState<AddressHit | null>(null);
   const nav = useNavigate();
   const ctrl = useRef<AbortController | null>(null);
@@ -32,7 +34,7 @@ export function NieuweKlus() {
   const choose = (h: AddressHit) => { setPicked(h); setQ(h.label); setHits([]); };
   const go = () => {
     const a = picked ?? split(q);
-    const c = addCustomer({ name: name.trim() || 'Nieuwe klant', address: a.street, postcode: a.postcode, city: a.city, country });
+    const c = addCustomer({ name: name.trim() || 'Nieuwe klant', address: a.street, postcode: a.postcode, city: a.city, country, ...(phone.trim() ? { phone: phone.trim() } : {}), ...(email.trim() ? { email: email.trim() } : {}) });
     nav(`/klant/${c.id}`);
   };
 
@@ -58,7 +60,12 @@ export function NieuweKlus() {
               <div className="sugg">{hits.map((h) => <button key={h.label} onClick={() => choose(h)}>{h.label}</button>)}</div>
             )}
           </div>
-          <input className="input" style={{ maxWidth: 340 }} value={name} onChange={(e) => setName(e.target.value)} placeholder={t('Naam klant (mag ook later)')} />
+          {/* klantprofiel: naam, telefoon en e-mail meteen bij het begin */}
+          <div className="new-profile">
+            <input className="input" value={name} onChange={(e) => setName(e.target.value)} placeholder={t('Naam van de klant')} autoComplete="off" />
+            <input className="input" type="tel" value={phone} onChange={(e) => setPhone(e.target.value)} placeholder={t('Telefoon')} autoComplete="off" />
+            <input className="input" type="email" value={email} onChange={(e) => setEmail(e.target.value)} placeholder={t('E-mail')} autoComplete="off" />
+          </div>
           <span className="muted" style={{ fontSize: 13 }}>{t('{v}{v2}Meettoestel: {v3}.', { v: trade.module === '3d-dak' ? t('Na het adres zoekt AYB de luchtfoto en de hoogtedata van het dak op.') : t('Na het adres ziet u de luchtfoto en kiest u hoe u meet.'), v2: ' ', v3: device?.model ?? t('niet gekozen') })}</span>
         </div>
       </section>

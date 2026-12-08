@@ -15,7 +15,7 @@ export function ClientLink({ account, c }: { account: Account; c: Customer }) {
   if (!url) return <button className="btn small" onClick={() => customerLink(c.id).then(setUrl, (e) => setErr(e.message))}>{t('Klantlink{v}', { v: err ? ` (${err})` : '' })}</button>;
   return (
     <div className="linkbox">
-      <code>{url}</code>
+      {typeof navigator.share === 'function' && <button className="btn small primary" onClick={() => navigator.share({ title: account.company, text: T('Uw offerte van {c}', { c: account.company }), url }).catch(() => {})}>{t('Delen')}</button>}
       <button className="btn small" onClick={() => navigator.clipboard?.writeText(url).then(() => { setCopied(true); setTimeout(() => setCopied(false), 1500); })}>{copied ? t('Gekopieerd') : t('Kopiëren')}</button>
       {c.email && <a className="btn small" href={`mailto:${c.email}?subject=${encodeURIComponent(`${account.company} – ${c.address}`)}&body=${encodeURIComponent(text)}`}>{t('Mailen')}</a>}
       {c.phone && <a className="btn small" href={`sms:${c.phone}?&body=${encodeURIComponent(`${account.company}: ${url}`)}`}>{t('Sms')}</a>}

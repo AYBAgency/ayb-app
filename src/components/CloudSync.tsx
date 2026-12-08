@@ -14,7 +14,7 @@ import { t as tx } from '../lib/ui';
 export function CloudSync() {
   const [toast, setToast] = useState('');
   const busy = useRef(false);
-  const say = (t: string) => { setToast(t); setTimeout(() => setToast(''), 2600); };
+  const say = (t: string) => { setToast(t); setTimeout(() => setToast(''), 6000); };
 
   useEffect(() => {
     if (!cloudOn) return;
@@ -45,7 +45,7 @@ export function CloudSync() {
       } catch { /* geen internet: later opnieuw */ }
     };
     const unsub = useStore.subscribe(() => { clearTimeout(timer); timer = window.setTimeout(upload, 2000); });
-    const poll = setInterval(pull, 20000);
+    const poll = setInterval(pull, 8000); // een handtekening via de klantlink staat er binnen enkele seconden
     const vis = () => document.visibilityState === 'visible' && pull();
     document.addEventListener('visibilitychange', vis);
     addEventListener('online', pull);
@@ -54,7 +54,7 @@ export function CloudSync() {
   }, []);
 
   // mail- en sms-knoppen in de hele app: via de server
-  return toast ? <div className="toast">{toast}</div> : null;
+  return toast ? <div className="toast big" role="status">{toast}</div> : null;
 }
 
 function message(evs: Ev[]) {
