@@ -198,7 +198,15 @@ function roomsModel(account: Account, c: Customer, scene: THREE.Scene, rooms: Ro
 
 export function camFor(m: Model, aspect: number) {
   const cam = new THREE.PerspectiveCamera(40, aspect, 0.1, 2000);
-  if (m.view) { cam.position.copy(m.view); cam.lookAt(m.target); return cam; }
+  if (m.view) {
+    // het huis van de klant vult het beeld, ook op een smalle telefoon (rechtop)
+    const dir = m.view.clone().sub(m.target).normalize();
+    const vf = (cam.fov * Math.PI) / 180, hf = 2 * Math.atan(Math.tan(vf / 2) * aspect);
+    const need = m.size * 0.5 + 1.5;
+    const dist = Math.max(8, need / Math.tan(Math.min(vf, hf) / 2));
+    cam.position.copy(m.target).addScaledVector(dir, dist);
+    cam.lookAt(m.target); return cam;
+  }
   const d = m.size * (m.kind === 'huis' ? 1.05 : 1.2);
   cam.position.set(m.target.x + d * 0.75, d * (m.kind === 'huis' ? 0.62 : 1.05), m.target.z + d * 0.95);
   cam.lookAt(m.target); return cam;

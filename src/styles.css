@@ -592,3 +592,56 @@ h1 em { text-transform: uppercase; }
   .welkom-form { padding: 20px 20px 32px; gap: 12px; }
   .welkom-form h1 { font-size: 30px; }
 }
+
+/* ---- iPhone: nooit zijwaarts schuiven ---- */
+html, body, #root { overflow-x: clip; }
+@media (max-width: 760px) {
+  .laser-status { padding: 6px 10px !important; font-size: 13px; }
+}
+
+/* ---- meettoestel als uitklaplijst ---- */
+.dev-select { width: 100%; font-size: 16px; min-height: 52px; appearance: none; -webkit-appearance: none; padding-right: 40px;
+  background-image: linear-gradient(45deg, transparent 50%, var(--accent) 50%), linear-gradient(135deg, var(--accent) 50%, transparent 50%);
+  background-position: calc(100% - 22px) 50%, calc(100% - 16px) 50%; background-size: 6px 6px; background-repeat: no-repeat; }
+.dev-sel { display: flex; justify-content: space-between; align-items: center; gap: 10px; font-size: 13px; padding: 4px 2px; }
+
+/* ---- dak van bovenaf ---- */
+.sketch-wrap { display: grid; gap: 0; border: 1px solid var(--line); background: #05070c; }
+.sketch-wrap .plan { border: 0; aspect-ratio: auto; max-height: 56vh; }
+.sketch-bar { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; padding: 12px 14px; border-top: 1px solid var(--line); font-size: 13px; }
+
+/* ---- dakvlak invullen ---- */
+.face-head { display: flex; align-items: center; gap: 12px; }
+.face-no { width: 34px; height: 34px; flex: none; display: grid; place-items: center; border: 1px solid var(--accent); color: var(--accent); font: 500 14px var(--mono); }
+.face-name { flex: 1; min-width: 0; background: none; border: 0; border-bottom: 1px solid var(--line2); color: var(--ink); font: 500 22px/1.2 var(--display); padding: 4px 0; outline: none; }
+.face-name:focus { border-color: var(--accent); }
+.face-area { color: var(--accent); font-size: 14px; }
+.mtiles { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.mtile { display: grid; gap: 8px; padding: 14px; background: var(--paper); border: 1px solid var(--line); cursor: text; transition: border-color .15s, box-shadow .15s; }
+.mtile > span:first-child { display: grid; font-size: 13px; font-weight: 600; color: var(--ink); }
+.mtile small { font-weight: 400; color: var(--muted); font-size: 12px; }
+.mtile.active { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent), 0 10px 30px -18px var(--accent); }
+.mval { display: flex; align-items: baseline; gap: 6px; }
+.mval input { width: 100%; min-width: 0; background: none; border: 0; outline: none; color: var(--ink); font-size: clamp(26px, 7vw, 34px); padding: 0; }
+.mval input::placeholder { color: var(--line2); }
+.mval i { font-style: normal; color: var(--muted); font-size: 15px; }
+.slope { display: grid; gap: 8px; }
+.slope b { color: var(--accent); font-size: 18px; }
+.slope input[type=range] { width: 100%; accent-color: var(--accent); }
+.slope-quick { display: flex; gap: 6px; }
+.slope-quick button { flex: 1; background: none; border: 1px solid var(--line); color: var(--muted); padding: 7px 0; font: 500 12px var(--mono); cursor: pointer; }
+.slope-quick button.on { border-color: var(--accent); color: var(--accent); }
+.cov-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.cov-grid button { display: flex; align-items: center; gap: 10px; background: var(--paper); border: 1px solid var(--line); color: var(--ink); padding: 12px; font-weight: 600; font-size: 14px; cursor: pointer; text-align: left; }
+.cov-grid button.on { border-color: var(--accent); background: var(--accent-soft, rgba(200,165,107,.12)); }
+.cov-grid i { width: 22px; height: 22px; flex: none; border: 1px solid rgba(255,255,255,.15); }
+.cov-pannen { background: repeating-linear-gradient(180deg, #8a412d 0 5px, #6c3224 5px 7px); }
+.cov-leien { background: repeating-linear-gradient(180deg, #34405a 0 4px, #242c3e 4px 6px); }
+.cov-plat { background: #1b2230; }
+.cov-zink { background: repeating-linear-gradient(90deg, #6c737e 0 5px, #565c66 5px 6px); }
+.roof-focus { position: absolute; inset: 0; width: 100%; height: 100%; animation: rfIn .8s ease both; }
+@keyframes rfIn { from { opacity: 0; transform: scale(1.06); } to { opacity: 1; transform: none; } }
+@media (max-width: 600px) {
+  .sticky-bar { position: static; }
+  .topbar .viewas { display: none; }
+}

@@ -97,43 +97,69 @@ export function dictate(o: DictateOpts): Dictation {
   return { stop: () => {} };
 }
 
+/*
+ * Op iPhone/iPad mag de microfoon nooit starten voordat de vorige helemaal gestopt is,
+ * anders kan de app crashen. Daarom gaat elke start en stop netjes na elkaar in een rij.
+ */
+let nativeQueue: Promise<unknown> = Promise.resolve();
+function inQueue<T>(f: () => Promise<T>): Promise<T> {
+  const p = nativeQueue.then(f, f);
+  nativeQueue = p.catch(() => {});
+  return p;
+}
+const pause = (ms: number) => new Promise((r) => setTimeout(r, ms));
+
 function nativeDictate(o: DictateOpts): Dictation {
   let last = '';
   let done = false;
+  let started = false;
   let silence: ReturnType<typeof setTimeout> | undefined;
   const handles: { remove: () => Promise<void> }[] = [];
   const finish = (err?: string) => {
     if (done) return;
     done = true;
     clearTimeout(silence);
-    handles.forEach((h) => void h.remove());
+    handles.splice(0).forEach((h) => void h.remove().catch(() => {}));
     if (last && !err) o.onFinal(last);
     o.onEnd(err);
   };
-  const stop = () => { void NativeSR.stop().catch(() => {}); finish(); };
-  (async () => {
+  const stop = () => {
+    if (done) return;
+    const wasStarted = started;
+    finish();
+    // stoppen in de rij: de volgende start wacht tot de microfoon echt vrij is
+    if (wasStarted) void inQueue(async () => { await NativeSR.stop().catch(() => {}); await pause(400); });
+  };
+  void inQueue(async () => {
+    if (done) return; // al gestopt voor hij kon beginnen
     try {
       const p = await NativeSR.checkPermissions();
       if (p.speechRecognition !== 'granted') {
         const r = await NativeSR.requestPermissions();
         if (r.speechRecognition !== 'granted') return finish('geweigerd');
       }
+      if (done) return;
+      const { listening } = await NativeSR.isListening().catch(() => ({ listening: false }));
+      if (listening) { await NativeSR.stop().catch(() => {}); await pause(400); }
       handles.push(await NativeSR.addListener('partialResults', ({ matches }) => {
-        if (!matches?.[0]) return;
+        if (done || !matches?.[0]) return;
         last = matches[0];
         o.onPartial?.(last);
-        // even stil = klaar
+        // even stil na een zin = klaar
         clearTimeout(silence);
-        silence = setTimeout(stop, 1600);
+        silence = setTimeout(stop, 1400);
       }));
-      handles.push(await NativeSR.addListener('listeningState', ({ status }) => { if (status === 'stopped') finish(); }));
-      const res = await NativeSR.start({ language: LANG_NOW(), maxResults: 1, partialResults: true, popup: false });
-      if (res?.matches?.[0]) last = res.matches[0];
-      if (!silence) silence = setTimeout(stop, 8000); // niets gezegd
+      handles.push(await NativeSR.addListener('listeningState', ({ status }) => { if (status === 'stopped' && started) finish(); }));
+      if (done) { handles.splice(0).forEach((h) => void h.remove().catch(() => {})); return; }
+      started = true;
+      await NativeSR.start({ language: LANG_NOW(), maxResults: 1, partialResults: true, popup: false });
+      // niets gezegd: na een halve minuut rustig herbeginnen (iOS luistert maximaal een minuut)
+      if (!silence) silence = setTimeout(stop, 30000);
     } catch {
+      if (started) { await NativeSR.stop().catch(() => {}); await pause(400); }
       finish('mislukt');
     }
-  })();
+  });
   return { stop };
 }
 

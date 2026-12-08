@@ -32,11 +32,12 @@ export function MicButton({ onText, onPartial, label = tx('Inspreken'), small, a
       onEnd: (e) => {
         cur.current = null;
         if (!alive.current) return;
-        setOn(false);
-        if (e === 'geweigerd') { keep.current = false; setErr(tx('Geen toegang tot de microfoon. Zet die aan in de instellingen van de tablet, onder AYB.')); return; }
-        if (e && e !== 'mislukt') { keep.current = false; return; }
-        if (e && ++fails.current >= 2) { keep.current = false; return; } // bv. eerst een tik nodig
-        if (keep.current) setTimeout(() => { if (alive.current && keep.current) start(); }, e ? 1500 : 250);
+        if (e === 'geweigerd') { keep.current = false; setOn(false); setErr(tx('Geen toegang tot de microfoon. Zet die aan in de instellingen van de tablet, onder AYB.')); return; }
+        if (e && e !== 'mislukt') keep.current = false;
+        if (e && ++fails.current >= 3) keep.current = false; // bv. eerst een tik nodig
+        if (!keep.current) { setOn(false); return; }
+        // blijft luisteren: de knop blijft rustig op "luistert" staan, geen geknipper
+        setTimeout(() => { if (alive.current && keep.current) start(); }, e ? 2000 : 300);
       },
     });
   };

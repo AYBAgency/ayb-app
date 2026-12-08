@@ -474,7 +474,7 @@ export function buildSite(account: Account, ps: PreparedSite): SiteModel {
   // lucht en licht: tot de renderer de echte lucht maakt (setup), een eenvoudige verloop-lucht
   const skyT = sky();
   scene.background = skyT; scene.environment = skyT;
-  scene.fog = new THREE.Fog(SKY.fog, 90, 210);
+  scene.fog = new THREE.Fog(SKY.fog, 55, 150); // verder weg vervaagt: de focus ligt op het huis
   const hemi = new THREE.HemisphereLight('#eef4ff', '#6b6655', 1.35); scene.add(hemi);
   const sun = new THREE.DirectionalLight('#fff3e2', 2.1); sun.position.copy(SKY.sun);
   sun.castShadow = true; sun.shadow.mapSize.set(4096, 4096); sun.shadow.bias = -0.0003; sun.shadow.normalBias = 0.05; sun.shadow.radius = 3;

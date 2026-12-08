@@ -32,21 +32,22 @@ export function DeviceStep({ trade, value, onChange }: { trade: Trade; value: st
 
   return (
     <div style={{ display: 'grid', gap: 18 }}>
-      <div className="grid2">
-        {list.map((d) => (
-          <button key={d.id} className={'choice' + (value === d.id ? ' on' : '')} disabled={d.status === 'binnenkort'} onClick={() => pick(d.id)}>
-            <div className="row" style={{ justifyContent: 'space-between' }}>
-              <span className="tag">{KIND_LABEL[d.kind]}</span>
-              {d.status === 'binnenkort' ? <span className="tag">{t('Binnenkort')}</span>
-                : d.status === 'simulatie' ? <span className="tag gold">{t('Test')}</span> : <span className="tag ok">{t('Klaar')}</span>}
-            </div>
-            <h3>{d.brand !== 'AYB' ? `${d.brand} ${d.model}` : d.model}</h3>
-            <span className="muted" style={{ fontSize: 14 }}>{d.explain}</span>
-            <span className="mono muted" style={{ fontSize: 12 }}>{d.accuracy} · {d.connection}</span>
-            {d.tested && <span className="muted" style={{ fontSize: 11 }}>{d.tested}</span>}
-          </button>
-        ))}
-      </div>
+      {/* uitklaplijst met alle toestellen; het gekozen toestel wordt eronder uitgelegd */}
+      <select className="input dev-select" value={value} onChange={(e) => pick(e.target.value)} aria-label={t('Meettoestel')}>
+        {list.map((d) => <option key={d.id} value={d.id} disabled={d.status === 'binnenkort'}>{d.brand !== 'AYB' ? `${d.brand} ${d.model}` : d.model}{d.status === 'binnenkort' ? ` (${t('binnenkort')})` : ''}</option>)}
+      </select>
+      {sel && (
+        <div className="choice on" style={{ cursor: 'default' }}>
+          <div className="row" style={{ justifyContent: 'space-between' }}>
+            <span className="tag">{KIND_LABEL[sel.kind]}</span>
+            {sel.status === 'simulatie' ? <span className="tag gold">{t('Test')}</span> : <span className="tag ok">{t('Klaar')}</span>}
+          </div>
+          <h3>{sel.brand !== 'AYB' ? `${sel.brand} ${sel.model}` : sel.model}</h3>
+          <span className="muted" style={{ fontSize: 14 }}>{sel.explain}</span>
+          <span className="mono muted" style={{ fontSize: 12 }}>{sel.accuracy} · {sel.connection}</span>
+          {sel.tested && <span className="muted" style={{ fontSize: 11 }}>{sel.tested}</span>}
+        </div>
+      )}
 
       {sel?.measure && (
         <div className="card row" style={{ justifyContent: 'space-between', flexWrap: 'wrap', gap: 18 }}>
