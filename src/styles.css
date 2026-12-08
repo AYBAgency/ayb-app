@@ -344,7 +344,7 @@ h1 em { text-transform: uppercase; }
 .wx-hours small { color: var(--muted); font-size: 11px; }
 .wx-warn { padding: 8px 12px; border: 1px solid #c0603a; background: rgba(192,96,58,.08); }
 .cal { overflow-x: auto; border: 1px solid var(--line); }
-.cal table { border-collapse: collapse; min-width: 900px; width: 100%; table-layout: fixed; font-size: 12px; }
+.cal table { border-collapse: collapse; width: 100%; table-layout: fixed; font-size: 12px; }
 .cal th, .cal td { border-left: 1px solid var(--line); padding: 6px 4px; text-align: center; vertical-align: top; height: 48px; }
 .cal thead th { height: auto; color: var(--muted); font-weight: 500; text-transform: uppercase; letter-spacing: .1em; font-size: 10px; }
 .cal thead th small { display: block; font-size: 14px; color: var(--ink); letter-spacing: 0; } .cal th.today small { color: var(--accent); font-weight: 700; } .cal th.wk { color: var(--accent); border-bottom: 1px solid var(--line); }
@@ -645,3 +645,5 @@ html, body, #root { overflow-x: clip; }
   .sticky-bar { position: static; }
   .topbar .viewas { display: none; }
 }
+
+.cal { overflow-x: clip; } @media (max-width: 700px) { .cal th.crew { width: 84px; } .cal .pj { white-space: normal; } }
