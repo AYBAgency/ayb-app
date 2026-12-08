@@ -18,6 +18,7 @@ const fs = require('fs');
   // echte klant toevoegen (adres in Tongeren)
   const [street, pc, city, country] = (process.env.ADRES || 'Montgomerylaan 6|3700|Tongeren|BE').split('|');
   const id = 'g3dtest';
+  if (process.env.ET) await p.evaluate((et) => localStorage.setItem('ayb-g3d-et', et), process.env.ET);
   await p.evaluate(([id, street, pc, city, country]) => {
     const st = window.__ayb.getState();
     window.__ayb.setState({ customers: [{ id, name: 'Test Google 3D', address: street, postcode: pc, city, country, status: 'concept', createdAt: Date.now() }, ...st.customers.filter((x) => x.id !== id)] });
