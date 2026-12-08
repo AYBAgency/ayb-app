@@ -2,6 +2,7 @@
 import type { Account, Customer } from '../../../src/store';
 import { applyEvent, crewCustomer, publicAccount, publicCustomer, type Ev } from '../../../src/sync/events';
 import { demoAccount, demoCustomers } from '../../../src/lib/demo';
+import { listInbox, receiveMail } from './inbox';
 import { BooksError, mock, PROVIDERS, providerById, withEnv, type BooksEnv, type Conn } from './books';
 
 /**
@@ -457,6 +458,11 @@ async function api(req: Request, env: Env, url: URL, ctx: ExecutionContext): Pro
     await env.DB.prepare('INSERT OR REPLACE INTO books (company, provider, data, since, error) VALUES (?, ?, ?, ?, NULL)').bind(me.company, p.id, await seal(env, c), Date.now()).run();
     return json({ ok: true });
   }
+  // doorgestuurde prijslijsten van dit bedrijf (zie inbox.ts)
+  if (path === '/inbox' && req.method === 'GET' && me.role === 'owner') {
+    const code = (await snapshot(env, me.company))?.account?.inboxCode;
+    return json({ mails: code ? await listInbox(env, code, Number(url.searchParams.get('since') ?? 0)) : [] });
+  }
   if (path === '/books' && req.method === 'DELETE') {
     await env.DB.prepare('DELETE FROM books WHERE company = ?').bind(me.company).run();
     return json({ ok: true });
@@ -572,5 +578,6 @@ export default {
     }
     return env.ASSETS ? env.ASSETS.fetch(req) : new Response('AYB', { status: 200 });
   },
+  async email(message: ForwardableEmailMessage, env: Env) { await receiveMail(message, env); },
   async scheduled(_c: ScheduledController, env: Env) { mock.base = env.BOOKS_MOCK ?? ''; await cron(env); },
 };

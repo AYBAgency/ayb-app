@@ -1,3 +1,5 @@
+> **Niet meer nodig.** De AYB-server (`server/api/src/inbox.ts`) ontvangt de prijslijsten nu zelf. Zie de README in de hoofdmap.
+
 # AYB mail-ontvangst voor prijslijsten
 
 Elke vakman krijgt in de app een eigen adres: `prijzen+<code>@ayb.agency`.

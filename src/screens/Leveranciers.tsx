@@ -8,6 +8,7 @@ import { purchasePrice, suggest, tradeOptions, optionKey, type Article, type Sup
 import { uid } from '../lib/survey';
 import { detectSupplier, wholesalersFor } from '../data/wholesalers';
 import { t, uiLocale } from '../lib/ui';
+import { API, owner } from '../sync/cloud';
 
 export function Leveranciers() {
   const account = useStore((s) => s.account)!;
@@ -18,6 +19,7 @@ export function Leveranciers() {
   const [pending, setPending] = useState<null | { result: ParseResult; fileName: string; supplierId?: string; guess?: { id?: string; name: string } | null; mailId?: string }>(null);
   const [mails, setMails] = useState<InboxMail[]>([]);
   const [checking, setChecking] = useState(false);
+  const server = { api: API, token: owner.get()?.token };
   const address = account.inboxCode ? addressFor(account.inboxCode) : '…';
   const [picking, setPicking] = useState<string | null>(null);
   const [q, setQ] = useState('');
@@ -30,10 +32,10 @@ export function Leveranciers() {
 
   // doorgestuurde prijslijsten ophalen
   const checkInbox = async () => {
-    if (!inboxActive() || !account.inboxCode) return;
+    if (!inboxActive(server) || !account.inboxCode) return;
     setChecking(true);
     try {
-      const got = await fetchInbox(account.inboxCode, account.inboxCheckedAt ?? 0);
+      const got = await fetchInbox(account.inboxCode, account.inboxCheckedAt ?? 0, server);
       if (got.length) setMails((m) => [...m, ...got]);
       update({ inboxCheckedAt: Date.now() });
       if (!got.length) flash(t('Geen nieuwe prijslijsten.'));
@@ -113,10 +115,10 @@ export function Leveranciers() {
           <div className="inbox-addr">
             <code>{address.split('@')[0]}<wbr />@{address.split('@')[1]}</code>
             <button className="btn small" onClick={copy}>{t('Kopiëren')}</button>
-            {inboxActive() && <button className="btn small" disabled={checking} onClick={checkInbox}>{checking ? t('Kijken…') : t('Nu controleren')}</button>}
+            {inboxActive(server) && <button className="btn small" disabled={checking} onClick={checkInbox}>{checking ? t('Kijken…') : t('Nu controleren')}</button>}
           </div>
           <span className="muted" style={{ fontSize: 14 }}>{t('U kan dit adres ook aan uw leverancier geven. Dan komt elke nieuwe prijslijst vanzelf binnen en ziet u hier wat er duurder of goedkoper werd.')}</span>
-          {!inboxActive() && <span className="tag" style={{ justifySelf: 'start' }}>{t('Mailbox wordt binnenkort geactiveerd')}</span>}
+          {!inboxActive(server) && <span className="tag" style={{ justifySelf: 'start' }}>{t('Mailbox wordt binnenkort geactiveerd')}</span>}
         </div>
         {mails.map((m) => (
           <div key={m.id} className="row" style={{ justifyContent: 'space-between', flexWrap: 'wrap', gap: 8, padding: '10px 0', borderTop: '1px solid var(--line)' }}>

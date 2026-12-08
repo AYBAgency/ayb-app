@@ -35,4 +35,4 @@ npx cap open ios       # Xcode (enkel op een Mac)
 
 ## Prijslijsten van leveranciers
 - In Leveranciers: Excel, CSV of PDF van de leverancier inlezen; de app herkent artikelcode, omschrijving, eenheid, prijs en korting en toont wat duurder, goedkoper, nieuw of weg is.
-- Eigen mailadres per vakman (`prijzen+<code>@ayb.agency`): de ontvangstdienst staat in `server/mail-inbox` (uitleg daar). De app gebruikt hem zodra `VITE_INBOX_URL` ingesteld is.
+- Eigen mailadres per vakman (`<code>@prijzen.ayb.agency`): de AYB-server ontvangt de mail zelf (`server/api/src/inbox.ts`) en de app haalt ze op met de login. Eenmalig in Cloudflare: Email Routing aan op het subdomein `prijzen.ayb.agency`, catch-all → Worker `ayb-api`. (`server/mail-inbox` is de oude losse dienst, niet meer nodig.)
