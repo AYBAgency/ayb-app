@@ -3,6 +3,7 @@
 // zodat de focus op het huis van de klant ligt. Het nieuwe dak (keuze van de klant) wordt erop gelegd.
 import * as THREE from 'three';
 import { TilesRenderer } from '3d-tiles-renderer';
+import { focusMaterial, focusUniforms, pedestal } from './focus3d';
 import { GoogleCloudAuthPlugin, ReorientationPlugin, TileCompressionPlugin, UnloadTilesPlugin } from '3d-tiles-renderer/plugins';
 
 /** Sleutel voor de Map Tiles API van Google (ingebakken bij het bouwen; zonder sleutel: eigen 3D-model). */
@@ -48,33 +49,10 @@ export function googleView(opts: {
   const turn = new THREE.Group(); turn.rotation.y = Math.PI - opts.grid;
   turn.add(tiles.group); group.add(turn);
 
-  // sokkel onder de maquette
-  const base = new THREE.Mesh(new THREE.CylinderGeometry(focus.radius, focus.radius + 0.6, 4, 96, 1, false),
-    new THREE.MeshStandardMaterial({ color: '#141b2a', roughness: 0.85, metalness: 0.1 }));
-  base.position.set(focus.x, -2.35, focus.z); base.receiveShadow = true;
-  const rim = new THREE.Mesh(new THREE.TorusGeometry(focus.radius + 0.05, 0.07, 8, 160), new THREE.MeshStandardMaterial({ color: '#c8a56b', metalness: 0.8, roughness: 0.3 }));
-  rim.rotation.x = Math.PI / 2; rim.position.set(focus.x, -0.32, focus.z);
-  group.add(base, rim);
-
-  // maquette: buiten de straal niets; verder dan het huis stiller (donkerder en grijzer)
-  const uniforms = { uC: { value: new THREE.Vector2(focus.x, focus.z) }, uR: { value: focus.radius }, uF: { value: focus.sharp } };
-  const patch = (m: THREE.Material) => {
-    if (m.userData.aybFocus) return; m.userData.aybFocus = true;
-    m.onBeforeCompile = (sh) => {
-      Object.assign(sh.uniforms, uniforms);
-      sh.vertexShader = 'varying vec3 vGW;\n' + sh.vertexShader.replace('#include <project_vertex>', '#include <project_vertex>\n  vGW = (modelMatrix * vec4(transformed, 1.0)).xyz;');
-      sh.fragmentShader = 'varying vec3 vGW;\nuniform vec2 uC;\nuniform float uR;\nuniform float uF;\n' + sh.fragmentShader
-        .replace('void main() {', 'void main() {\n  float gd = length(vGW.xz - uC);\n  if (gd > uR) discard;')
-        .replace('#include <dithering_fragment>', `#include <dithering_fragment>
-  float far = smoothstep(uF, uF + 16.0, gd);
-  vec3 grey = vec3(dot(gl_FragColor.rgb, vec3(0.3, 0.59, 0.11)));
-  gl_FragColor.rgb = mix(gl_FragColor.rgb, grey, 0.45 * far) * mix(1.0, 0.62, far);`);
-    };
-    m.customProgramCacheKey = () => 'ayb-focus';
-    m.needsUpdate = true;
-  };
+  const ped = pedestal(focus); group.add(ped);
+  const uniforms = focusUniforms(focus);
   const onModel = (e: { scene: THREE.Object3D }) => {
-    e.scene.traverse((o) => { if (o instanceof THREE.Mesh) { o.receiveShadow = true; (Array.isArray(o.material) ? o.material : [o.material]).forEach(patch); } });
+    e.scene.traverse((o) => { if (o instanceof THREE.Mesh) { o.receiveShadow = true; (Array.isArray(o.material) ? o.material : [o.material]).forEach((mm: THREE.Material) => focusMaterial(mm, uniforms)); } });
   };
   tiles.addEventListener('load-model', onModel as never);
 
@@ -125,8 +103,7 @@ export function googleView(opts: {
     dispose: () => {
       tiles.removeEventListener('load-model', onModel as never);
       tiles.dispose();
-      base.geometry.dispose(); (base.material as THREE.Material).dispose();
-      rim.geometry.dispose(); (rim.material as THREE.Material).dispose();
+      ped.traverse((o) => { if (o instanceof THREE.Mesh) { o.geometry.dispose(); (o.material as THREE.Material).dispose(); } });
     },
   };
 }

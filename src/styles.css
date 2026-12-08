@@ -714,3 +714,6 @@ body::before { content: ''; position: fixed; top: 0; left: 0; right: 0; height: 
 .page-next .btn.big { min-height: 56px; font-size: 15px; justify-content: center; }
 .page-next .btn.small { justify-self: start; }
 @media (min-width: 900px) { .page-next { grid-auto-flow: column; justify-content: end; align-items: center; } .page-next .btn.big { min-width: 320px; } }
+.v3d-views { position: absolute; left: 50%; bottom: 12px; transform: translateX(-50%); z-index: 2; display: flex; background: rgba(8,14,26,.78); border: 1px solid rgba(201,168,106,.55); border-radius: 4px; overflow: hidden; }
+.v3d-views button { appearance: none; border: 0; background: transparent; color: #e9e4d8; font: inherit; font-size: 11px; font-weight: 600; letter-spacing: .12em; text-transform: uppercase; padding: 9px 12px; cursor: pointer; white-space: nowrap; }
+.v3d-views button.on { background: #C9A86A; color: #0A0F18; }

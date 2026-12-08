@@ -7,7 +7,7 @@ import { buildLines, totals, type QuoteLine } from '../lib/quote';
 import type { Account, Customer } from '../store';
 import { fmtM } from '../lib/survey';
 import { SignaturePad } from '../components/SignaturePad';
-import { QuoteExtras } from '../components/QuoteExtras';
+import { premieMail } from '../components/QuoteExtras';
 import { ClientLink } from '../components/ClientLink';
 import { dateL, LANGS, LOCALE, langOf, term, translator, unit, type Lang } from '../lib/i18n';
 import { calcDefaults, premie } from '../lib/premies';
@@ -35,6 +35,7 @@ export function Offerte() {
   const lines = signed ? quote.lines : buildLines(account, customer);
   const t = totals(lines, quote.vat, account.deposit);
   const prem = premie(account.trade, customer, lines, calcDefaults(customer)).total;
+  const pMail = signed ? premieMail(account, customer, lines, t.incl) : null;
   const vatOptions = customer.country === 'BE' ? [6, 21] : [21, 9];
   const L = langOf(account, customer), T = translator(L);
 
@@ -43,6 +44,9 @@ export function Offerte() {
     // voorschotfactuur wordt meteen aangemaakt
     update(customer.id, signQuote(account, customers, customer, lines, signer.trim(), sig, { email: mail.trim(), phone: gsm.trim() }));
     setSigning(false);
+    // meteen de mail met de premies klaarzetten in het mailprogramma van de vakman (één tik op verzenden)
+    const pm = mail.trim() ? premieMail(account, { ...customer, email: mail.trim() }, lines, t.incl) : null;
+    if (pm) setTimeout(() => { location.href = pm; }, 600);
   };
 
   return (
@@ -153,6 +157,7 @@ export function Offerte() {
               <div style={{ display: 'grid', gap: 6, marginTop: 6 }}>{orders(account, customer, lines).map((o) => (
                 <a key={o.key} className="btn small" href={o.href}>{tx('Mail bestelling{v} ({count})', { v: o.name ? tx(' aan {name}', { name: o.name }) : '', count: o.count })}</a>))}</div></div>
             <div><b>{tx('Klant')}</b><div className="muted">{customer.email || tx('geen e-mail')}{customer.phone ? ` · ${customer.phone}` : ''}</div>
+              {pMail && <a className="btn small primary" style={{ marginTop: 6 }} href={pMail}>{tx('Premies mailen naar de klant')}</a>}
               {(customer.invoices ?? [])[0] && account.books && <span className="muted" style={{ fontSize: 13, marginTop: 6 }}>{tx('Voorschotfactuur gaat via {name}', { name: account.books.name })}</span>}
               {(customer.invoices ?? [])[0] && !account.books && <a className="btn small" style={{ marginTop: 6 }} href={invoiceMail(account, customer, customer.invoices![0])}>{tx('Voorschotfactuur mailen')}</a>}
               <div className="row" style={{ gap: 6, marginTop: 6, flexWrap: 'wrap' }}>
@@ -164,7 +169,6 @@ export function Offerte() {
         </div>
       )}
 
-      <QuoteExtras account={account} customer={customer} lines={lines} incl={t.incl} />
       {calc && !signed && <QuoteCalc total={t.incl} premie={prem > 0} onDone={() => setParams({}, { replace: true })} />}
 
       {signing && (

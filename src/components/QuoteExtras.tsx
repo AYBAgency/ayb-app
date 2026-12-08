@@ -2,6 +2,7 @@ import { useStore, euro, euro0, type Account, type Customer } from '../store';
 import type { QuoteLine } from '../lib/quote';
 import { calcDefaults, CUR, energy, HEAT, loan, premie, type CalcInput } from '../lib/premies';
 import { t as tx, uiLocale } from '../lib/ui';
+import { langOf, translator } from '../lib/i18n';
 
 /** Premie, besparing en lening per maand onder de offerte. */
 export function QuoteExtras({ account, customer, lines, incl }: { account: Account; customer: Customer; lines: QuoteLine[]; incl: number }) {
@@ -77,4 +78,26 @@ export function QuoteExtras({ account, customer, lines, incl }: { account: Accou
       </div>
     </div>
   );
+}
+
+/** Na het tekenen: mail met de berekende premies (en besparing) voor de klant, klaar in het eigen mailprogramma van de vakman. */
+export function premieMail(account: Account, customer: Customer, lines: QuoteLine[], incl: number): string | null {
+  const inp = calcDefaults(customer);
+  const pr = premie(account.trade, customer, lines, inp);
+  if (pr.total <= 0) return null;
+  const en = energy(account.trade, customer, lines, inp);
+  const L = langOf(account, customer), T = translator(L);
+  const body = [
+    T('Beste {n},', { n: customer.name }), '',
+    T('Bedankt voor uw vertrouwen. Hieronder vindt u de premies waar u voor deze werken wellicht recht op hebt.'), '',
+    ...pr.lines.map((l) => `- ${l.name}: ${euro(l.amount)}${l.note ? ` (${l.note})` : ''}`),
+    '', T('Geschatte premie: {v}', { v: euro(pr.total) }),
+    T('Uw kost na premie: {v}', { v: euro(Math.max(0, incl - pr.total)) }),
+    ...(en.ok ? ['', T('Geschatte besparing: {y} per jaar ({m} per maand).', { y: euro0(en.eur), m: euro0(en.eur / 12) })] : []),
+    '', ...pr.notes,
+    ...(pr.src ? ['', T('Bron: {src}. Dit is een schatting: u vraagt de premie zelf aan na de werken. Wij helpen u daar graag bij.', { src: pr.src })] : []),
+    '', T('Met vriendelijke groeten,'), account.name, account.company, account.phone ?? '',
+  ].join('\n');
+  const subject = T('Uw premies voor de werken aan {a}', { a: `${customer.address}, ${customer.city}` });
+  return `mailto:${customer.email ?? ''}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`;
 }
