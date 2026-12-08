@@ -11,6 +11,7 @@ import {
 } from '../lib/survey';
 import { PlanSvg } from '../components/PlanSvg';
 import { MicButton } from '../components/MicButton';
+import { ScanImport } from '../components/ScanImport';
 import { RoofSketchView, useRoofSketch, withSpots } from '../components/RoofSketch';
 import { spokenMeters, spokenDegrees, normalizeSpoken, DEG, SAY } from '../lib/speech';
 import { t as tx } from '../lib/ui';
@@ -103,6 +104,9 @@ function PlanMeten({ survey, save, defaultArea, customer }: { survey: Survey; sa
     setRoomId(r.id);
   };
   const toast = (t: string) => { setFlash(t); setTimeout(() => setFlash(''), 1500); };
+  const scanName = () => { const n = survey.rooms.length + 1; return defaultArea === 'tuin' ? tx('Tuin {n}', { n }) : defaultArea === 'buiten' ? tx('Gevel {n}', { n }) : tx('Ruimte {n}', { n }); };
+  const [scanNote, setScanNote] = useState('');
+  const addScanned = (r: Room, note: string) => { save({ ...survey, rooms: [...survey.rooms, r] }); setRoomId(r.id); setScanNote(note); };
 
   const addWall = useCallback((meters: number) => {
     if (!room || room.closed) return;
@@ -146,6 +150,8 @@ function PlanMeten({ survey, save, defaultArea, customer }: { survey: Survey; sa
       <div className="empty" style={{ display: 'grid', gap: 14, justifyItems: 'center' }}>
         <span>{tx('Nog niets gemeten bij {name}.', { name: customer.name })}</span>
         <button className="btn primary" onClick={newRoom}>{tx('Eerste {v} meten', { v: defaultArea === 'tuin' ? tx('tuin') : defaultArea === 'buiten' ? tx('gevel') : tx('ruimte') })}</button>
+        <span className="muted" style={{ fontSize: 13 }}>{tx('Of laad een 3D-scan in (E57, PLY, LAS of OBJ): de muren komen er vanzelf in.')}</span>
+        <ScanImport area={defaultArea} name={scanName()} onRoom={addScanned} />
       </div>
     );
   }
@@ -165,7 +171,9 @@ function PlanMeten({ survey, save, defaultArea, customer }: { survey: Survey; sa
         <div className="tabs">
           {survey.rooms.map((r) => <button key={r.id} className={r.id === room.id ? 'on' : ''} onClick={() => setRoomId(r.id)}>{r.name}</button>)}
           <button onClick={newRoom}>{tx('+ Nieuw')}</button>
+          <ScanImport area={defaultArea} name={scanName()} onRoom={addScanned} className="" />
         </div>
+        {scanNote && <div className="muted" style={{ fontSize: 13 }} onClick={() => setScanNote('')}>{scanNote}</div>}
         {room.walls.length === 0 && !pending
           ? <div className="plan-empty">{tx('Begin in een hoek. Meet de eerste muur, draai mee met de klok en meet de volgende.')}</div>
           : <PlanSvg room={room} activeWall={room.walls[room.walls.length - 1]?.id} pending={pending} />}

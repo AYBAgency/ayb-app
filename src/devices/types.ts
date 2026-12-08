@@ -19,6 +19,8 @@ export interface ScanResult {
   points: number;
   file?: string;
   source: string;
+  /** de ruimte die uit de scan gehaald werd (muren met de klok mee, hoogte, vloer) */
+  room?: import('./scan/room').ScannedRoom;
 }
 
 export interface DeviceAdapter {
