@@ -560,3 +560,35 @@ h1 em { text-transform: uppercase; }
 .lang-pick { justify-self: start; align-self: flex-start; }
 .lang-pick button { letter-spacing: .04em; }
 .lang-pick.big button { padding: 18px 28px; font-size: 17px; }
+
+/* iPhone: niet onder de klok of de notch, niets breder dan het scherm */
+#root { box-sizing: border-box; padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left); }
+.onb { grid-template-columns: 340px minmax(0, 1fr); }
+.onb main, .onb aside { min-width: 0; box-sizing: border-box; }
+.lang-pick.big { display: flex; flex-wrap: wrap; max-width: 100%; }
+.phone-row { display: flex; gap: 8px; }
+.phone-row select { flex: 0 0 auto; width: auto; padding-right: 8px; }
+.phone-row input { flex: 1; min-width: 0; }
+@media (max-width: 900px) {
+  .onb { grid-template-columns: minmax(0, 1fr); align-content: start; }
+  .onb aside { flex-direction: row; flex-wrap: wrap; align-items: center; gap: 10px 16px; padding: 12px 16px; }
+  .onb aside .logo { font-size: 20px; }
+  .onb aside > p { display: none; }
+  .onb .steps { display: flex; gap: 6px; overflow: visible; }
+  .onb .steps li { padding: 0; } .onb .steps li span { display: none; }
+  .onb .steps li b { width: 26px; height: 26px; font-size: 11px; }
+  .onb aside .linkbtn { flex-basis: 100%; font-size: 13px; }
+  .onb main { padding: 20px 16px 28px; gap: 18px; }
+  .onb main h1 { font-size: 28px; }
+  .onb main p { font-size: 14px; }
+  .lang-pick.big { width: 100%; } .lang-pick.big button { flex: 1; padding: 14px 8px; font-size: 15px; }
+  .onb-foot .btn { padding: 0 18px; }
+  .onb .choice { padding: 14px; }
+}
+@media (max-width: 600px) {
+  .welkom-brand { padding: 28px 20px 20px; gap: 10px; }
+  .welkom-brand ul { display: none; }
+  .welkom-mark { font-size: 56px; }
+  .welkom-form { padding: 20px 20px 32px; gap: 12px; }
+  .welkom-form h1 { font-size: 30px; }
+}

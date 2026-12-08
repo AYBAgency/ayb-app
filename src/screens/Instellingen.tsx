@@ -46,10 +46,6 @@ export function Instellingen() {
         <label className="field"><span>{t('Telefoon')}</span><input className="input" type="tel" value={account.phone} onChange={txt('phone')} /></label>
       </div>
 
-      <div className="lbl">{t('Leg uw dienst uit')}</div>
-      <label className="field"><span>{t('Deze tekst staat op elke offerte, zodat de klant weet wie u bent en wat u doet.')}</span>
-        <textarea className="input" value={account.service} onChange={txt('service')} placeholder={trade.serviceExample} /></label>
-
       <div className="lbl">{t('Taal van de app')}</div>
       <LangPicker />
       <p className="muted" style={{ margin: '-8px 0 0', fontSize: 13 }}>{t('Alle schermen, knoppen en de spraakherkenning bij het meten volgen deze taal. Uw ploeg kiest zelf de taal op zijn eigen toestel.')}</p>

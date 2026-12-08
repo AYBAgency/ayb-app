@@ -10,6 +10,10 @@ import { LangPicker } from '../components/LangPicker';
 
 
 // Prijzen en percentages staan op gangbare waarden per vak; de vakman past ze later aan bij Instellingen.
+// Landcodes voor het telefoonnummer
+const CODES = [['+32', '🇧🇪 +32'], ['+31', '🇳🇱 +31'], ['+33', '🇫🇷 +33'], ['+49', '🇩🇪 +49'], ['+352', '🇱🇺 +352'], ['+44', '🇬🇧 +44'], ['+34', '🇪🇸 +34'], ['+39', '🇮🇹 +39'], ['+351', '🇵🇹 +351'], ['+48', '🇵🇱 +48'], ['+40', '🇷🇴 +40'], ['+90', '🇹🇷 +90'], ['+212', '🇲🇦 +212'], ['+1', '🇺🇸 +1']] as const;
+const STEP_KEY = 'ayb-onb-step';
+
 const STEPS = [tx('Taal'), tx('Uw vak'), tx('Uw bedrijf'), tx('Meettoestel'), tx('Toestemming')];
 
 export function Onboarding({ onBack }: { onBack?: () => void }) {
@@ -17,7 +21,9 @@ export function Onboarding({ onBack }: { onBack?: () => void }) {
   const [err, setErr] = useState('');
   const [busy, setBusy] = useState(false);
   const setAccount = useStore((s) => s.setAccount);
-  const [step, setStep] = useState(0);
+  // na het kiezen van een taal laadt de app opnieuw: dan meteen verder bij stap 2
+  const [step, setStep] = useState(() => { try { const v = sessionStorage.getItem(STEP_KEY); sessionStorage.removeItem(STEP_KEY); return v ? Number(v) : 0; } catch { return 0; } });
+  const [dial, setDial] = useState('+32');
   const [trade, setTrade] = useState<TradeId | undefined>();
   const [form, setForm] = useState({ name: '', company: '', vat: '', email: '', phone: '', country: 'BE' as Country, service: '' });
   const [mode, setMode] = useState<LabourMode>('stuk');
@@ -40,7 +46,7 @@ export function Onboarding({ onBack }: { onBack?: () => void }) {
     setMode(tr.defaultMode);
     setHourly(tr.hourly);
     setRates(tr.rates.map((r) => ({ ...r })));
-    setForm((f) => ({ ...f, service: f.service || tr.serviceExample }));
+    setTimeout(() => setStep(2), 250); // keuze gemaakt: vanzelf naar de volgende stap
   };
   const f = (k: keyof typeof form) => (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => setForm({ ...form, [k]: e.target.value });
 
@@ -60,8 +66,9 @@ export function Onboarding({ onBack }: { onBack?: () => void }) {
         // geen internet: gewoon verder, koppelen kan later bij Account
       }
     }
+    const local = form.phone.trim().replace(/^0+/, '');
     setAccount({
-      ...form, trade: trade!, labourMode: mode, hourly, rates, marginMaterial, marginLabour,
+      ...form, phone: local ? (local.startsWith('+') ? local : `${dial} ${local}`) : '', trade: trade!, labourMode: mode, hourly, rates, marginMaterial, marginLabour,
       deposit, travel, deviceId, inboxCode: newInboxCode(), createdAt: Date.now(),
     });
   };
@@ -86,7 +93,7 @@ export function Onboarding({ onBack }: { onBack?: () => void }) {
           <>
             <div><div className="eyebrow">{tx('Stap 1 van 5')}</div><h1>{tx('Kies uw taal')}</h1>
               <p className="muted">{tx('De app, de knoppen en het inspreken bij het meten komen in deze taal. U kan dit altijd aanpassen bij Instellingen.')}</p></div>
-            <LangPicker big onPick={() => { try { sessionStorage.setItem('ayb-welkom', 'nieuw'); } catch { /* geen opslag */ } }} />
+            <LangPicker big onPick={() => { try { sessionStorage.setItem('ayb-welkom', 'nieuw'); sessionStorage.setItem(STEP_KEY, '1'); } catch { /* geen opslag */ } }} onSame={() => setStep(1)} />
           </>
         )}
 
@@ -117,15 +124,18 @@ export function Onboarding({ onBack }: { onBack?: () => void }) {
                 <input className="input" value={form.vat} onChange={f('vat')} placeholder={form.country === 'BE' ? tx('BE 0123.456.789') : tx('NL123456789B01')} /></label>
               <label className="field"><span>{tx('Land')}</span>
                 <div className="seg">{(['BE', 'NL'] as Country[]).map((c) => (
-                  <button key={c} className={form.country === c ? 'on' : ''} onClick={() => setForm({ ...form, country: c })}>{c === 'BE' ? tx('België') : tx('Nederland')}</button>))}
+                  <button key={c} className={form.country === c ? 'on' : ''} onClick={() => { setForm({ ...form, country: c }); if (!form.phone) setDial(c === 'BE' ? '+32' : '+31'); }}>{c === 'BE' ? tx('België') : tx('Nederland')}</button>))}
                 </div></label>
               <label className="field"><span>{tx('E-mail')}</span><input className="input" type="email" value={form.email} onChange={f('email')} /></label>
-              <label className="field"><span>{tx('Telefoon')}</span><input className="input" type="tel" value={form.phone} onChange={f('phone')} /></label>
+              <label className="field"><span>{tx('Telefoon')}</span>
+                <div className="phone-row">
+                  <select className="input" aria-label={tx('Landcode')} value={dial} onChange={(e) => setDial(e.target.value)}>{CODES.map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select>
+                  <input className="input" type="tel" inputMode="tel" autoComplete="tel-national" value={form.phone} onChange={f('phone')} placeholder={dial === '+31' ? '6 12345678' : '470 12 34 56'} />
+                </div></label>
               {cloudOn && <label className="field"><span>{tx('Kies een wachtwoord (minstens 8 tekens)')}</span><input className="input" type="password" value={pass} onChange={(e) => setPass(e.target.value)} autoComplete="new-password" /></label>}
             </div>
             {cloudOn && <span className="muted" style={{ fontSize: 13, marginTop: -8 }}>{tx('Met uw e-mail en wachtwoord meldt u zich ook aan op een ander toestel. Uw gegevens worden veilig bewaard.')}</span>}
             {err && <div className="err">{err}</div>}
-            <label className="field"><span>{tx('Wat doet u? (komt bovenaan uw offerte)')}</span><textarea className="input" value={form.service} onChange={f('service')} /></label>
           </>
         )}
 

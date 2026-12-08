@@ -1,7 +1,6 @@
 import { useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { useStore, euro } from '../store';
-import { tradeById } from '../data/trades';
 import { buildLines, totals, type QuoteLine } from '../lib/quote';
 import type { Account, Customer } from '../store';
 import { fmtM } from '../lib/survey';
@@ -110,7 +109,6 @@ export function Offerte() {
           <div>{customer.address}</div>
           <div>{customer.postcode} {customer.city}</div>
         </section>
-        <p className="sheet-intro">{account.service || tradeById(account.trade)?.serviceExample}</p>
 
         {customer.note?.trim() && <p className="sheet-note"><b>{T('Afspraken')}:</b> {customer.note}</p>}
 
