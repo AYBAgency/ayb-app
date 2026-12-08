@@ -18,7 +18,8 @@ const STEP_KEY = 'ayb-onb-step';
 
 const STEPS = [tx('Taal'), tx('Uw vak'), tx('Uw bedrijf'), tx('Meettoestel'), tx('Toestemming')];
 
-export function Onboarding({ onBack }: { onBack?: () => void }) {
+/** signedIn: al ingelogd met een account zonder gegevens (bv. aangemaakt op getayb.io): enkel het bedrijf nog invullen. */
+export function Onboarding({ onBack, signedIn }: { onBack?: () => void; signedIn?: string }) {
   const [pass, setPass] = useState('');
   const [err, setErr] = useState('');
   const [busy, setBusy] = useState(false);
@@ -31,7 +32,7 @@ export function Onboarding({ onBack }: { onBack?: () => void }) {
   const [step, setStep] = useState(() => { try { const v = sessionStorage.getItem(STEP_KEY); sessionStorage.removeItem(STEP_KEY); return v ? Number(v) : 0; } catch { return 0; } });
   const [dial, setDial] = useState('+32');
   const [trade, setTrade] = useState<TradeId | undefined>();
-  const [form, setForm] = useState({ name: '', company: '', vat: '', email: '', phone: '', country: 'BE' as Country, service: '' });
+  const [form, setForm] = useState({ name: '', company: '', vat: '', email: signedIn ?? '', phone: '', country: 'BE' as Country, service: '' });
   const [mode, setMode] = useState<LabourMode>('stuk');
   const [hourly, setHourly] = useState(50);
   const [rates, setRates] = useState<LabourRate[]>([]);
@@ -57,13 +58,13 @@ export function Onboarding({ onBack }: { onBack?: () => void }) {
   const f = (k: keyof typeof form) => (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => setForm({ ...form, [k]: e.target.value });
 
   const mail = form.email.trim().toLowerCase();
-  const asking = cloudOn && codeFor === mail && okFor !== mail;
+  const asking = cloudOn && !signedIn && codeFor === mail && okFor !== mail;
   const okEmail = /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(form.email.trim());
-  const canNext = [true, !!trade, !!form.name.trim() && !!form.company.trim() && (!cloudOn || (okEmail && pass.length >= 8)) && (!asking || vcode.length === 6), !!deviceId, true][step];
+  const canNext = [true, !!trade, !!form.name.trim() && !!form.company.trim() && (!cloudOn || !!signedIn || (okEmail && pass.length >= 8)) && (!asking || vcode.length === 6), !!deviceId, true][step];
 
   /** Stap 3 → 4: eerst het e-mailadres bevestigen met een code. */
   const nextFromCompany = async () => {
-    if (!cloudOn || okFor === mail) { setStep(3); return; }
+    if (!cloudOn || signedIn || okFor === mail) { setStep(3); return; }
     setBusy(true); setErr('');
     try {
       if (codeFor !== mail) {
@@ -82,7 +83,7 @@ export function Onboarding({ onBack }: { onBack?: () => void }) {
 
   const finish = async () => {
     // met de server: meteen een online account, zodat de ploeg en de klanten kunnen meedoen
-    if (cloudOn) {
+    if (cloudOn && !signedIn) {
       setBusy(true); setErr('');
       try {
         const r = await call<{ token: string; code: string }>('/register', { body: { email: form.email.trim(), password: pass, name: form.name.trim() } });
@@ -121,7 +122,7 @@ export function Onboarding({ onBack }: { onBack?: () => void }) {
           <>
             <div><div className="eyebrow">{tx('Stap 1 van 5')}</div><h1>{tx('Kies uw taal')}</h1>
               <p className="muted">{tx('De app, de knoppen en het inspreken bij het meten komen in deze taal. U kan dit altijd aanpassen bij Instellingen.')}</p></div>
-            <LangPicker big onPick={() => { try { sessionStorage.setItem('ayb-welkom', 'nieuw'); sessionStorage.setItem(STEP_KEY, '1'); } catch { /* geen opslag */ } }} onSame={() => setStep(1)} />
+            <LangPicker big onPick={() => { try { sessionStorage.setItem('ayb-welkom', signedIn ? `afmaken:${signedIn}` : 'nieuw'); sessionStorage.setItem(STEP_KEY, '1'); } catch { /* geen opslag */ } }} onSame={() => setStep(1)} />
           </>
         )}
 
@@ -154,13 +155,13 @@ export function Onboarding({ onBack }: { onBack?: () => void }) {
                 <div className="seg">{(['BE', 'NL'] as Country[]).map((c) => (
                   <button key={c} className={form.country === c ? 'on' : ''} onClick={() => { setForm({ ...form, country: c }); if (!form.phone) setDial(c === 'BE' ? '+32' : '+31'); }}>{c === 'BE' ? tx('België') : tx('Nederland')}</button>))}
                 </div></label>
-              <label className="field"><span>{tx('E-mail')}</span><input className="input" type="email" value={form.email} onChange={f('email')} /></label>
+              <label className="field"><span>{tx('E-mail')}</span><input className="input" type="email" value={form.email} onChange={f('email')} readOnly={!!signedIn} /></label>
               <label className="field"><span>{tx('Telefoon')}</span>
                 <div className="phone-row">
                   <select className="input" aria-label={tx('Landcode')} value={dial} onChange={(e) => setDial(e.target.value)}>{CODES.map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select>
                   <input className="input" type="tel" inputMode="tel" autoComplete="tel-national" value={form.phone} onChange={f('phone')} placeholder={dial === '+31' ? '6 12345678' : '470 12 34 56'} />
                 </div></label>
-              {cloudOn && <label className="field"><span>{tx('Kies een wachtwoord (minstens 8 tekens)')}</span><input className="input" type="password" value={pass} onChange={(e) => setPass(e.target.value)} autoComplete="new-password" /></label>}
+              {cloudOn && !signedIn && <label className="field"><span>{tx('Kies een wachtwoord (minstens 8 tekens)')}</span><input className="input" type="password" value={pass} onChange={(e) => setPass(e.target.value)} autoComplete="new-password" /></label>}
             </div>
             {cloudOn && <span className="muted" style={{ fontSize: 13, marginTop: -8 }}>{tx('Met uw e-mail en wachtwoord meldt u zich ook aan op een ander toestel. Uw gegevens worden veilig bewaard.')}</span>}
             {asking && <div className="card code-ask">

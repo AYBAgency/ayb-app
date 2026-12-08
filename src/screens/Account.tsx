@@ -1,6 +1,6 @@
 import { useStore } from '../store';
 import { CloudCard } from '../components/CloudCard';
-import { call, owner } from '../sync/cloud';
+import { API, call, owner } from '../sync/cloud';
 import { t } from '../lib/ui';
 import { useEffect, useState } from 'react';
 import { bioInfo, bioOff, bioSave, bioSaved, bioUpdate } from '../lib/biometric';
@@ -29,6 +29,11 @@ export function Account() {
       <CloudCard />
       {owner.get() && <BioCard />}
       {owner.get() && <PasswordCard />}
+      {owner.get() && <DeleteCard onDone={reset} />}
+      {API && <div className="row" style={{ gap: 16, flexWrap: 'wrap', fontSize: 14 }}>
+        <a className="linkbtn" href={`${API}/privacy`} target="_blank" rel="noopener noreferrer">{t('Privacybeleid')}</a>
+        <a className="linkbtn" href={`${API}/support`} target="_blank" rel="noopener noreferrer">{t('Hulp en contact')}</a>
+      </div>}
       <div className="row" style={{ gap: 8, flexWrap: 'wrap' }}>
         {/* afmelden: uw gegevens blijven online bewaard; in de demo terug naar het aanmeldscherm */}
         {(owner.get() || import.meta.env.VITE_DEMO) && <button className="btn primary" onClick={async () => { const s = owner.get(); if (s) { await call('/logout', { method: 'POST', token: s.token }).catch(() => {}); owner.set(null); } reset(); }}>{t('Afmelden')}</button>}
@@ -106,6 +111,41 @@ function PasswordCard() {
         <div className="row" style={{ gap: 8 }}>
           <button className="btn small primary" disabled={!old || nw.length < 8 || busy} onClick={save}>{busy ? t('Even geduld…') : t('Bewaren')}</button>
           <button className="btn small" onClick={() => setOpen(false)}>{t('Annuleren')}</button>
+        </div>
+      </>}
+      {msg && <span className="muted">{msg}</span>}
+    </div>
+  );
+}
+
+/** Account volledig verwijderen (Apple 5.1.1(v), Google Play): alles van het bedrijf wordt online gewist, niet enkel afgemeld. */
+function DeleteCard({ onDone }: { onDone: () => void }) {
+  const [open, setOpen] = useState(false);
+  const [pass, setPass] = useState('');
+  const [sure, setSure] = useState(false);
+  const [msg, setMsg] = useState('');
+  const [busy, setBusy] = useState(false);
+  const go = async () => {
+    const s = owner.get(); if (!s) return;
+    setBusy(true); setMsg('');
+    try {
+      await call('/account', { method: 'DELETE', body: { password: pass }, token: s.token });
+      await bioOff().catch(() => {});
+      owner.set(null);
+      onDone();
+    } catch (e) { setMsg((e as ApiError).message); setBusy(false); }
+  };
+  return (
+    <div className="card" style={{ display: 'grid', gap: 10 }}>
+      <div className="lbl" style={{ margin: 0 }}>{t('Account verwijderen')}</div>
+      {!open && <button className="btn small" style={{ justifySelf: 'start' }} onClick={() => { setOpen(true); setMsg(''); }}>{t('Account verwijderen')}</button>}
+      {open && <>
+        <span className="muted" style={{ fontSize: 14 }}>{t('Uw account, uw klanten, offertes, planning en ploegen worden definitief gewist. Dit kan niet ongedaan gemaakt worden. Facturen in uw eigen facturatieprogramma blijven daar bewaard.')}</span>
+        <label className="field"><span>{t('Wachtwoord')}</span><input className="input" type="password" autoComplete="current-password" value={pass} onChange={(e) => setPass(e.target.value)} /></label>
+        <label className="row" style={{ gap: 8, alignItems: 'center', fontSize: 14 }}><input type="checkbox" checked={sure} onChange={(e) => setSure(e.target.checked)} />{t('Ik begrijp dat alles definitief gewist wordt.')}</label>
+        <div className="row" style={{ gap: 8, flexWrap: 'wrap' }}>
+          <button className="btn small" style={{ color: 'var(--bad)', borderColor: 'var(--bad)' }} disabled={!pass || !sure || busy} onClick={go}>{busy ? t('Even geduld…') : t('Definitief verwijderen')}</button>
+          <button className="btn small" onClick={() => { setOpen(false); setPass(''); setSure(false); }}>{t('Annuleren')}</button>
         </div>
       </>}
       {msg && <span className="muted">{msg}</span>}
