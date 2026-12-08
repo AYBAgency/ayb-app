@@ -102,7 +102,7 @@ export function googleView(opts: {
   };
   tiles.addEventListener('tiles-load-end', align as never);
   // te lang geen bruikbaar 3D-beeld: eigen 3D-model tonen
-  const slow = setTimeout(() => { if (!ready) fail('te traag of geen 3D-opname'); }, 20000);
+  const slow = setTimeout(() => { if (!ready) fail('te traag of geen 3D-opname'); }, 45000);
 
   return {
     group,

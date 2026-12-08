@@ -29,7 +29,7 @@ const fs = require('fs');
   await p.waitForTimeout(25000);
   await p.screenshot({ path: `${out}/0-meten.png`, fullPage: true });
   await p.evaluate((id) => { location.hash = `/klant/${id}/wensen`; }, id);
-  await p.waitForTimeout(40000);
+  await p.waitForTimeout(60000);
   const v = p.locator('.v3d').first();
   await v.scrollIntoViewIfNeeded().catch(() => {});
   await p.screenshot({ path: `${out}/1-voorkant.png` });
