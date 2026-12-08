@@ -22,6 +22,9 @@ export function Account() {
   return (
     <>
       <div><div className="eyebrow">{t('Bedrijf')}</div><h1>{t('Account')}</h1></div>
+      {/* oprichter: beheer bovenaan, meteen zichtbaar */}
+      <FounderLink />
+      {!owner.get() && !import.meta.env.VITE_DEMO && <div className="card" style={{ borderColor: 'var(--warn)' }}><b>{t('Niet online aangemeld')}</b><div className="muted" style={{ fontSize: 13 }}>{t('Dit toestel werkt nu zonder online account. Meld u hieronder aan bij "Online account" met uw e-mailadres en wachtwoord.')}</div></div>}
       <div className="list">{rows.map(([k, v]) => <div key={k}><span className="muted">{k}</span><span style={{ textAlign: 'right', overflowWrap: 'anywhere' }}>{v}</span></div>)}</div>
       <div className="lbl">{t('Alles aanpassen')}</div>
       <div className="settings-menu">
@@ -32,7 +35,6 @@ export function Account() {
       </div>
       <CloudCard />
       {owner.get() && <PasswordCard />}
-      <FounderLink />
       <div className="row" style={{ gap: 8, flexWrap: 'wrap' }}>
         {/* afmelden: uw gegevens blijven online bewaard; in de demo terug naar het aanmeldscherm */}
         {(owner.get() || import.meta.env.VITE_DEMO) && <button className="btn primary" onClick={async () => { const s = owner.get(); if (s) { await call('/logout', { method: 'POST', token: s.token }).catch(() => {}); owner.set(null); } reset(); }}>{t('Afmelden')}</button>}
