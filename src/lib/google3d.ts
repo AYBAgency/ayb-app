@@ -101,6 +101,8 @@ export function googleView(opts: {
     if (!ready) { ready = true; opts.onReady?.(); }
   };
   tiles.addEventListener('tiles-load-end', align as never);
+  // te lang geen bruikbaar 3D-beeld: eigen 3D-model tonen
+  const slow = setTimeout(() => { if (!ready) fail('te traag of geen 3D-opname'); }, 20000);
 
   return {
     group,
@@ -110,6 +112,7 @@ export function googleView(opts: {
       return ['Google', ...a].join(' · ');
     },
     dispose: () => {
+      clearTimeout(slow);
       tiles.removeEventListener('load-model', onModel as never);
       tiles.dispose();
       ped.traverse((o) => { if (o instanceof THREE.Mesh) { o.geometry.dispose(); (o.material as THREE.Material).dispose(); } });
