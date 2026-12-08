@@ -163,8 +163,9 @@ h1, h2, h3, .stats b { font-variant-numeric: lining-nums; }
 @media (max-width: 860px) { .mobile-status { display: block; position: sticky; top: 0; z-index: 9; background: var(--bg); padding: 8px 0; } }
 
 /* Meten */
-.meten { display: grid; grid-template-columns: 1fr 380px; gap: 20px; align-items: start; }
-@media (max-width: 1000px) { .meten { grid-template-columns: 1fr; } }
+.meten { display: grid; grid-template-columns: minmax(0, 1fr) 380px; gap: 20px; align-items: start; }
+@media (max-width: 1000px) { .meten { grid-template-columns: minmax(0, 1fr); } }
+.meten > *, .plan-wrap > *, .meten .card { min-width: 0; }
 .plan-wrap { display: grid; gap: 12px; }
 .plan { width: 100%; aspect-ratio: 4 / 3; background: #070a10; border: 1px solid var(--line); display: block; }
 .plan .here { animation: pulse 1.4s infinite; }
@@ -178,7 +179,7 @@ h1, h2, h3, .stats b { font-variant-numeric: lining-nums; }
 .x { background: none; border: 1px solid var(--line2); color: var(--muted); width: 28px; height: 28px; cursor: pointer; }
 .x:hover { color: var(--ink); border-color: var(--accent); }
 select.input { appearance: none; }
-@media (max-width: 640px) { .stats b { font-size: 22px; } }
+@media (max-width: 640px) { .stats b { font-size: 22px; white-space: nowrap; } }
 
 /* Wensen */
 .wish { display: grid; gap: 14px; padding-bottom: 8px; border-bottom: 1px solid var(--line); }
@@ -647,3 +648,26 @@ html, body, #root { overflow-x: clip; }
 }
 
 .cal { overflow-x: clip; } @media (max-width: 700px) { .cal th.crew { width: 84px; } .cal .pj { white-space: normal; } }
+
+/* ---- dakvlak kiezen door te tikken ---- */
+.roof-plan .rf { cursor: pointer; transition: opacity .2s; }
+.roof-plan .rf.sel rect:first-child { filter: drop-shadow(0 0 .35px #E6C88E); }
+.face-mode { display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; font-size: 13px; color: var(--muted); padding: 8px 12px; border-left: 3px solid var(--accent); background: rgba(200,165,107,.08); }
+.list.faces > div { cursor: pointer; }
+.list.faces > div.sel { background: rgba(200,165,107,.14); box-shadow: inset 3px 0 0 var(--accent); }
+.fno { display: inline-grid; place-items: center; width: 22px; height: 22px; margin-right: 8px; border: 1px solid var(--accent); color: var(--accent); font: 600 11px var(--mono); border-radius: 50%; }
+.list.faces > div.sel .fno { background: var(--accent); color: var(--accent-ink); }
+
+/* ---- lange titels (adres) nooit breder dan het scherm ---- */
+h1, h2 { overflow-wrap: anywhere; }
+@media (max-width: 600px) { h1 { font-size: clamp(24px, 8vw, 32px) !important; } }
+.route, .main, .shell > div { min-width: 0; }
+/* niets onder de klok: vaste strook achter de statusbalk, laserstatus eronder */
+body::before { content: ''; position: fixed; top: 0; left: 0; right: 0; height: env(safe-area-inset-top); background: var(--bg); z-index: 100; }
+.mobile-status { top: env(safe-area-inset-top) !important; }
+
+/* nooit breder dan het scherm (meten) */
+.werf-panel { grid-template-columns: minmax(0, 1fr); }
+.werf-panel > *, .mtile, .cov-grid button, .slope-quick button { min-width: 0; }
+.mtiles, .cov-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.slope input[type=range] { width: 100%; min-width: 0; }
