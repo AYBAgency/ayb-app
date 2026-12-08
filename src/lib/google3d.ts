@@ -97,7 +97,7 @@ export function googleView(opts: {
       const d = diffs[diffs.length >> 1];
       if (Math.abs(d) > 0.03) turn.position.y -= d;
     }
-    if (relief < 2.5) { if (tries >= 4) fail('enkel een vlakke luchtfoto (geen 3D-opname)'); return; }
+    if (relief < 2.5) { if (tries >= 2) fail('enkel een vlakke luchtfoto (geen 3D-opname)'); return; }
     if (!ready) { ready = true; opts.onReady?.(); }
   };
   tiles.addEventListener('tiles-load-end', align as never);
