@@ -28,6 +28,9 @@ const H = { 'content-type': 'application/json', 'access-control-allow-origin': '
 const json = (data: unknown, status = 200) => new Response(JSON.stringify(data), { status, headers: H });
 const fail = (msg: string, status = 400) => json({ error: msg }, status);
 
+/** Kaartdiensten die de app via de server mag ophalen (luchtfoto, hoogtes, gebouwen, adressen). */
+const GEO_HOSTS = new Set(['geoservices.wallonie.be', 'geoservices-urbis.irisnet.be']);
+
 /* ---------------- hulpjes ---------------- */
 const b64u = (b: ArrayBuffer | Uint8Array) => btoa(String.fromCharCode(...new Uint8Array(b))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
 const random = (n = 24) => b64u(crypto.getRandomValues(new Uint8Array(n)));
@@ -223,6 +226,17 @@ const page = (title: string, text: string) => new Response(`<!doctype html><meta
 async function api(req: Request, env: Env, url: URL, ctx: ExecutionContext): Promise<Response> {
   const path = url.pathname.replace(/^\/api/, '');
   const body = async <T>() => (req.method === 'GET' ? ({} as T) : ((await req.json().catch(() => ({}))) as T));
+
+  // --- kaartdiensten van Wallonië en Brussel doorgeven (sommige laten de app niet rechtstreeks toe)
+  if (path === '/geo' && req.method === 'GET') {
+    let u: URL;
+    try { u = new URL(url.searchParams.get('u') ?? ''); } catch { return fail('Ongeldig adres.'); }
+    if (u.protocol !== 'https:' || !GEO_HOSTS.has(u.hostname)) return fail('Deze kaartdienst is niet toegelaten.', 403);
+    const r = await fetch(u.toString(), { cf: { cacheTtl: 60 * 60 * 24 * 30, cacheEverything: true } });
+    const h = new Headers({ 'access-control-allow-origin': '*', 'cache-control': 'public, max-age=2592000' });
+    const ct = r.headers.get('content-type'); if (ct) h.set('content-type', ct);
+    return new Response(r.body, { status: r.status, headers: h });
+  }
 
   // --- vakman: account aanmaken en aanmelden
   // stap 1: code mailen (zonder maildienst: geen code nodig)

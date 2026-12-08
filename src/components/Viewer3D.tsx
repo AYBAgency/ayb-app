@@ -156,7 +156,7 @@ export function Viewer3D({ account, customer, height = 460 }: { account: Account
       )}
       {!hasViews && <span className="v3d-hint">{t('Sleep om te draaien · knijp om te zoomen')}</span>}
       {useGoogle && google === 'laden' && <div className="v3d-load soft"><div className="globe-mini" /><span>{t('Echt 3D-beeld van het huis laden…')}</span></div>}
-      {site && <span className="v3d-src">{useGoogle ? (credits || 'Google') : siteSource(customer.country, site.data.example)}</span>}
+      {site && <span className="v3d-src">{useGoogle ? (credits || 'Google') : siteSource(customer.country, site.data.example, customer.postcode)}</span>}
       {real && site === null && <span className="v3d-src">{t('Geen luchtfoto-gegevens voor dit adres: vereenvoudigd model')}</span>}
     </div>
   );
