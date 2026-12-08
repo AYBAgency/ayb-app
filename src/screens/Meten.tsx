@@ -11,7 +11,7 @@ import {
 } from '../lib/survey';
 import { PlanSvg } from '../components/PlanSvg';
 import { MicButton } from '../components/MicButton';
-import { RoofSketchView, useRoofSketch } from '../components/RoofSketch';
+import { RoofSketchView, useRoofSketch, withSpots } from '../components/RoofSketch';
 import { spokenMeters, spokenDegrees, normalizeSpoken, DEG, SAY } from '../lib/speech';
 import { t as tx } from '../lib/ui';
 
@@ -38,15 +38,16 @@ export function Meten() {
           <h1>{customer.address}</h1>
           <span className="muted">{customer.postcode} {customer.city}</span>
         </div>
-        <div className="row" style={{ gap: 8 }}>
-          <Link className="btn small" to={`/klant/${customer.id}`}>{tx('Luchtfoto')}</Link>
-          {customer.survey && (customer.survey.rooms.some((r) => r.walls.length) || customer.survey.roof.length > 0) &&
-            <Link className="btn small primary" to={`/klant/${customer.id}/wensen`}>{tx('Wensen van de klant')}</Link>}
-        </div>
       </div>
       {trade.module === '3d-dak'
         ? <DakMeten survey={survey} save={save} customer={customer} />
         : <PlanMeten survey={survey} save={save} defaultArea={(params.get('waar') as Area) || 'binnen'} customer={customer} />}
+      {/* eerst meten, dan verder: de knoppen staan onderaan */}
+      <div className="page-next">
+        {customer.survey && (customer.survey.rooms.some((r) => r.walls.length) || customer.survey.roof.length > 0) &&
+          <Link className="btn primary big" to={`/klant/${customer.id}/wensen`}>{tx('Wensen van de klant')} →</Link>}
+        <Link className="btn small" to={`/klant/${customer.id}`}>{tx('Luchtfoto')}</Link>
+      </div>
     </>
   );
 }
@@ -318,13 +319,13 @@ function DakMeten({ survey, save, customer }: { survey: Survey; save: (s: Survey
   const add = () => { commit(form); };
   // tikken op de luchtfoto: op een nummer = dat vlak kiezen; elders = het gekozen vlak daar leggen
   const onSpot = ([x, y]: [number, number]) => {
-    const near = survey.roof.filter((f) => f.spot).map((f) => ({ f, d: Math.hypot(f.spot![0] - x, f.spot![1] - y) })).sort((a, b) => a.d - b.d)[0];
+    const near = withSpots(survey.roof, sk?.sketch).filter((f) => f.spot).map((f) => ({ f, d: Math.hypot(f.spot![0] - x, f.spot![1] - y) })).sort((a, b) => a.d - b.d)[0];
     if (near && near.d < 1.6 && near.f.id !== editId) { pick(near.f); return; }
     if (!editId) { setNote(tx('Kies eerst een dakvlak (tik op een nummer of in de lijst), tik dan op de foto waar het ligt.')); return; }
-    save({ ...survey, roof: survey.roof.map((f) => (f.id === editId ? { ...f, spot: [x, y] } : f)) });
+    save({ ...survey, roof: withSpots(survey.roof, sk?.sketch).map((f) => (f.id === editId ? { ...f, spot: [x, y] } : f)) });
     setNote(tx('Nummer {n} staat nu op het huis.', { n: curNo }));
   };
-  const unplaced = survey.roof.findIndex((f) => !f.spot);
+  const unplaced = withSpots(survey.roof, sk?.sketch).findIndex((f) => !f.spot);
   /** Inspreken: "breedte acht meter twintig", "lengte vijf meter", "35 graden", "leien", "toevoegen". Zonder woord vooraan vult het het actieve vak. */
   const voice = (t: string) => {
     setHeard('');
@@ -393,10 +394,12 @@ function DakMeten({ survey, save, customer }: { survey: Survey; save: (s: Survey
         )}
         {survey.roof.length > 0 && sk && (
           <div className="sketch-wrap">
-            <RoofSketchView sketch={sk.sketch} photo={sk.photo} faces={survey.roof} numbers active={editId} onSpot={onSpot} />
+            <RoofSketchView sketch={sk.sketch} photo={sk.photo} faces={withSpots(survey.roof, sk.sketch)} numbers active={editId} onSpot={onSpot} />
             <div className="sketch-bar">
               <span className="muted">{editId
-                ? tx('Tik op de foto waar dakvlak {n} ligt. Zo ziet de klant welk vlak welk is.', { n: curNo })
+                ? (withSpots(survey.roof, sk.sketch).find((f) => f.id === editId)?.spot
+                  ? tx('Nummer {n} staat op het huis. Ligt het verkeerd? Tik op de juiste plek op de foto.', { n: curNo })
+                  : tx('Tik op de foto waar dakvlak {n} ligt. Zo ziet de klant welk vlak welk is.', { n: curNo }))
                 : unplaced >= 0 ? tx('Dakvlak {n} staat nog niet op het huis: kies het en tik op de foto.', { n: unplaced + 1 })
                   : tx('Elk nummer staat op het huis. De klant ziet dezelfde nummers in de offerte.')}</span>
             </div>

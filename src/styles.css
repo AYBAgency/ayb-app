@@ -710,3 +710,7 @@ body::before { content: ''; position: fixed; top: 0; left: 0; right: 0; height: 
 @media (max-width: 600px) { .roof-card-grid { grid-template-columns: minmax(0, 1fr); } }
 @media print { .roof-card-grid { grid-template-columns: 1.2fr 1fr; } }
 .plan.roof-plan { aspect-ratio: auto; max-height: 60vh; }
+.page-next { display: grid; gap: 10px; margin-top: 22px; justify-items: stretch; }
+.page-next .btn.big { min-height: 56px; font-size: 15px; justify-content: center; }
+.page-next .btn.small { justify-self: start; }
+@media (min-width: 900px) { .page-next { grid-auto-flow: column; justify-content: end; align-items: center; } .page-next .btn.big { min-width: 320px; } }
