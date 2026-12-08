@@ -34,6 +34,20 @@ Nog na te kijken met een proefaccount per programma: exacte veldnamen van Teamle
 het e-mailadres bij Billit (`Transporttype: SMTP`), en of Moneybird `prices_are_incl_tax` bij het aanmaken aanvaardt.
 Volgende kandidaten: Exact Online (BE en NL), Robaws (bouw, BE), WeFact (NL), Octopus en Yuki (via de boekhouder).
 
+## Ambassadeurs (`src/ambassadeurs.ts`)
+
+Volgt de ambassadeursovereenkomst. Beheer > Ambassadeurs (alleen de oprichter): ambassadeur toevoegen (krijgt een code, bv. `JANP27`),
+klanten per ambassadeur, maandafrekening en uitbetalingen.
+
+- Website: `GET /api/ref/<CODE>` zegt of een code geldig is. Geef de onthouden `?ref=CODE` (90 dagen) mee bij `POST /api/register`
+  als `ref` (en `refVia: 'link' | 'code'`). Achteraf kan een vakman die nog niets betaalde `POST /api/ref { code }` doen.
+- Koppeling: laatste code telt zolang er niets betaald is; na de eerste betaling ligt ze vast. Eigen aanbreng (zelfde e-mail) telt niet.
+- Commissie: 30% van wat de klant betaalt (excl. btw, na korting) in de eerste 24 maanden na zijn eerste betaling, daarna 10% zolang hij betaalt
+  (instelbaar in `REGELS`). Geen commissie op hardware of eenmalige diensten. Klant langer dan 12 maanden weg: koppeling vervalt.
+- Betalingen boeken: de Mollie-webhook van de website roept `recordPayment(env, { id: <mollie-id>, company, soort: 'abonnement', netto: <cent excl. btw>, betaaldOp, tot })`
+  aan (dezelfde id twee keer telt één keer) en bij een terugbetaling `recordRefund(env, id, <cent>)`. Tot dan kan de oprichter een betaling met de hand boeken.
+- Afrekening per maand: onder €50 schuift door, in december wordt alles uitbetaald.
+
 ## Online zetten
 
 Gebeurt vanzelf op GitHub bij elke nieuwe versie op `main` (`server/api/deploy.sh`), zodra deze GitHub-secrets bestaan:
