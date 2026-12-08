@@ -1,4 +1,4 @@
-import type { DeviceAdapter, DeviceKind, Measurement } from './types';
+import type { DeviceAdapter, DeviceKind, Measurement, ScanResult } from './types';
 import { connectDirect, currentSession, disconnectDirect } from './detect';
 import { t } from '../lib/ui';
 
@@ -112,6 +112,33 @@ function bleLaser(id: string, brand: string, model: string, accuracy: string, ex
   };
 }
 
+/**
+ * Elke 3D-scanner die een standaard bestand maakt (E57, PLY, LAS, OBJ). De app leest het bestand
+ * op de tablet zelf en haalt er hoogte en muren uit (zie scan/room.ts). Niets gaat naar een server.
+ */
+function scanner(id: string, brand: string, model: string, accuracy: string, explain: string, tested: string): DeviceAdapter {
+  return {
+    id, kind: 'scan', brand, model, accuracy,
+    connection: t('Bestand (E57, PLY, LAS of OBJ)'),
+    status: 'beschikbaar',
+    explain,
+    tested,
+    async connect() {},
+    async disconnect() {},
+    async importScan(file?: File) {
+      if (!file) throw new Error(t('Kies een scanbestand.'));
+      return importScanFile(file, id);
+    },
+  };
+}
+
+/** Leest een scanbestand en maakt er een ruimte van. */
+export async function importScanFile(file: File, source = 'scan-file'): Promise<ScanResult> {
+  const [{ readPointCloud }, { roomFromCloud }] = await Promise.all([import('./scan/pointcloud'), import('./scan/room')]);
+  const pc = readPointCloud(await file.arrayBuffer(), file.name);
+  return { points: pc.total, file: file.name, source, room: roomFromCloud(pc) };
+}
+
 const AUTO = t('Rechtstreeks via Bluetooth. Zet de laser aan en elke meting komt vanzelf in de app. De app herkent het formaat zelf, of leert het met één controlemeting.');
 
 function planned(
@@ -145,12 +172,14 @@ export const DEVICES: DeviceAdapter[] = [
   bleLaser('dewalt', t('DeWalt'), t('DW03050, DW03101, DW03201, DW0330S'), t('± 1,5 mm'), AUTO, t('Nog niet getest op een echt toestel')),
   bleLaser('andere-merken', t('Andere merken'), t('Laserliner, Huepar, UNI-T, Sndway, Einhell, Würth, Makita, Milwaukee, Parkside, Geo-Fennel, Sola, …'), t('zoals uw laser'), AUTO,
     t('Werkt als de laser zijn maat via Bluetooth verstuurt; anders toetsenbordmodus of zelf ingeven')),
-  planned('owl-scan', 'scan', '3DMakerPro', t('Owl'), t('± 5 mm op 10 m'), t('Bestand (E57 of PLY)'),
-    t('Scan de volledige ruimte in één keer en laad het bestand in de app.')),
-  planned('scan-file', 'scan', t('AYB'), t('Scanbestand van elke scanner'), t('afhankelijk van scanner'), t('Bestand (E57, PLY of LAS)'),
-    t('Werkt met de meeste 3D-scanners die een standaard bestand maken.')),
-  planned('dji-drone', 'drone', t('DJI'), t('Mini-reeks (onder 250 g)'), t('± 2 tot 5 cm'), t('Wifi / afstandsbediening'),
-    t('Vliegt automatisch over het dak. Samen met online 3D-data wordt het dak opgebouwd.')),
+  scanner('owl-scan', '3DMakerPro', t('Owl'), t('± 5 mm op 10 m'),
+    t('Scan de ruimte met de Owl, exporteer in RayStudio als E57 of PLY en laad het bestand in bij Meten. De app vindt zelf de hoogte en de muren.'),
+    t('Getest met gesimuleerde scans (E57, PLY); nog niet met een echte Owl')),
+  scanner('scan-file', t('AYB'), t('Scanbestand van elke scanner'), t('afhankelijk van scanner'),
+    t('Werkt met elke 3D-scanner of scan-app die E57, PLY, LAS of OBJ maakt (Leica BLK, Faro, Matterport, Polycam, iPhone-lidar, …). De app vindt zelf de hoogte en de muren.'),
+    t('Getest met gesimuleerde scans; nog niet met echte toestellen')),
+  planned('dji-drone', 'drone', t('DJI'), t('Mini 3, Mini 3 Pro, Mini 4 Pro'), t('± 2 tot 5 cm'), t('Wifi / afstandsbediening'),
+    t('Vliegt automatisch over het dak. Kan enkel met drones die DJI openstelt voor andere apps: Mini 3, Mini 3 Pro en Mini 4 Pro (met de RC-N2 zonder scherm). Mini 5 Pro, Air 3 en de gewone Mavic nog niet.')),
 ];
 
 export const deviceById = (id: string | undefined) => DEVICES.find((d) => d.id === id);
