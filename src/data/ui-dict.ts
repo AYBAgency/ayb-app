@@ -2,6 +2,13 @@
 // Gemaakt door AYB; laat ze nakijken door een vertaler voor de lancering.
 // Sleutel = de Nederlandse tekst zoals ze in de code staat; {naam} wordt ingevuld.
 export const UI: Record<string, [string, string]> = {
+  'Nog geen account? Vraag uw toegang aan bij AYB.': ['Pas encore de compte ? Demandez votre accès auprès d\'AYB.', 'No account yet? Request your access from AYB.'],
+  'Account verwijderen': ['Supprimer le compte', 'Delete account'],
+  'Uw account, uw klanten, offertes, planning en ploegen worden definitief gewist. Dit kan niet ongedaan gemaakt worden. Facturen in uw eigen facturatieprogramma blijven daar bewaard.': ['Votre compte, vos clients, devis, planning et équipes seront définitivement effacés. Cette action est irréversible. Les factures dans votre propre logiciel de facturation y restent conservées.', 'Your account, customers, quotes, planning and crews will be permanently erased. This cannot be undone. Invoices in your own invoicing software stay there.'],
+  'Ik begrijp dat alles definitief gewist wordt.': ['Je comprends que tout sera définitivement effacé.', 'I understand that everything will be permanently erased.'],
+  'Definitief verwijderen': ['Supprimer définitivement', 'Delete permanently'],
+  'Privacybeleid': ['Politique de confidentialité', 'Privacy policy'],
+  'Hulp en contact': ['Aide et contact', 'Help and contact'],
   '  (art. {articleCode})': [' (art. {articleCode})', ' (item {articleCode})'],
   ' (laagste)': [' (le moins cher)', ' (cheapest)'],
   ' (laatste muur {v} m berekend)': [' (dernier mur de {v} m calculé)', ' (last wall {v} m calculated)'],
@@ -162,7 +169,6 @@ export const UI: Record<string, [string, string]> = {
   'Deze tekst staat op elke offerte, zodat de klant weet wie u bent en wat u doet.': ['Ce texte figure sur chaque devis, pour que le client sache qui vous êtes et ce que vous faites.', 'This text appears on every quote, so the customer knows who you are and what you do.'],
   'Deze week bellen': ['À appeler cette semaine', 'Call this week'],
   'Die maat zat niet in wat de laser stuurde. Staat de laser op meter, en hebt u net gemeten? Probeer opnieuw, of gebruik de toetsenbordmodus.': ['Cette mesure ne figurait pas dans ce que le laser a envoyé. Le laser est-il réglé en mètres, et venez-vous de mesurer ? Réessayez, ou utilisez le mode clavier.', 'That measurement wasn\'t in what the laser sent. Is the laser set to metres, and did you just measure? Try again, or use keyboard mode.'],
-  'Dit account heeft nog geen gegevens. Kies "Account aanmaken" om te beginnen.': ['Ce compte n\'a pas encore de données. Choisissez « Créer un compte » pour commencer.', 'This account has no data yet. Choose "Create account" to start.'],
   'Dit account heeft nog geen gegevens. Maak eerst een account op uw andere toestel, of begin hier opnieuw.': ['Ce compte n\'a pas encore de données. Créez d\'abord un compte sur votre autre appareil, ou recommencez ici.', 'This account has no data yet. Create an account on your other device first, or start again here.'],
   'Dit bestand kon niet gelezen worden.': ['Ce fichier n\'a pas pu être lu.', 'This file could not be read.'],
   'Dit is de demo: vul eender welk e-mailadres en wachtwoord in.': ['Ceci est la démo : saisissez n\'importe quelle adresse e-mail et n\'importe quel mot de passe.', 'This is the demo: enter any email address and password.'],

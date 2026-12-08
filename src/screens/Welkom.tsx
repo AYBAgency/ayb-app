@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { Capacitor } from '@capacitor/core';
 import { useStore, type Account, type Customer } from '../store';
 import { call, cloudOn, owner, ApiError } from '../sync/cloud';
 import { Onboarding } from './Onboarding';
@@ -9,15 +10,17 @@ import { t } from '../lib/ui';
 import { bioInfo, bioLogin, bioSaved, offerBiometric } from '../lib/biometric';
 
 const DEMO = !!import.meta.env.VITE_DEMO;
+/** Apple-regel 3.1.1: in de iPhone/iPad-app geen account met proefperiode aanmaken (betalen gebeurt op getayb.io). Alleen inloggen. */
+const SIGNUP_IN_APP = Capacitor.getPlatform() !== 'ios';
 
 /** Eerste scherm na de openingsanimatie: aanmelden, of een account aanmaken (de opstart), of als ploeg. */
 export function Welkom({ onCrew }: { onCrew: () => void }) {
   // na het kiezen van een taal bij "Account aanmaken" laadt de app opnieuw: dan daar verder
-  const [mode, setMode] = useState<'login' | 'nieuw' | 'ploeg'>(() => {
-    try { const m = sessionStorage.getItem('ayb-welkom'); sessionStorage.removeItem('ayb-welkom'); return m === 'nieuw' ? 'nieuw' : 'login'; } catch { return 'login'; }
-  });
+  const [back] = useState(() => { try { const m = sessionStorage.getItem('ayb-welkom') ?? ''; sessionStorage.removeItem('ayb-welkom'); return m; } catch { return ''; } });
+  const [mode, setMode] = useState<'login' | 'nieuw' | 'afmaken' | 'ploeg'>(() =>
+    back === 'nieuw' && SIGNUP_IN_APP ? 'nieuw' : back.startsWith('afmaken:') && owner.get() ? 'afmaken' : 'login');
   const replace = useStore((s) => s.replace);
-  const [email, setEmail] = useState('');
+  const [email, setEmail] = useState(() => (back.startsWith('afmaken:') ? back.slice(8) : ''));
   const [pass, setPass] = useState('');
   const [err, setErr] = useState('');
   const [busy, setBusy] = useState(false);
@@ -46,14 +49,16 @@ export function Welkom({ onCrew }: { onCrew: () => void }) {
     try {
       const r = await call<{ token: string; code: string }>('/login', { body: { email: em, password: pw } });
       const st = await call<{ rev?: number; seen?: number; account?: Account; customers?: Customer[] }>('/state', { token: r.token });
-      if (!st.account) { setErr(t('Dit account heeft nog geen gegevens. Kies "Account aanmaken" om te beginnen.')); setBusy(false); return; }
       owner.set({ token: r.token, code: r.code, email: em.trim().toLowerCase(), rev: st.rev ?? 0, seen: st.seen ?? 0 });
       if (!viaBio) await offerBiometric(em.trim().toLowerCase(), pw);
+      // account zonder gegevens (bv. aangemaakt op de website): meteen het bedrijf invullen
+      if (!st.account) { setEmail(em.trim().toLowerCase()); setBusy(false); setMode('afmaken'); return; }
       replace(st.account, st.customers ?? []);
     } catch (e) { setErr(viaBio && (e as ApiError).status === 401 ? t('Uw wachtwoord is gewijzigd. Log één keer in met uw wachtwoord.') : (e as ApiError).message); setBusy(false); }
   };
 
   if (mode === 'nieuw') return <Onboarding onBack={() => setMode('login')} />;
+  if (mode === 'afmaken') return <Onboarding signedIn={email} onBack={() => { owner.set(null); setMode('login'); }} />;
   if (mode === 'ploeg') return <CrewLogin onDone={onCrew} onBack={() => setMode('login')} />;
 
   return (
@@ -83,7 +88,9 @@ export function Welkom({ onCrew }: { onCrew: () => void }) {
         {bio && <button className="btn" disabled={busy} onClick={() => withBio(bio)}>{t('Inloggen met {b}', { b: bio })}</button>}
 
         <div className="welkom-or"><span>{t('Nieuw bij AYB?')}</span></div>
-        <button className="btn" onClick={() => setMode('nieuw')}>{t('Account aanmaken')}</button>
+        {SIGNUP_IN_APP
+          ? <button className="btn" onClick={() => setMode('nieuw')}>{t('Account aanmaken')}</button>
+          : <p className="muted" style={{ margin: 0, fontSize: 14, textAlign: 'center' }}>{t('Nog geen account? Vraag uw toegang aan bij AYB.')}</p>}
 
         <div className="welkom-extra">
           {cloudOn && <button className="linkbtn" onClick={() => setMode('ploeg')}>{t('Ik werk in een ploeg')}</button>}
