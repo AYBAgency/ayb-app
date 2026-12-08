@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { Navigate } from 'react-router-dom';
 import { tradeById, type TradeId } from '../data/trades';
 import { call, owner, type ApiError } from '../sync/cloud';
+import { BeheerAmbassadeurs } from './BeheerAmbassadeurs';
 
 interface Row { email: string; name: string; company: string; phone: string; trade: string; country: string; code: string; created: number; seen?: number; crews: number; customers: number; demo?: boolean }
 interface Req { id: number; naam: string; email: string; telefoon: string; bedrijf?: string; vak?: string; land?: string; bericht?: string; ref?: string; bron?: string; status: 'nieuw' | 'goedgekeurd' | 'afgewezen'; created: number; decided?: number }
@@ -113,6 +114,7 @@ export function Beheer() {
             {done.map((r) => <div key={r.id}><span>{r.naam} <span className="muted">· {r.email} · {r.telefoon}</span></span><span className="muted">{r.status} {day(r.decided)}</span></div>)}
           </div>
         )}
+        <BeheerAmbassadeurs token={s.token} />
         <div className="lbl" style={{ margin: '10px 0 0' }}>Accounts</div>
       </>}
       {rows && <div className="row" style={{ gap: 10, flexWrap: 'wrap' }}>

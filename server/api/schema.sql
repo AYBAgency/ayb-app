@@ -15,3 +15,14 @@ CREATE TABLE IF NOT EXISTS book_refs (company TEXT NOT NULL, provider TEXT NOT N
 DROP TABLE IF EXISTS outbox;
 -- Demo-aanvragen van de website; de oprichter keurt goed in Beheer. company = het demo-account dat daarvoor gemaakt werd.
 CREATE TABLE IF NOT EXISTS demo_requests (id INTEGER PRIMARY KEY AUTOINCREMENT, naam TEXT NOT NULL, email TEXT NOT NULL, telefoon TEXT NOT NULL, bedrijf TEXT, vak TEXT, land TEXT, bericht TEXT, ref TEXT, bron TEXT, status TEXT NOT NULL, created INTEGER NOT NULL, decided INTEGER, company TEXT);
+-- Ambassadeursprogramma (src/ambassadeurs.ts). Bedragen in eurocent, excl. btw.
+CREATE TABLE IF NOT EXISTS ambassadors (id TEXT PRIMARY KEY, code TEXT UNIQUE NOT NULL, naam TEXT NOT NULL, bedrijf TEXT, email TEXT NOT NULL, kbo TEXT, btw INTEGER NOT NULL DEFAULT 1, iban TEXT, status TEXT NOT NULL, created INTEGER NOT NULL, ended INTEGER);
+-- Welk bedrijf via welke ambassadeur kwam. first_paid ligt vast na de eerste betaling; paid_until = einde van de laatst betaalde periode.
+CREATE TABLE IF NOT EXISTS referrals (company TEXT PRIMARY KEY, ambassador TEXT NOT NULL, via TEXT NOT NULL, at INTEGER NOT NULL, first_paid INTEGER, paid_until INTEGER);
+CREATE INDEX IF NOT EXISTS referrals_ambassador ON referrals (ambassador);
+-- Ontvangen betalingen van vakmannen (later van Mollie). kind = abonnement | andere.
+CREATE TABLE IF NOT EXISTS payments (id TEXT PRIMARY KEY, company TEXT NOT NULL, kind TEXT NOT NULL, net INTEGER NOT NULL, paid_at INTEGER NOT NULL, until INTEGER, refunded INTEGER NOT NULL DEFAULT 0);
+CREATE INDEX IF NOT EXISTS payments_company ON payments (company);
+CREATE TABLE IF NOT EXISTS commissions (id INTEGER PRIMARY KEY AUTOINCREMENT, ambassador TEXT NOT NULL, company TEXT NOT NULL, payment TEXT NOT NULL, maand TEXT NOT NULL, basis INTEGER NOT NULL, rate REAL NOT NULL, cents INTEGER NOT NULL, note TEXT, created INTEGER NOT NULL);
+CREATE INDEX IF NOT EXISTS commissions_ambassador ON commissions (ambassador, maand);
+CREATE TABLE IF NOT EXISTS payouts (ambassador TEXT NOT NULL, maand TEXT NOT NULL, cents INTEGER NOT NULL, at INTEGER NOT NULL, PRIMARY KEY (ambassador, maand));

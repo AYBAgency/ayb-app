@@ -3,6 +3,7 @@ import type { Account, Customer } from '../../../src/store';
 import { applyEvent, crewCustomer, publicAccount, publicCustomer, type Ev } from '../../../src/sync/events';
 import { demoAccount, demoCustomers } from '../../../src/lib/demo';
 import { BooksError, mock, PROVIDERS, providerById, withEnv, type BooksEnv, type Conn } from './books';
+import { codeOk, koppel, maakCode, maandAfrekening, maandVan, normCode, recordPayment, recordRefund, type Ambassadeur, type Soort, type Status } from './ambassadeurs';
 
 /**
  * AYB-server (Cloudflare Worker, gratis plan):
@@ -255,14 +256,15 @@ async function api(req: Request, env: Env, url: URL, ctx: ExecutionContext): Pro
     return json({ ok: true });
   }
   if (path === '/register' && req.method === 'POST') {
-    const b = await body<{ email: string; password: string; name?: string }>();
+    const b = await body<{ email: string; password: string; name?: string; ref?: string; refVia?: 'code' | 'link' }>();
     const email = (b.email ?? '').trim().toLowerCase();
     if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email) || (b.password ?? '').length < 8) return fail('Geef een geldig e-mailadres en een wachtwoord van minstens 8 tekens.');
     if (env.RESEND_API_KEY && !(await env.STATE.get<Pending>(await vkey(email), 'json'))?.ok) return fail('Bevestig eerst uw e-mailadres met de code uit de mail.', 403);
     const u = await createUser(env, email, b.password, b.name ?? '');
     if (!u) return fail('Er bestaat al een account met dit e-mailadres. Meld u aan.', 409);
     await env.STATE.delete(await vkey(email));
-    return json({ token: await session(env, u.company, 'owner'), code: u.code });
+    const ref = b.ref ? await koppel(env, u.company, b.ref, b.refVia === 'code' ? 'code' : 'link', email) : false;
+    return json({ token: await session(env, u.company, 'owner'), code: u.code, ref });
   }
   if (path === '/login' && req.method === 'POST') {
     const b = await body<{ email: string; password: string }>();
@@ -271,6 +273,13 @@ async function api(req: Request, env: Env, url: URL, ctx: ExecutionContext): Pro
     const u = await env.DB.prepare('SELECT u.company, u.pass, u.salt, c.code FROM users u JOIN companies c ON c.id = u.company WHERE u.email = ?').bind(email).first<{ company: string; pass: string; salt: string; code: string }>();
     if (!u || (await hashPass(b.password ?? '', u.salt)) !== u.pass) { await attempt(env, `u:${email}`); return fail('E-mailadres of wachtwoord klopt niet.', 401); }
     return json({ token: await session(env, u.company, 'owner'), code: u.code });
+  }
+
+  // --- website: bestaat deze ambassadeurscode? (toont niets over de ambassadeur zelf)
+  if (path.startsWith('/ref/') && req.method === 'GET') {
+    const c = normCode(decodeURIComponent(path.slice(5)));
+    const a = codeOk(c) ? await env.DB.prepare("SELECT 1 FROM ambassadors WHERE code = ? AND status = 'actief'").bind(c).first() : null;
+    return json({ ok: !!a, code: c }, a ? 200 : 404);
   }
 
   // --- website: een demo aanvragen (de oprichter keurt goed in Beheer)
@@ -469,6 +478,14 @@ async function api(req: Request, env: Env, url: URL, ctx: ExecutionContext): Pro
     return json({ ok: true });
   }
 
+  // --- vakman: ambassadeurscode achteraf ingeven (alleen zolang er nog niets betaald is)
+  if (path === '/ref' && req.method === 'POST' && me.role === 'owner') {
+    const b = await body<{ code: string; via?: 'code' | 'link' }>();
+    const u = await env.DB.prepare('SELECT email FROM users WHERE company = ?').bind(me.company).first<{ email: string }>();
+    if (!(await koppel(env, me.company, b.code, b.via === 'link' ? 'link' : 'code', u?.email))) return fail('Deze code is niet (meer) geldig, of uw abonnement liep al.');
+    return json({ ok: true });
+  }
+
   // --- abonnement van de vakman (betalen gebeurt op de website; facturen komen later van daar)
   if (path === '/abonnement' && req.method === 'GET') {
     const c = await env.DB.prepare('SELECT created FROM companies WHERE id = ?').bind(me.company).first<{ created: number }>();
@@ -522,6 +539,60 @@ async function api(req: Request, env: Env, url: URL, ctx: ExecutionContext): Pro
       if (!u) return fail('Er bestaat al een account met dit e-mailadres.', 409);
       await env.DB.prepare("INSERT INTO demo_requests (naam, email, telefoon, bron, status, created, decided, company) VALUES (?, ?, '', 'beheer', 'goedgekeurd', ?, ?, ?)").bind(naam, email, Date.now(), Date.now(), u.company).run();
       return json({ email, password: u.password });
+    }
+    // ambassadeurs (zie src/ambassadeurs.ts)
+    if (path === '/admin/ambassadeurs' && req.method === 'GET') {
+      const { results } = await env.DB.prepare(`SELECT a.*,
+          (SELECT COUNT(*) FROM referrals r WHERE r.ambassador = a.id) AS klanten,
+          (SELECT COUNT(*) FROM referrals r WHERE r.ambassador = a.id AND r.first_paid IS NOT NULL) AS betalend,
+          (SELECT COALESCE(SUM(cents), 0) FROM commissions m WHERE m.ambassador = a.id) - (SELECT COALESCE(SUM(cents), 0) FROM payouts p WHERE p.ambassador = a.id) AS saldo
+        FROM ambassadors a ORDER BY a.created DESC`).all();
+      return json({ ambassadeurs: results });
+    }
+    if (path === '/admin/ambassadeurs' && req.method === 'POST') {
+      const b = await body<Partial<Ambassadeur>>();
+      const naam = clip(b.naam, 120), email = clip(b.email, 160).toLowerCase();
+      if (!naam || !emailOk(email)) return fail('Geef minstens een naam en een geldig e-mailadres.');
+      let c = normCode(b.code) || maakCode(naam);
+      if (!codeOk(c)) return fail('Een code bestaat uit 3 tot 16 letters of cijfers.');
+      if (b.code && (await env.DB.prepare('SELECT 1 FROM ambassadors WHERE code = ?').bind(c).first())) return fail('Deze code is al in gebruik.', 409);
+      while (await env.DB.prepare('SELECT 1 FROM ambassadors WHERE code = ?').bind(c).first()) c = maakCode(naam);
+      const id = crypto.randomUUID();
+      await env.DB.prepare("INSERT INTO ambassadors (id, code, naam, bedrijf, email, kbo, btw, iban, status, created) VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'actief', ?)")
+        .bind(id, c, naam, clip(b.bedrijf, 120) || null, email, clip(b.kbo, 40) || null, b.btw === 0 ? 0 : 1, clip(b.iban, 40).replace(/\s+/g, '').toUpperCase() || null, Date.now()).run();
+      return json({ id, code: c }, 201);
+    }
+    if (path === '/admin/ambassadeurs/status' && req.method === 'POST') {
+      const b = await body<{ id: string; status: Status }>();
+      if (!['actief', 'gestopt', 'beeindigd'].includes(b.status)) return fail('Onbekende status.');
+      await env.DB.prepare('UPDATE ambassadors SET status = ?, ended = ? WHERE id = ?').bind(b.status, b.status === 'actief' ? null : Date.now(), b.id).run();
+      return json({ ok: true });
+    }
+    if (path === '/admin/ambassadeurs/afrekening' && req.method === 'GET') {
+      const maand = /^\d{4}-\d{2}$/.test(url.searchParams.get('maand') ?? '') ? url.searchParams.get('maand')! : maandVan(Date.now());
+      return json({ maand, rijen: await maandAfrekening(env, maand) });
+    }
+    if (path === '/admin/ambassadeurs/uitbetaald' && req.method === 'POST') {
+      const b = await body<{ ambassadeur: string; maand: string; bedrag: number }>();
+      if (!/^\d{4}-\d{2}$/.test(b.maand ?? '') || !(b.bedrag > 0)) return fail('Geef een maand en een bedrag.');
+      await env.DB.prepare('INSERT OR REPLACE INTO payouts (ambassador, maand, cents, at) VALUES (?, ?, ?, ?)').bind(b.ambassadeur, b.maand, Math.round(b.bedrag), Date.now()).run();
+      return json({ ok: true });
+    }
+    // betaling met de hand boeken (bv. overschrijving), zolang Mollie nog niet gekoppeld is
+    if (path === '/admin/betaling' && req.method === 'POST') {
+      const b = await body<{ bedrijfscode: string; bedrag: number; soort?: Soort; maanden?: number; id?: string; op?: number }>();
+      const comp = await env.DB.prepare('SELECT id FROM companies WHERE code = ?').bind(normCode(b.bedrijfscode)).first<{ id: string }>();
+      if (!comp) return fail('Geen bedrijf met deze bedrijfscode.', 404);
+      if (!(b.bedrag > 0)) return fail('Geef het ontvangen bedrag excl. btw.');
+      const op = b.op ?? Date.now(), d = new Date(op);
+      d.setUTCMonth(d.getUTCMonth() + (b.maanden ?? 1));
+      const id = clip(b.id, 80) || `hand-${crypto.randomUUID()}`;
+      const c = await recordPayment(env, { id, company: comp.id, soort: b.soort === 'andere' ? 'andere' : 'abonnement', netto: Math.round(b.bedrag), betaaldOp: op, tot: d.getTime() });
+      return json({ id, commissie: c });
+    }
+    if (path === '/admin/betaling/terug' && req.method === 'POST') {
+      const b = await body<{ id: string; bedrag: number }>();
+      return json({ commissie: await recordRefund(env, clip(b.id, 80), Math.round(b.bedrag ?? 0)) });
     }
     if (path === '/admin/reset' && req.method === 'POST') {
       const b = await body<{ email: string }>();
