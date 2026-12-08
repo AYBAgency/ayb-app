@@ -68,8 +68,8 @@ export function Welkom({ onCrew }: { onCrew: () => void }) {
 
         <div className="welkom-extra">
           {cloudOn && <button className="linkbtn" onClick={() => setMode('ploeg')}>{t('Ik werk in een ploeg')}</button>}
-          {/* demo: voorbeeldklanten alleen op dit toestel, er gaat niets naar de server (er is geen login) */}
-          <button className="linkbtn" onClick={() => { owner.set(null); replace(demoAccount(), demoCustomers()); }}>{t('Demo bekijken met voorbeeldklanten')}</button>
+          {/* alleen in de demo-versie; in de echte app krijgt men een demo-account na goedkeuring in Beheer */}
+          {DEMO && <button className="linkbtn" onClick={() => { owner.set(null); replace(demoAccount(), demoCustomers()); }}>{t('Demo bekijken met voorbeeldklanten')}</button>}
           <button className="linkbtn" onClick={() => dispatchEvent(new Event('ayb-intro'))}>{t('Animatie opnieuw')}</button>
         </div>
       </section>
