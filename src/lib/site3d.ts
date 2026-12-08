@@ -464,6 +464,9 @@ export interface SiteModel {
   apply: (c: Customer, nieuw: boolean) => void;
   /** Lucht en weerspiegelingen maken met deze renderer (eenmalig). */
   setup: (r: THREE.WebGLRenderer) => void;
+  /** Enkel het nieuwe dak van de klant tonen (op het echte 3D-beeld van Google). Het huidige dak blijft
+   * onzichtbaar bestaan om de hoogte af te stemmen. Geeft het huidige en het nieuwe dak terug. */
+  onlyRoof: () => { now: THREE.Mesh | null; nieuw: THREE.Mesh | null };
 }
 
 export function buildSite(account: Account, ps: PreparedSite): SiteModel {
@@ -897,6 +900,14 @@ export function buildSite(account: Account, ps: PreparedSite): SiteModel {
   let newMat = roofMaterial('pan', photo, '#9b3d26');
   const newMesh = add(tNew, newMat);
   let lastKind = '';
+  let roofOnly = false;
+  const onlyRoof = () => {
+    roofOnly = true;
+    scene.traverse((o) => { if ((o instanceof THREE.Mesh || o instanceof THREE.Line || o instanceof THREE.Points || o instanceof THREE.InstancedMesh) && o !== newMesh) o.visible = false; });
+    // het nieuwe dak een tikje hoger, zodat het echte dak er niet door piept
+    if (newMesh) { newMesh.position.y = 0.22; newMesh.castShadow = false; }
+    return { now: nowMesh, nieuw: newMesh };
+  };
 
   const apply = (c: Customer, nieuw: boolean) => {
     const pick = (group: string) => CATALOG[account.trade].find((x) => x.id === group)?.options.find((o) => o.id === c.wishes?.[group]);
@@ -908,7 +919,7 @@ export function buildSite(account: Account, ps: PreparedSite): SiteModel {
       newMat.color.set(cov.swatch);
     }
     if (newMesh) newMesh.visible = showNew;
-    if (nowMesh) nowMesh.visible = !showNew;
+    if (nowMesh) nowMesh.visible = !showNew && !roofOnly;
     // bestaande goten in zink; een nieuwe keuze toont meteen de nieuwe kleur
     gutterMat.color.set(goot?.swatch ?? '#8d949b'); gutterMat.metalness = goot?.id === 'pvc' ? 0.1 : 0.7;
     tFrameMat.color.set(kleur?.swatch ?? '#efeee9');
@@ -924,5 +935,5 @@ export function buildSite(account: Account, ps: PreparedSite): SiteModel {
     hemi.intensity = SKY.hemi; sun.intensity = SKY.sunI;
   };
 
-  return { scene, target, view: view ?? new THREE.Vector3(25, 30, 35), size, found: data.target >= 0, apply, setup };
+  return { scene, target, view: view ?? new THREE.Vector3(25, 30, 35), size, found: data.target >= 0, apply, setup, onlyRoof };
 }
