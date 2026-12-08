@@ -6,7 +6,7 @@ const fs = require('fs');
   const [url = 'http://localhost:5199/', out = 'g3d'] = process.argv.slice(2);
   fs.mkdirSync(out, { recursive: true });
   const b = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
-  const c = await b.newContext({ viewport: { width: 430, height: 932 }, deviceScaleFactor: 1, locale: 'nl-BE', isMobile: true, hasTouch: true });
+  const c = await b.newContext({ viewport: { width: 430, height: 932 }, deviceScaleFactor: 2, locale: 'nl-BE', isMobile: true, hasTouch: true });
   const p = await c.newPage();
   const log = [];
   p.on('console', (m) => log.push(`${m.type()}: ${m.text()}`));
@@ -16,11 +16,12 @@ const fs = require('fs');
   await p.goto(url); await p.waitForTimeout(7000);
   await p.click('text=Demo bekijken met voorbeeldklanten'); await p.waitForTimeout(1500);
   // echte klant toevoegen (adres in Tongeren)
+  const [street, pc, city, country] = (process.env.ADRES || 'Montgomerylaan 6|3700|Tongeren|BE').split('|');
   const id = 'g3dtest';
-  await p.evaluate((id) => {
+  await p.evaluate(([id, street, pc, city, country]) => {
     const st = window.__ayb.getState();
-    window.__ayb.setState({ customers: [{ id, name: 'Test Google 3D', address: 'Montgomerylaan 6', postcode: '3700', city: 'Tongeren', country: 'BE', status: 'concept', createdAt: Date.now() }, ...st.customers.filter((x) => x.id !== id)] });
-  }, id);
+    window.__ayb.setState({ customers: [{ id, name: 'Test Google 3D', address: street, postcode: pc, city, country, status: 'concept', createdAt: Date.now() }, ...st.customers.filter((x) => x.id !== id)] });
+  }, [id, street, pc, city, country]);
   await p.evaluate((id) => { location.hash = `/klant/${id}`; }, id);
   await p.waitForTimeout(9000);
   await p.screenshot({ path: `${out}/0-werf.png` });
@@ -28,7 +29,7 @@ const fs = require('fs');
   await p.waitForTimeout(25000);
   await p.screenshot({ path: `${out}/0-meten.png`, fullPage: true });
   await p.evaluate((id) => { location.hash = `/klant/${id}/wensen`; }, id);
-  await p.waitForTimeout(40000);
+  await p.waitForTimeout(60000);
   const v = p.locator('.v3d').first();
   await v.scrollIntoViewIfNeeded().catch(() => {});
   await p.screenshot({ path: `${out}/1-voorkant.png` });

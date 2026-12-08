@@ -2,6 +2,10 @@ name: Google 3D nakijken
 # Met de hand te starten: maakt schermafbeeldingen van het echte Google 3D-beeld en zet ze bij release "google3d-check".
 on:
   workflow_dispatch:
+    inputs:
+      adres:
+        description: 'straat|postcode|gemeente|land'
+        default: 'Montgomerylaan 6|3700|Tongeren|BE'
 permissions:
   contents: write
 jobs:
@@ -24,6 +28,8 @@ jobs:
           (npx vite --port 5199 > vite.log 2>&1 &)
           for i in $(seq 1 60); do curl -sf http://localhost:5199/ >/dev/null && break; sleep 1; done
       - run: node scripts/google3d-check.cjs http://localhost:5199/ g3d
+        env:
+          ADRES: ${{ inputs.adres }}
       - name: Resultaat bij de release zetten
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}

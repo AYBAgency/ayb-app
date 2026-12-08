@@ -110,10 +110,10 @@ export function Viewer3D({ account, customer, height = 460 }: { account: Account
     let fly: { from: THREE.Vector3; to: THREE.Vector3; tFrom: THREE.Vector3; t0: number } | null = null;
     const spot = (v: 'voor' | 'achter' | 'boven') => {
       if (!front || !sk) return null;
-      const el2 = v === 'boven' ? 1.2 : g ? 0.62 : 0.52, dir = v === 'achter' ? front.clone().negate() : front.clone();
+      const el2 = v === 'boven' ? 1.2 : g ? 0.4 : 0.52, dir = v === 'achter' ? front.clone().negate() : front.clone();
       const vf = (cam.fov * Math.PI) / 180, hf = 2 * Math.atan(Math.tan(vf / 2) * cam.aspect);
       // Google 3D is van dichtbij wazig: verder weg, zodat huis en buurt als maquette in beeld staan
-      const dist = g ? Math.max(48, (sk.long / 2 + 26) / Math.tan(Math.min(vf, hf) / 2)) : Math.max(16, (sk.long / 2 + 7) / Math.tan(Math.min(vf, hf) / 2));
+      const dist = g ? Math.max(36, (sk.long / 2 + 14) / Math.tan(Math.min(vf, hf) / 2)) : Math.max(16, (sk.long / 2 + 7) / Math.tan(Math.min(vf, hf) / 2));
       return m.target.clone().addScaledVector(dir, Math.cos(el2) * dist).add(new THREE.Vector3(0, Math.sin(el2) * dist, 0));
     };
     goView.current = (v) => { const to = spot(v); if (to) fly = { from: cam.position.clone(), to, tFrom: ctl.target.clone(), t0: performance.now() }; };

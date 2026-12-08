@@ -62,9 +62,9 @@ export function googleView(opts: {
 
   // hoogte afstemmen: het echte dak (Google) en het dak uit de hoogtekaart op dezelfde punten vergelijken
   const ray = new THREE.Raycaster();
-  let tries = 0, misses = 0, ready = false;
+  let tries = 0, misses = 0, ready = false, relief = 0;
   const align = () => {
-    if (failed || tries > 6) return;
+    if (failed || (ready && tries > 6)) return;
     const pts: [number, number][] = [];
     if (roofNow) {
       roofNow.geometry.computeBoundingBox();
@@ -84,14 +84,25 @@ export function googleView(opts: {
     }
     if (!hitG) { if (++misses > 4) fail('geen 3D-beeld op deze plek'); return; }
     tries++;
+    // Op plekken zonder echte 3D-opname geeft Google enkel een vlakke luchtfoto (ziet er 2D uit).
+    // Dan liever ons eigen 3D-model: het huis moet duidelijk boven de grond eromheen uitsteken.
+    const hy = (x: number, z: number) => { ray.set(new THREE.Vector3(x, 2000, z), new THREE.Vector3(0, -1, 0)); return ray.intersectObject(tiles.group, true)[0]?.point.y; };
+    const top = Math.max(...pts.map(([x, z]) => hy(x, z) ?? -1e9));
+    const ring: number[] = [];
+    for (let i = 0; i < 12; i++) { const a = (i / 12) * Math.PI * 2, rr = Math.min(focus.radius - 2, focus.sharp + 10); const y = hy(focus.x + Math.cos(a) * rr, focus.z + Math.sin(a) * rr); if (y != null) ring.push(y); }
+    if (ring.length) { ring.sort((a, b) => a - b); relief = Math.max(relief, top - ring[Math.floor(ring.length * 0.2)]); }
+    console.info(`[3d] Google reliëf ${relief.toFixed(1)} m (poging ${tries})`);
     if (diffs.length) {
       diffs.sort((a, b) => a - b);
       const d = diffs[diffs.length >> 1];
       if (Math.abs(d) > 0.03) turn.position.y -= d;
     }
+    if (relief < 2.5) { if (tries >= 2) fail('enkel een vlakke luchtfoto (geen 3D-opname)'); return; }
     if (!ready) { ready = true; opts.onReady?.(); }
   };
   tiles.addEventListener('tiles-load-end', align as never);
+  // te lang geen bruikbaar 3D-beeld: eigen 3D-model tonen
+  const slow = setTimeout(() => { if (!ready) fail('te traag of geen 3D-opname'); }, 45000);
 
   return {
     group,
@@ -101,6 +112,7 @@ export function googleView(opts: {
       return ['Google', ...a].join(' · ');
     },
     dispose: () => {
+      clearTimeout(slow);
       tiles.removeEventListener('load-model', onModel as never);
       tiles.dispose();
       ped.traverse((o) => { if (o instanceof THREE.Mesh) { o.geometry.dispose(); (o.material as THREE.Material).dispose(); } });
