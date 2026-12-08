@@ -180,3 +180,11 @@ export async function fetchSite(lat: number, lon: number, country: Country): Pro
   const footprints = rings(fpJson, cx, cy).filter((f) => f.rings[0]?.length >= 4);
   return { country, n, dsm, dtm, footprints, target: findTarget(footprints), ortho };
 }
+
+/** Hoek (radialen) tussen het noorden van het kaartraster (Lambert 72 / RD) en het echte noorden op deze plek.
+ * Positief = het echte noorden wijst op de kaart iets naar het oosten. */
+export function gridAngle(lat: number, lon: number, country: Country): number {
+  const [x0, y0] = proj4('EPSG:4326', CRS[country], [lon, lat]);
+  const [x1, y1] = proj4('EPSG:4326', CRS[country], [lon, lat + 0.001]);
+  return Math.atan2(x1 - x0, y1 - y0);
+}

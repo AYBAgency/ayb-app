@@ -41,6 +41,8 @@ jobs:
         run: bash server/api/deploy.sh
       # Met VITE_API_URL (na de vorige stap) krijgt de app ploeglogin, klantlink en de koppeling met het facturatieprogramma
       - run: npm run build
+        env:
+          VITE_GOOGLE_MAPS_KEY: ${{ secrets.GOOGLE_MAPS_KEY }}
       - run: npx cap sync android
       - uses: actions/setup-java@v4
         with:

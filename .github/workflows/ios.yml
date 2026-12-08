@@ -16,6 +16,8 @@ jobs:
       ASC_KEY_P8: ${{ secrets.ASC_KEY_P8 }}
       APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID || '33892J44BG' }}
       VITE_API_URL: ${{ vars.API_URL || 'https://ayb-api.snowy-river-a025.workers.dev' }}
+      # echt 3D-beeld van Google (Map Tiles API); zonder sleutel: eigen 3D-model
+      VITE_GOOGLE_MAPS_KEY: ${{ secrets.GOOGLE_MAPS_KEY }}
     steps:
       - name: Sleutels aanwezig?
         id: keys

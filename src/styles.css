@@ -671,3 +671,4 @@ body::before { content: ''; position: fixed; top: 0; left: 0; right: 0; height: 
 .werf-panel > *, .mtile, .cov-grid button, .slope-quick button { min-width: 0; }
 .mtiles, .cov-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .slope input[type=range] { width: 100%; min-width: 0; }
+.v3d-load.soft { background: rgba(10, 14, 22, .55); pointer-events: none; }
