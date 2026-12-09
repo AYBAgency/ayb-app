@@ -1,0 +1,68 @@
+{
+ "vakman": "thuiszorg",
+ "kling": "9:16, 1080p, 12 s, 1 resultaat",
+ "stemtekst": "AYB plans your day. Maps your route. You just take care of people.",
+ "prompt": "Cinematic, vertical 9:16, golden hour sunrise light, low warm sun, soft haze, long shadows, warm amber highlights and deep teal shadows, anamorphic lens, 35mm film grain, photorealistic, Flemish town setting. No readable text or logos. Wide shot of a quiet Flemish street with red-tiled brick houses at sunrise. A lone female home-care nurse in a plain navy tunic stands beside her small parked car, a care bag on her shoulder, looking down the long street, unsure where to start. The camera glides in to a side view. Her phone lights up and vibrates in her tunic pocket. She pauses, pulls it out, glances at it, sighs and puts it back in the pocket. Then she relaxes, lifts her bag and walks calmly toward the first front door until the end of the shot. Slow smooth camera push-in, calm mood.",
+ "meldingen": [
+  [
+   "Missed call",
+   "Patient · 3 calls"
+  ],
+  [
+   "Schedule changed",
+   "2 visits moved"
+  ],
+  [
+   "Text message",
+   "When are you coming?"
+  ],
+  [
+   "New visit added",
+   "Today, 9:15"
+  ],
+  [
+   "Missed call",
+   "Family member"
+  ],
+  [
+   "Route",
+   "Road closed ahead"
+  ],
+  [
+   "Calendar",
+   "14 visits today"
+  ],
+  [
+   "WhatsApp",
+   "Can you take my shift?"
+  ],
+  [
+   "Missed call",
+   "Pharmacy"
+  ],
+  [
+   "Reminder",
+   "Update visit notes"
+  ],
+  [
+   "Email",
+   "New patient intake"
+  ],
+  [
+   "Voicemail",
+   "New message (0:56)"
+  ],
+  [
+   "Running late",
+   "Next visit in 4 min"
+  ],
+  [
+   "Missed call",
+   "Doctor's office"
+  ],
+  [
+   "Text message",
+   "Which house is first?"
+  ]
+ ]
+}
