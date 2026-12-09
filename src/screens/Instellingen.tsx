@@ -10,6 +10,8 @@ import { LangPicker } from '../components/LangPicker';
 import { call, cloudOn, owner } from '../sync/cloud';
 import { BooksCard } from '../components/BooksCard';
 import { t, uiLang } from '../lib/ui';
+import { usePlan } from '../components/Gate';
+import { crewLimit, planById } from '../lib/plans';
 
 /** De categorieën van het bedrijfsaccount (menu op Account). */
 export const SECTIONS: { id: string; label: string; sub: string; to?: string }[] = [
@@ -167,6 +169,7 @@ function CrewPins() {
   const [pins, setPins] = useState<Record<string, string>>({});
   const [has, setHas] = useState<string[] | null>(null);
   const [msg, setMsg] = useState('');
+  const plan = usePlan(), max = crewLimit(plan);
   useEffect(() => { call<{ withPin: string[] }>('/crews', { token: sess.token }).then((r) => setHas(r.withPin), () => setHas([])); }, [sess.token]);
   const save = async () => {
     try { const r = await call<{ withPin: string[] }>('/crews', { method: 'PUT', body: { crews: Object.entries(pins).map(([id, pin]) => ({ id, pin })) }, token: sess.token }); setHas(r.withPin); setPins({}); setMsg(t('Pincodes bewaard.')); }
@@ -176,13 +179,15 @@ function CrewPins() {
     <div className="card" style={{ display: 'grid', gap: 10 }}>
       <div className="lbl" style={{ margin: 0 }}>{t('Aanmelden voor de ploeg')}</div>
       <p className="muted" style={{ margin: 0, fontSize: 13 }}>{t('Elke ploeg installeert de AYB-app, tikt op "Ik werk in een ploeg" en vult de bedrijfscode')}{' '}<b className="mono" style={{ color: 'var(--accent)' }}>{sess.code}</b>{' '}{t('en de pincode van de ploeg in. De ploeg ziet alleen haar eigen werven, zonder prijzen.')}</p>
-      {crewsOf(account).map((c) => (
+      {max === 0 && <p className="muted" style={{ margin: 0, fontSize: 13 }}>{t('Ploeglogins zitten niet in uw pakket {p}. Ze horen bij Pro (tot 5 ploegen) en Bedrijf (onbeperkt).', { p: planById(plan)?.name ?? '' })}</p>}
+      {max > 0 && max < Infinity && <p className="muted" style={{ margin: 0, fontSize: 13 }}>{t('Uw pakket {p} heeft tot {n} ploeglogins.', { p: planById(plan)?.name ?? '', n: max })}</p>}
+      {max > 0 && crewsOf(account).filter((c, i, all) => has?.includes(c.id) || all.slice(0, i).filter((x) => !has?.includes(x.id)).length + (has?.length ?? 0) < max).map((c) => (
         <div key={c.id} className="row" style={{ gap: 8, flexWrap: 'wrap' }}>
           <span style={{ minWidth: 120 }}>{c.name}</span>
           <input className="input mono" style={{ maxWidth: 140 }} inputMode="numeric" placeholder={has?.includes(c.id) ? t('•••• (ingesteld)') : t('Nieuwe pincode')} value={pins[c.id] ?? ''} onChange={(e) => setPins({ ...pins, [c.id]: e.target.value.replace(/\D/g, '').slice(0, 8) })} />
           {has?.includes(c.id) && <span className="tag st-getekend">{t('Pincode ingesteld')}</span>}
         </div>))}
-      <div className="row" style={{ gap: 10 }}><button className="btn small primary" disabled={!Object.values(pins).some((p) => p.length >= 4)} onClick={save}>{t('Pincodes bewaren')}</button>{msg && <span className="muted">{msg}</span>}</div>
+      {max > 0 && <div className="row" style={{ gap: 10 }}><button className="btn small primary" disabled={!Object.values(pins).some((p) => p.length >= 4)} onClick={save}>{t('Pincodes bewaren')}</button>{msg && <span className="muted">{msg}</span>}</div>}
     </div>
   );
 }

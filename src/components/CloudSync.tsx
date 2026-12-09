@@ -46,10 +46,20 @@ export function CloudSync() {
     };
     const unsub = useStore.subscribe(() => { clearTimeout(timer); timer = window.setTimeout(upload, 2000); });
     const poll = setInterval(pull, 8000); // een handtekening via de klantlink staat er binnen enkele seconden
-    const vis = () => document.visibilityState === 'visible' && pull();
+    // pakket van de vakman (wordt op de website gekozen); alleen bewaren als het veranderde
+    const pkg = async () => {
+      const s = owner.get();
+      if (!s) return;
+      try {
+        const r = await call<{ plan: null | { id?: string }; trialEnds?: number }>('/abonnement', { token: s.token });
+        const plan = r.plan?.id ?? null, old = useStore.getState().sub;
+        if (!old || old.plan !== plan || old.trialEnds !== r.trialEnds) useStore.getState().setSub({ plan, trialEnds: r.trialEnds, at: Date.now() });
+      } catch { /* geen internet: het laatst gekende pakket blijft */ }
+    };
+    const vis = () => { if (document.visibilityState === 'visible') { pull(); pkg(); } };
     document.addEventListener('visibilitychange', vis);
     addEventListener('online', pull);
-    pull(); upload();
+    pull(); upload(); pkg();
     return () => { unsub(); clearInterval(poll); clearTimeout(timer); document.removeEventListener('visibilitychange', vis); removeEventListener('online', pull); };
   }, []);
 

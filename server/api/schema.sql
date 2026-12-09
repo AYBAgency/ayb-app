@@ -15,3 +15,6 @@ CREATE TABLE IF NOT EXISTS book_refs (company TEXT NOT NULL, provider TEXT NOT N
 DROP TABLE IF EXISTS outbox;
 -- Demo-aanvragen van de website; de oprichter keurt goed in Beheer. company = het demo-account dat daarvoor gemaakt werd.
 CREATE TABLE IF NOT EXISTS demo_requests (id INTEGER PRIMARY KEY AUTOINCREMENT, naam TEXT NOT NULL, email TEXT NOT NULL, telefoon TEXT NOT NULL, bedrijf TEXT, vak TEXT, land TEXT, bericht TEXT, ref TEXT, bron TEXT, status TEXT NOT NULL, created INTEGER NOT NULL, decided INTEGER, company TEXT);
+
+-- pakket per bedrijf (gekozen en betaald op de website; tot dan zet de oprichter het in Beheer). Geen rij = proefperiode, alles open.
+CREATE TABLE IF NOT EXISTS plans (company TEXT PRIMARY KEY, plan TEXT NOT NULL, since INTEGER NOT NULL);

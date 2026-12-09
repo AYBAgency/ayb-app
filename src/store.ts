@@ -97,6 +97,9 @@ export interface Customer {
 interface State {
   account: Account | null;
   customers: Customer[];
+  /** Pakket van de vakman, zoals de server het meldt (niet in de gedeelde gegevens: de vakman kan het niet zelf wijzigen). */
+  sub?: { plan: string | null; trialEnds?: number; at: number };
+  setSub: (sub: State['sub']) => void;
   setAccount: (a: Account) => void;
   updateAccount: (p: Partial<Account>) => void;
   addCustomer: (c: Omit<Customer, 'id' | 'createdAt' | 'status'>) => Customer;
@@ -111,6 +114,7 @@ export const useStore = create<State>()(
     (set) => ({
       account: null,
       customers: [],
+      setSub: (sub) => set({ sub }),
       setAccount: (account) => set({ account }),
       updateAccount: (p) => set((s) => (s.account ? { account: { ...s.account, ...p } } : s)),
       addCustomer: (c) => {
@@ -121,7 +125,7 @@ export const useStore = create<State>()(
       updateCustomer: (id, p) => set((s) => ({ customers: s.customers.map((c) => (c.id === id ? { ...c, ...p } : c)) })),
       apply: (ev) => set((s) => (s.account ? applyEvent({ account: s.account, customers: s.customers }, ev, quoteLines) : s)),
       replace: (account, customers) => set({ account, customers }),
-      reset: () => set({ account: null, customers: [] }),
+      reset: () => set({ account: null, customers: [], sub: undefined }),
     }),
     {
       name: 'ayb-app',

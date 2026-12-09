@@ -3,10 +3,11 @@ import { Link } from 'react-router-dom';
 import { useStore, euro } from '../store';
 import { call, owner } from '../sync/cloud';
 import { t, uiLocale } from '../lib/ui';
+import { PLAN_LINES, planById } from '../lib/plans';
 
 /** Een factuur van AYB aan de vakman (komt van de website waar het abonnement betaald wordt). */
 interface AybInvoice { nr: string; date: number; amount: number; url?: string; paid?: boolean }
-interface Sub { plan: null | { name: string; price: number; renews?: number }; created: number; trialEnds: number; invoices: AybInvoice[] }
+interface Sub { plan: null | { id?: string; name: string; price: number; renews?: number }; created: number; trialEnds: number; invoices: AybInvoice[] }
 
 const DAY = 86400000;
 
@@ -47,6 +48,14 @@ export function Abonnement() {
             ? t('Nog {n} dagen, tot {d}.', { n: left, d: date(trialEnds) })
             : t('Uw proefperiode liep af op {d}.', { d: date(trialEnds) })}</span>
         </>}
+        {(() => {
+          const p = planById(sub?.plan?.id);
+          const lines = p ? PLAN_LINES[p.id] : null;
+          return <div className="plan-lines">
+            <span className="lbl" style={{ margin: 0 }}>{p ? t('Wat zit erin') : t('Tijdens de proefperiode kunt u alles gebruiken')}</span>
+            {lines && <ul>{lines.map((l) => <li key={l}>{t(l)}</li>)}</ul>}
+          </div>;
+        })()}
         <span className="muted" style={{ fontSize: 13 }}>{t('Klant sinds {d}', { d: date(created) })}</span>
       </section>
 

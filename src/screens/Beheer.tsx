@@ -2,8 +2,10 @@ import { useEffect, useState } from 'react';
 import { Navigate } from 'react-router-dom';
 import { tradeById, type TradeId } from '../data/trades';
 import { call, owner, type ApiError } from '../sync/cloud';
+import { PLANS } from '../lib/plans';
+import { useStore } from '../store';
 
-interface Row { email: string; name: string; company: string; phone: string; trade: string; country: string; code: string; created: number; seen?: number; crews: number; customers: number; demo?: boolean }
+interface Row { email: string; name: string; company: string; phone: string; trade: string; country: string; code: string; created: number; seen?: number; crews: number; customers: number; demo?: boolean; plan?: string | null }
 interface Req { id: number; naam: string; email: string; telefoon: string; bedrijf?: string; vak?: string; land?: string; bericht?: string; ref?: string; bron?: string; status: 'nieuw' | 'goedgekeurd' | 'afgewezen'; created: number; decided?: number }
 
 /** Is dit account de oprichter van AYB? Alleen die ziet "Beheer". */
@@ -130,6 +132,16 @@ export function Beheer() {
                   {[r.trade ? tradeById(r.trade as TradeId)?.name : '', r.country === 'BE' ? 'België' : r.country === 'NL' ? 'Nederland' : '', `${r.customers} klanten`, r.crews ? `${r.crews} ploegen` : '', `bedrijfscode ${r.code}`].filter(Boolean).join(' · ')}
                 </span>
                 <span className="muted" style={{ fontSize: 12 }}>Sinds {day(r.created)} · laatst aangemeld {day(r.seen)}</span>
+                <label className="row" style={{ gap: 8, fontSize: 13 }}>
+                  <span className="muted">Pakket</span>
+                  <select className="input" style={{ maxWidth: 220, padding: '4px 8px' }} disabled={busy} value={r.plan ?? ''} onChange={async (e) => {
+                    const plan = e.target.value;
+                    if (await act('/admin/plan', { email: r.email, plan }) && r.email === s.email) useStore.getState().setSub({ plan: plan || null, at: Date.now() });
+                  }}>
+                    <option value="">Proefperiode (alles open)</option>
+                    {PLANS.map((p) => <option key={p.id} value={p.id}>{p.name} · €{p.price}/maand</option>)}
+                  </select>
+                </label>
               </div>
               {ask?.email === r.email
                 ? <div className="row" style={{ gap: 6, flexWrap: 'wrap', justifyContent: 'end' }}>
