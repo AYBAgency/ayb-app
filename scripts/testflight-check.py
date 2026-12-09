@@ -10,7 +10,7 @@ r = api(f'/v1/builds?filter[app]={APP}&sort=-uploadedDate&limit=6&include=buildB
 r.raise_for_status(); d = r.json()
 det = {x['id']: x['attributes'] for x in d.get('included', []) if x['type'] == 'buildBetaDetails'}
 for b in d['data']:
-    a = b['attributes']; bd = det.get(b['relationships']['buildBetaDetail']['data']['id'], {})
+    a = b['attributes']; rel = ((b.get('relationships') or {}).get('buildBetaDetail') or {}).get('data') or {}; bd = det.get(rel.get('id'), {})
     print(f"build {a['version']}: verwerking={a['processingState']} geupload={a['uploadedDate']} verlopen={a['expired']} export={a.get('usesNonExemptEncryption')} intern={bd.get('internalBuildState')} extern={bd.get('externalBuildState')}")
     if os.environ.get('FIX') == '1' and a['processingState'] == 'VALID' and a.get('usesNonExemptEncryption') is None:
         p = api(f"/v1/builds/{b['id']}", method='PATCH', data=json.dumps({'data': {'type': 'builds', 'id': b['id'], 'attributes': {'usesNonExemptEncryption': False}}}))
