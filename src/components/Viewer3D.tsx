@@ -96,7 +96,7 @@ export function Viewer3D({ account, customer, height = 460 }: { account: Account
           if (g !== gv || gOn) return;
           gOn = true; m.onlyRoof!();
           if (ownPed) m.scene.remove(ownPed);
-          gv.group.visible = true;
+          gv.show();
           m.scene.fog = new THREE.Fog(SKY.fog, 90, 260);
           ctl.maxDistance = 140;
           goView.current?.(viewNow.current);
@@ -104,7 +104,6 @@ export function Viewer3D({ account, customer, height = 460 }: { account: Account
         },
       });
       g = gv;
-      gv.group.visible = false;
       m.scene.add(gv.group);
     }
     // echt huis: schaduw in hoeken en tegen muren (ambient occlusion), randen glad (MSAA)

@@ -15,6 +15,8 @@ export interface GoogleView {
   update: () => void;
   /** Tekst die onder het beeld moet staan (bron en copyright). */
   credits: () => string;
+  /** Google zichtbaar maken (tot dan laadt het onzichtbaar mee). */
+  show: () => void;
   dispose: () => void;
 }
 
@@ -59,13 +61,14 @@ export function googleView(opts: {
   const turn = new THREE.Group(); turn.rotation.y = Math.PI - opts.grid;
   turn.add(tiles.group); group.add(turn);
 
-  const ped = pedestal(focus); group.add(ped);
+  const ped = pedestal(focus); group.add(ped); ped.visible = false;
+  let shown = false;
   const uniforms = focusUniforms(focus);
   const onModel = (e: { scene: THREE.Object3D }) => {
     e.scene.traverse((o) => { if (o instanceof THREE.Mesh) { o.receiveShadow = true; (Array.isArray(o.material) ? o.material : [o.material]).forEach((mm: THREE.Material) => {
       focusMaterial(mm, uniforms);
-      // beeld alvast naar de grafische kaart, ook al is Google nog verborgen: dan staat het er meteen bij het omschakelen
-      const map = (mm as THREE.MeshStandardMaterial).map; if (map) renderer.initTexture(map);
+      // verborgen = wel tekenen (laden, naar de grafische kaart), maar niets zichtbaar op het scherm
+      mm.colorWrite = shown; mm.depthWrite = shown;
     }); } });
   };
   tiles.addEventListener('load-model', onModel as never);
@@ -124,6 +127,10 @@ export function googleView(opts: {
   return {
     group,
     update: () => { camera.updateMatrixWorld(); tiles.setResolutionFromRenderer(camera, renderer); tiles.update(); },
+    show: () => {
+      shown = true; ped.visible = true;
+      tiles.group.traverse((o) => { if (o instanceof THREE.Mesh) (Array.isArray(o.material) ? o.material : [o.material]).forEach((mm: THREE.Material) => { mm.colorWrite = true; mm.depthWrite = true; }); });
+    },
     credits: () => {
       const a = tiles.getAttributions().filter((x) => x.type === 'string').map((x) => String(x.value));
       return ['Google', ...a].join(' · ');
