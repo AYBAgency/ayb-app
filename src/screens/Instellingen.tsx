@@ -179,8 +179,8 @@ function CrewPins() {
     <div className="card" style={{ display: 'grid', gap: 10 }}>
       <div className="lbl" style={{ margin: 0 }}>{t('Aanmelden voor de ploeg')}</div>
       <p className="muted" style={{ margin: 0, fontSize: 13 }}>{t('Elke ploeg installeert de AYB-app, tikt op "Ik werk in een ploeg" en vult de bedrijfscode')}{' '}<b className="mono" style={{ color: 'var(--accent)' }}>{sess.code}</b>{' '}{t('en de pincode van de ploeg in. De ploeg ziet alleen haar eigen werven, zonder prijzen.')}</p>
-      {max === 0 && <p className="muted" style={{ margin: 0, fontSize: 13 }}>{t('Ploeglogins zitten niet in uw pakket {p}. Ze horen bij Pro (tot 5 ploegen) en Bedrijf (onbeperkt).', { p: planById(plan)?.name ?? '' })}</p>}
-      {max > 0 && max < Infinity && <p className="muted" style={{ margin: 0, fontSize: 13 }}>{t('Uw pakket {p} heeft tot {n} ploeglogins.', { p: planById(plan)?.name ?? '', n: max })}</p>}
+      {max === 0 && <p className="muted" style={{ margin: 0, fontSize: 13 }}>{t('Ploeglogins zitten niet in uw pakket {p}. Ze horen bij Pro (1 ploeglogin) en Bedrijf (onbeperkt).', { p: planById(plan)?.name ?? '' })}</p>}
+      {max > 0 && max < Infinity && <p className="muted" style={{ margin: 0, fontSize: 13 }}>{(max === 1 ? t('Uw pakket {p} heeft 1 ploeglogin.', { p: planById(plan)?.name ?? '' }) : t('Uw pakket {p} heeft tot {n} ploeglogins.', { p: planById(plan)?.name ?? '', n: max }))}</p>}
       {max > 0 && crewsOf(account).filter((c, i, all) => has?.includes(c.id) || all.slice(0, i).filter((x) => !has?.includes(x.id)).length + (has?.length ?? 0) < max).map((c) => (
         <div key={c.id} className="row" style={{ gap: 8, flexWrap: 'wrap' }}>
           <span style={{ minWidth: 120 }}>{c.name}</span>
