@@ -1,27 +1,51 @@
 import { useEffect, useRef, useState } from 'react';
-import { loadSite } from '../lib/site';
-import { roofSketch, type RoofSketch as Sketch } from '../lib/roofSketch';
-import { fmtM, type RoofFace } from '../lib/survey';
-import type { Customer } from '../store';
+import { loadSite, type SiteData } from '../lib/site';
+import { answerWith, roofSketch, type RidgeChoice, type RoofPart, type RoofSketch as Sketch } from '../lib/roofSketch';
+import { fmtM, uid, type Covering, type RoofFace } from '../lib/survey';
+import { useStore, type Customer } from '../store';
 import { t as tx } from '../lib/ui';
 
 /** Haalt de schets van het dak op (uit het geheugen van de tablet als die er al is). */
 export function useRoofSketch(customer: Customer) {
-  const [sk, setSk] = useState<{ sketch: Sketch; photo: string } | null | undefined>(undefined);
+  const [site, setSite] = useState<{ d: SiteData; photo: string } | null | undefined>(undefined);
   const { lat, lon, country, postcode } = customer;
   useEffect(() => {
-    if (lat == null || lon == null) { setSk(null); return; }
+    if (lat == null || lon == null) { setSite(null); return; }
     let stop = false, url = '';
     loadSite(lat, lon, country, postcode).then((d) => {
       if (stop) return;
-      const s = d && roofSketch(d);
-      if (!d || !s) { setSk(null); return; }
+      if (!d) { setSite(null); return; }
       url = URL.createObjectURL(d.ortho);
-      setSk({ sketch: s, photo: url });
-    }, () => { if (!stop) setSk(null); });
+      setSite({ d, photo: url });
+    }, () => { if (!stop) setSite(null); });
     return () => { stop = true; if (url) URL.revokeObjectURL(url); };
   }, [lat, lon, country, postcode]);
+  // de schets volgt meteen de keuze van de vakman (nok draaien, schilddak, plat)
+  const key = JSON.stringify(customer.ridge?.parts ?? []);
+  const [sk, setSk] = useState<{ sketch: Sketch; photo: string } | null | undefined>(undefined);
+  useEffect(() => {
+    if (site === undefined) { setSk(undefined); return; }
+    const s = site && roofSketch(site.d, 'pannen', customer.ridge);
+    setSk(site && s ? { sketch: s, photo: site.photo } : null);
+  }, [site, key]); // eslint-disable-line react-hooks/exhaustive-deps
   return sk;
+}
+
+/** Dakvlakken uit de schets, klaar voor de meting. */
+export function facesFrom(sketch: Sketch, covering: Covering): RoofFace[] {
+  return sketch.faces.map(({ part, ...f }) => ({ ...f, name: part ? `${tx('Deel {v}', { v: part })} · ${tx(f.name)}` : tx(f.name), id: uid(), covering: f.covering === 'plat' ? 'plat' : covering }));
+}
+
+/** Zolang de vakman de dakvlakken uit de schets niet zelf aanpaste: mee veranderen als hij de nok draait. */
+export function useAutoFaces(customer: Customer, sk: { sketch: Sketch } | null | undefined) {
+  useEffect(() => {
+    const sv = customer.survey;
+    if (!sk || !sv?.roofAuto || customer.quote?.signedAt || !sv.roof.length) return;
+    const sig = (fs: { name: string; width: number; length: number; slope: number }[]) => fs.map((f) => `${f.width}|${f.length}|${f.slope}`).join(';');
+    const next = facesFrom(sk.sketch, sv.roof.find((f) => f.covering !== 'plat')?.covering ?? 'pannen');
+    if (sig(next) === sig(sv.roof)) return;
+    useStore.getState().updateCustomer(customer.id, { survey: { ...sv, roof: next, updatedAt: Date.now() } });
+  }, [sk]); // eslint-disable-line react-hooks/exhaustive-deps
 }
 
 /** Vlakken zonder plek op de foto: als het aantal klopt met de schets, de plekken van de schets gebruiken (in volgorde). */
@@ -43,7 +67,6 @@ export function RoofSketchView({ sketch, photo, faces, north, numbers, active, o
   const { angle, center: [cx, cy], long, short, ring, flat } = sketch;
   const m = Math.max(3, short * 0.35), R = 60;
   const deg = north ? 0 : (angle * 180) / Math.PI;
-  const c = Math.cos(angle), s = Math.sin(angle);
   // noorden boven (luchtfoto-scherm): vierkant rond het huis
   const half = Math.max(long, short) / 2 + Math.max(6, long * 0.45);
   const vb = north ? `${cx - half} ${-cy - half} ${2 * half} ${2 * half}` : `${cx - long / 2 - m} ${-cy - short / 2 - m} ${long + 2 * m} ${short + 2 * m}`;
@@ -72,9 +95,17 @@ export function RoofSketchView({ sketch, photo, faces, north, numbers, active, o
         {/* omgeving donkerder: de focus ligt op het huis */}
         <rect x={cx - 200} y={-cy - 200} width={400} height={400} fill="rgba(5,7,12,.62)" mask="url(#rs-focus)" />
         <polygon points={ring.map(([x, y]) => `${x},${-y}`).join(' ')} fill="none" stroke="#C8A56B" strokeWidth={Math.max(0.08, long / 120)} strokeLinejoin="round" />
-        {!flat && <line x1={cx - (long / 2) * c} y1={-cy + (long / 2) * s} x2={cx + (long / 2) * c} y2={-cy - (long / 2) * s}
-          stroke="#F3F0E8" strokeWidth={Math.max(0.06, long / 160)} strokeDasharray={`${long / 40} ${long / 60}`} opacity={0.85} />}
+        {sketch.parts.length > 1 && sketch.parts.map((p) => <polygon key={'p' + p.no} points={p.rect.map(([x, y]) => `${x},${-y}`).join(' ')} fill="none" stroke="#C8A56B" strokeWidth={Math.max(0.04, long / 260)} strokeDasharray={`${long / 90} ${long / 120}`} opacity={0.55} />)}
+        {sketch.parts.filter((p) => p.kind !== 'plat').map((p) => <g key={'r' + p.no}>
+          <line x1={p.ridge[0][0]} y1={-p.ridge[0][1]} x2={p.ridge[1][0]} y2={-p.ridge[1][1]}
+            stroke={p.sure ? '#F3F0E8' : '#E6C88E'} strokeWidth={Math.max(0.06, long / 160)} strokeDasharray={`${long / 40} ${long / 60}`} opacity={0.9} />
+          {p.kind === 'schild' && p.ridge.map(([x, y], k) => { const o = k ? 1 : -1, ax = Math.cos(p.angle), ay = Math.sin(p.angle), nx = -ay, ny = ax, h = p.span / 2;
+            return [1, -1].map((sg) => <line key={k + '' + sg} x1={x} y1={-y} x2={x + o * ax * h + sg * nx * h} y2={-(y + o * ay * h + sg * ny * h)} stroke="#F3F0E8" strokeWidth={Math.max(0.04, long / 220)} opacity={0.6} />); })}
+        </g>)}
       </g>
+      {!numbers && sketch.parts.length > 1 && sketch.parts.map((p) => { const [X, Y] = toSvg(p.mid[0], p.mid[1]); const rr = Math.max(0.6, long / 30);
+        return <g key={'n' + p.no} className="rs-part"><circle cx={X} cy={Y} r={rr} fill="#0B0F17" stroke="#C8A56B" strokeWidth={rr * 0.12} opacity={0.9} />
+          <text x={X} y={Y + rr * 0.36} fontSize={rr} fill="#E6C88E" textAnchor="middle" fontFamily="IBM Plex Mono" fontWeight={700}>{p.no}</text></g>; })}
       {placed.map(({ f, no }) => {
         const [X, Y] = toSvg(f.spot![0], f.spot![1]); const on = active === f.id;
         return (
@@ -87,7 +118,7 @@ export function RoofSketchView({ sketch, photo, faces, north, numbers, active, o
       {!north && !numbers && <><text x={cx} y={-cy + short / 2 + m * 0.62} fontSize={fs} fill="#F3F0E8" textAnchor="middle" fontFamily="IBM Plex Mono">± {fmtM(long, 1)} m</text>
       <text x={cx - long / 2 - m * 0.45} y={-cy} fontSize={fs} fill="#F3F0E8" textAnchor="middle" fontFamily="IBM Plex Mono" transform={`rotate(-90 ${cx - long / 2 - m * 0.45} ${-cy})`}>± {fmtM(short, 1)} m</text>
       <text x={cx - long / 2 - m + fs * 0.5} y={-cy - short / 2 - m + fs * 1.2} fontSize={fs * 0.8} fill="#C8A56B" fontFamily="Manrope" letterSpacing=".08em">
-        {faces?.length ? tx('{n} dakvlakken gemeten', { n: faces.length }) : flat ? tx('PLAT DAK · SCHATTING UIT LUCHTFOTO') : tx('ZADELDAK ± {s}° · SCHATTING UIT LUCHTFOTO', { s: sketch.slope })}
+        {faces?.length ? tx('{n} dakvlakken gemeten', { n: faces.length }) : flat ? tx('PLAT DAK · SCHATTING UIT LUCHTFOTO') : sketch.parts[0].kind === 'schild' ? tx('SCHILDDAK ± {s}° · SCHATTING UIT LUCHTFOTO', { s: sketch.slope }) : tx('ZADELDAK ± {s}° · SCHATTING UIT LUCHTFOTO', { s: sketch.slope })}
       </text></>}
     </svg>
   );
@@ -112,5 +143,78 @@ export function RoofFacesCard({ customer, title, lang }: { customer: Customer; t
         </ol>
       </div>
     </section>
+  );
+}
+
+/* ---------------- vraag na de luchtfoto: hoe staat de nok? ---------------- */
+
+const KIND_LABEL: Record<string, string> = { zadel: 'Zadeldak', schild: 'Schilddak', lessenaar: 'Lessenaarsdak', plat: 'Plat dak' };
+
+/** Klein icoon van een dakvorm, zoals het op de luchtfoto (noorden boven) ligt. */
+function KindIcon({ kind, angle }: { kind: 'zadel' | 'schild' | 'plat'; angle: number }) {
+  const deg = (-angle * 180) / Math.PI;
+  return (
+    <svg viewBox="-14 -14 28 28" width="30" height="30" aria-hidden>
+      <g transform={`rotate(${deg})`}>
+        <rect x="-11" y="-7" width="22" height="14" rx="1.5" fill={kind === 'plat' ? 'rgba(200,165,107,.25)' : 'none'} stroke="currentColor" strokeWidth="1.4" />
+        {kind === 'zadel' && <line x1="-11" y1="0" x2="11" y2="0" stroke="currentColor" strokeWidth="2" />}
+        {kind === 'schild' && <path d="M-11-7L-4 0L4 0L11-7M-11 7L-4 0M4 0L11 7" fill="none" stroke="currentColor" strokeWidth="1.4" />}
+      </g>
+    </svg>
+  );
+}
+
+/** Na de luchtfoto: de app stelt per dakdeel de nok en de dakvorm voor; de vakman bevestigt of past aan met één tik. */
+export function RidgeQuestion({ customer, sketch, compact }: { customer: Customer; sketch: Sketch; compact?: boolean }) {
+  const update = useStore((s) => s.updateCustomer);
+  const ans = customer.ridge;
+  const locked = !!customer.quote?.signedAt;
+  const [open, setOpen] = useState(!ans?.ok);
+  useEffect(() => { if (!ans?.ok) setOpen(true); }, [ans?.ok]);
+  const pick = (i: number, c: RidgeChoice) => update(customer.id, { ridge: answerWith(sketch, ans, i, c) });
+  const confirm = () => { update(customer.id, { ridge: answerWith(sketch, ans, null, null, true) }); setOpen(false); };
+  const multi = sketch.parts.length > 1;
+  const unsure = sketch.parts.filter((p) => !p.sure).length;
+  if (!open) return (
+    <div className="ridge-q done">
+      <span><b>{tx('Dak bevestigd')}</b> · {sketch.parts.map((p) => tx(KIND_LABEL[p.kind])).join(', ')}</span>
+      {!locked && <button className="btn small" onClick={() => setOpen(true)}>{tx('Aanpassen')}</button>}
+    </div>
+  );
+  const current = (p: RoofPart): RidgeChoice => (p.kind === 'plat' ? 'plat' : p.kind === 'schild' ? 'schild' : p.along);
+  const uAngle = sketch.angle, vAngle = sketch.angle + Math.PI / 2;
+  return (
+    <div className={'ridge-q' + (compact ? ' compact' : '')}>
+      <div>
+        <div className="lbl" style={{ margin: 0 }}>{tx('Hoe staat de nok?')}</div>
+        <p className="muted" style={{ margin: '4px 0 0', fontSize: 13 }}>
+          {multi ? tx('Dit dak heeft {n} delen. De app stelt per deel een vorm voor uit de hoogtekaart. Klopt het? Tik anders op de juiste vorm.', { n: sketch.parts.length })
+            : tx('De app stelt dit voor uit de hoogtekaart. Klopt het? Tik anders op de juiste vorm.')}
+        </p>
+        {unsure > 0 && <p className="ridge-warn">{multi ? tx('Bij {n} deel/delen is de app niet zeker: kijk die zeker na.', { n: unsure }) : tx('De app is hier niet zeker: kijk dit even na op de luchtfoto.')}</p>}
+      </div>
+      {sketch.parts.map((p, i) => {
+        const cur = current(p);
+        const opts: { c: RidgeChoice; kind: 'zadel' | 'schild' | 'plat'; angle: number; label: string }[] = [
+          { c: 'u', kind: 'zadel', angle: uAngle, label: p.kind === 'lessenaar' && cur === 'u' ? 'Lessenaarsdak' : 'Zadeldak' },
+          { c: 'v', kind: 'zadel', angle: vAngle, label: p.kind === 'lessenaar' && cur === 'v' ? 'Lessenaarsdak' : 'Zadeldak' },
+          { c: 'schild', kind: 'schild', angle: p.along === 'u' ? uAngle : vAngle, label: 'Schilddak' },
+          { c: 'plat', kind: 'plat', angle: uAngle, label: 'Plat dak' },
+        ];
+        return (
+          <div key={p.no} className="ridge-part">
+            {multi && <div className="ridge-no"><i>{p.no}</i><span>{tx('Deel {v}', { v: p.no })}{!p.sure && <em> · {tx('niet zeker')}</em>}</span></div>}
+            <div className="ridge-opts" role="radiogroup">
+              {opts.map((o) => (
+                <button key={o.c} role="radio" aria-checked={cur === o.c} disabled={locked} className={'ridge-opt' + (cur === o.c ? ' on' : '')} onClick={() => pick(i, o.c)}>
+                  <KindIcon kind={o.kind} angle={o.angle} />
+                  <span>{tx(o.label)}</span>
+                  {cur === o.c && !p.chosen && <small>{tx('voorstel')}</small>}
+                </button>))}
+            </div>
+          </div>);
+      })}
+      {!locked && <button className="btn primary" onClick={confirm}>{tx('Klopt, zo is het dak')}</button>}
+    </div>
   );
 }
