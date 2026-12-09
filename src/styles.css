@@ -184,6 +184,29 @@ select.input { appearance: none; }
 /* Wensen */
 .wish { display: grid; gap: 14px; padding-bottom: 8px; border-bottom: 1px solid var(--line); }
 .wish h2 { font-size: 24px; }
+.wish-sec { gap: 10px; }
+.wish-list { display: grid; border: 1px solid var(--line); background: var(--paper); }
+.wish-row + .wish-row { border-top: 1px solid var(--line); }
+.wish-row { scroll-margin-top: 90px; }
+.wish-body .wish-opts { grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 8px; }
+.wish-body .choice { padding: 12px; }
+.wish-body .swatch { margin: -12px -12px 6px; height: 34px; }
+.wish-head { all: unset; box-sizing: border-box; width: 100%; cursor: pointer; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.3fr) 20px; align-items: center; gap: 12px; padding: 14px 16px; }
+.wish-head:focus-visible { outline: 1px solid var(--accent); outline-offset: -1px; }
+.wish-title { display: grid; gap: 2px; min-width: 0; }
+.wish-title b { font-weight: 600; }
+.wish-title small { color: var(--muted); font: 500 11px var(--mono); letter-spacing: .06em; text-transform: uppercase; }
+.wish-cur { display: flex; align-items: center; gap: 8px; justify-content: flex-end; text-align: right; min-width: 0; font-size: 14px; }
+.wish-cur > span:last-child { overflow: hidden; text-overflow: ellipsis; }
+.wish-cur small { color: var(--muted); }
+.wish-cur .swatch { width: 16px; height: 16px; flex: none; margin: 0; display: inline-block; border: 1px solid var(--line2); border-radius: 50%; }
+.wish-row.done .wish-title b::before { content: '✓ '; color: var(--accent); }
+.wish-chev { width: 18px; height: 18px; fill: none; stroke: var(--muted); stroke-width: 2; transition: transform .2s; }
+.wish-row.open .wish-chev { transform: rotate(180deg); stroke: var(--accent); }
+.wish-row.open { background: linear-gradient(var(--accent-soft), var(--accent-soft)), var(--paper); }
+.wish-body { padding: 0 16px 16px; display: grid; gap: 10px; animation: wishIn .2s var(--ease-out, ease-out); }
+.wish-q { color: var(--muted); font-size: 14px; }
+@keyframes wishIn { from { opacity: 0; transform: translateY(-4px); } }
 .wish-opts { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 10px; }
 .wish-opts .choice { gap: 4px; padding: 14px; }
 .swatch { display: block; height: 44px; margin: -14px -14px 8px; border-bottom: 1px solid var(--line); }

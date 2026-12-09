@@ -1,3 +1,4 @@
+import { useEffect, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { useStore } from '../store';
 import { CATALOG, BASIS_UNIT } from '../data/catalog';
@@ -19,16 +20,32 @@ export function Wensen() {
   const customers = useStore((s) => s.customers);
   const customer = customers.find((c) => c.id === id);
   const update = useStore((s) => s.updateCustomer);
+  // één keuze tegelijk open (undefined = vanzelf de eerste die nog gekozen moet worden)
+  const [openSel, setOpen] = useState<string | null | undefined>(undefined);
+  // de keuze die net openging in beeld brengen (niet bij het openen van de pagina: die begint bovenaan)
+  useEffect(() => {
+    if (openSel) document.getElementById(`w-${openSel}`)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  }, [openSel]);
   if (!customer) return <div className="empty">{tx('Klant niet gevonden.')}{' '}<Link to="/klanten">{tx('Terug')}</Link></div>;
 
   const q = quantities(customer.survey);
   const groups = CATALOG[account.trade];
   const wishes = customer.wishes ?? {};
   const relevant = groups.filter((g) => q[g.basis] > 0);
-  const chosen = relevant.filter((g) => wishes[g.id]).length;
+  const required = relevant.filter((g) => !g.optional);
+  const chosen = required.filter((g) => wishes[g.id]).length;
   const signed = !!customer.quote?.signedAt;
+  const firstOpen = required.find((g) => !wishes[g.id])?.id ?? null;
+  const open = openSel === undefined ? (signed ? null : firstOpen) : openSel;
 
-  const pick = (g: string, o: string) => { if (!signed) update(customer.id, { wishes: { ...wishes, [g]: o } }); };
+  const pick = (g: string, o: string) => {
+    if (signed) return;
+    const next = { ...wishes, [g]: o };
+    update(customer.id, { wishes: next });
+    // na een keuze: dicht, en meteen door naar de volgende die nog open staat
+    setOpen(required.find((x) => !next[x.id] && x.id !== g)?.id ?? null);
+  };
+  const sections = [...new Set(relevant.map((g) => g.section))];
   const done = () => {
     if (!customer.quote) update(customer.id, { quote: { nr: nextQuoteNr(customers), lines: [], vat: defaultVat(customer), createdAt: Date.now() }, status: 'offerte' });
     nav(`/klant/${customer.id}/offerte${signed ? '' : '?bereken=1'}`);
@@ -58,27 +75,49 @@ export function Wensen() {
         </section>
       )}
 
-      {groups.map((g) => {
-        const qty = q[g.basis];
-        if (qty <= 0) return null;
-        return (
-          <section key={g.id} className="wish">
-            <div className="row" style={{ justifyContent: 'space-between', flexWrap: 'wrap' }}>
-              <div><div className="eyebrow">{W(g.title)}</div><h2>{W(g.question)}</h2></div>
-              <span className="tag">{tx('{v} gemeten', { v: BASIS_UNIT[g.basis] === 'stuk' ? tx('{qty} stuks', { qty }) : `${fmtM(qty)} ${BASIS_UNIT[g.basis]}` })}</span>
-            </div>
-            <div className="wish-opts">
-              {g.options.map((o) => (
-                <button key={o.id} className={'choice' + (wishes[g.id] === o.id ? ' on' : '')} onClick={() => pick(g.id, o.id)} disabled={signed}>
-                  {o.swatch && <span className="swatch" style={{ background: o.swatch }} />}
-                  <b>{W(o.label)}</b>
-                  {o.sub && <span className="muted" style={{ fontSize: 13 }}>{W(o.sub)}</span>}
-                </button>
-              ))}
-            </div>
-          </section>
-        );
-      })}
+      {sections.map((sec) => (
+        <section key={sec} className="wish wish-sec">
+          <div className="eyebrow">{W(sec)}</div>
+          <div className="wish-list">
+            {relevant.filter((g) => g.section === sec).map((g) => {
+              const qty = q[g.basis];
+              const cur = g.options.find((o) => o.id === wishes[g.id]);
+              const isOpen = open === g.id;
+              const amount = g.basis === 'post' ? '' : BASIS_UNIT[g.basis] === 'stuk' ? tx('{qty} stuks', { qty }) : `${fmtM(qty)} ${BASIS_UNIT[g.basis]}`;
+              return (
+                <div key={g.id} id={`w-${g.id}`} className={'wish-row' + (isOpen ? ' open' : '') + (cur ? ' done' : '')}>
+                  <button className="wish-head" onClick={() => setOpen(isOpen ? null : g.id)} aria-expanded={isOpen}>
+                    <span className="wish-title">
+                      <b>{W(g.title)}</b>
+                      {amount && <small>{amount}</small>}
+                    </span>
+                    <span className="wish-cur">
+                      {cur?.swatch && <span className="swatch" style={{ background: cur.swatch }} />}
+                      {cur ? <span>{W(cur.label)}{cur.sub ? <small> · {W(cur.sub)}</small> : null}</span>
+                        : <span className="muted">{g.optional ? tx('Optioneel') : tx('Kiezen')}</span>}
+                    </span>
+                    <svg className="wish-chev" viewBox="0 0 24 24" aria-hidden><path d="m6 9 6 6 6-6" /></svg>
+                  </button>
+                  {isOpen && (
+                    <div className="wish-body">
+                      <div className="wish-q">{W(g.question)}</div>
+                      <div className="wish-opts">
+                        {g.options.map((o) => (
+                          <button key={o.id} className={'choice' + (wishes[g.id] === o.id ? ' on' : '')} onClick={() => pick(g.id, o.id)} disabled={signed}>
+                            {o.swatch && <span className="swatch" style={{ background: o.swatch }} />}
+                            <b>{W(o.label)}</b>
+                            {o.sub && <span className="muted" style={{ fontSize: 13 }}>{W(o.sub)}</span>}
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+                  )}
+                </div>
+              );
+            })}
+          </div>
+        </section>
+      ))}
 
       {relevant.length > 0 && (
         <section className="wish note-box">
@@ -99,8 +138,8 @@ export function Wensen() {
 
       {relevant.length > 0 && (
         <div className="sticky-bar">
-          <span>{tx('{chosen} van {length} gekozen', { chosen, length: relevant.length })}</span>
-          <button className="btn primary" disabled={chosen < relevant.length} onClick={done}>
+          <span>{tx('{chosen} van {length} gekozen', { chosen, length: required.length })}</span>
+          <button className="btn primary" disabled={chosen < required.length} onClick={done}>
             {signed ? tx('Getekende offerte bekijken') : tx('Alles nagekeken: maak de offerte')}
           </button>
         </div>

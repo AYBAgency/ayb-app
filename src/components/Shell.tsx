@@ -44,6 +44,12 @@ function useOnline() {
 
 export function Shell() {
   const { pathname } = useLocation();
+  // elke pagina begint bovenaan (ook na terugkeren of doorklikken)
+  useEffect(() => {
+    try { history.scrollRestoration = 'manual'; } catch { /* oud toestel */ }
+    window.scrollTo(0, 0); document.scrollingElement?.scrollTo(0, 0);
+    document.querySelectorAll('.main, main').forEach((el) => { (el as HTMLElement).scrollTop = 0; });
+  }, [pathname]);
   const account = useStore((s) => s.account)!;
   const open = useStore((s) => s.customers.filter((c) => c.quote && !c.quote.signedAt).length);
   const late = useStore((s) => s.customers.flatMap((c) => c.invoices ?? []).filter((i) => !i.paidAt && i.due < Date.now()).length);
