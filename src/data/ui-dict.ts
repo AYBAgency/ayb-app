@@ -1092,4 +1092,5 @@ export const UI: Record<string, [string, string]> = {
   'U maakte deze maand al {n} nieuwe klanten. Dat is het maximum van uw pakket {p}.': ['Vous avez déjà créé {n} nouveaux clients ce mois-ci. C\'est le maximum de votre formule {p}.', 'You already added {n} new customers this month. That is the maximum for your {p} plan.'],
   'Vanaf {d} kunt u weer nieuwe klanten maken. Onbeperkt nieuwe klanten zit in Pro en Bedrijf.': ['À partir du {d}, vous pourrez à nouveau créer des clients. Les nouveaux clients illimités sont inclus dans Pro et Bedrijf.', 'From {d} you can add new customers again. Unlimited new customers come with Pro and Bedrijf.'],
   'Nog {n} van {max} nieuwe klanten deze maand in uw pakket {p}.': ['Encore {n} sur {max} nouveaux clients ce mois-ci dans votre formule {p}.', '{n} of {max} new customers left this month in your {p} plan.'],
+  'Tot 10 nieuwe klanten per maand': ['Jusqu\'à 10 nouveaux clients par mois', 'Up to 10 new customers per month'],
 };
