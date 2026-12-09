@@ -43,7 +43,7 @@ export function Viewer3D({ account, customer, height = 460 }: { account: Account
   // zodat het beeld (en de camera) gewoon doorloopt. Het eenvoudige model bouwt opnieuw bij elke keuze.
   const isReal = !!site && real;
   const useGoogle = isReal && !!GOOGLE_KEY && !site!.data.example && google !== 'uit' && customer.lat != null && customer.lon != null && !noGoogle3d(customer.lat, customer.lon);
-  const key = JSON.stringify(isReal ? [account.trade, 'echt', useGoogle] : [customer.survey, customer.wishes, account.trade, nieuw]);
+  const key = JSON.stringify(isReal ? [account.trade, 'echt', useGoogle, google === 'klaar'] : [customer.survey, customer.wishes, account.trade, nieuw]);
   const model = useRef<Model | null>(null);
   const latest = useRef({ customer, nieuw }); latest.current = { customer, nieuw };
   useEffect(() => {
@@ -69,7 +69,7 @@ export function Viewer3D({ account, customer, height = 460 }: { account: Account
     }
     // eerst altijd ons eigen 3D-huis op een sokkel: de klant ziet meteen iets
     let ownPed: THREE.Object3D | null = null;
-    if (focus) {
+    if (focus && !(useGoogle && google === 'klaar')) {
       focusObject(m.scene, focusUniforms(focus));
       ownPed = pedestal(focus); ownPed.userData.noAO = true; m.scene.add(ownPed);
       m.scene.fog = null;
@@ -90,22 +90,20 @@ export function Viewer3D({ account, customer, height = 460 }: { account: Account
           console.warn('[3d] Google 3D niet beschikbaar:', why);
           if (/vlakke|geen 3D/.test(why)) rememberNoGoogle3d(lat, lon);
           // eigen huis blijft gewoon staan; Google opruimen buiten de laad-gebeurtenis
-          if (g === gv && !gOn) { g = null; setTimeout(() => { m.scene.remove(gv.group); gv.dispose(); }, 0); }
+          if (gOn) { setGoogle('uit'); return; }
+          if (g === gv) { g = null; setTimeout(() => { m.scene.remove(gv.group); gv.dispose(); }, 0); }
         },
-        onReady: () => {
-          if (g !== gv || gOn) return;
-          gOn = true; m.onlyRoof!();
-          if (ownPed) m.scene.remove(ownPed);
-          gv.show();
-          m.scene.fog = new THREE.Fog(SKY.fog, 90, 260);
-          ctl.maxDistance = 140;
-          goView.current?.(viewNow.current);
-          setGoogle('klaar');
-          setTimeout(() => console.info('[3d] na omschakelen', JSON.stringify({ cam: cam.position.toArray().map((v) => +v.toFixed(1)), target: ctl.target.toArray().map((v) => +v.toFixed(1)), near: cam.near, far: cam.far, turnY: gv.group.children[0]?.position.y })), 4000);
-        },
+        // er is echt 3D: opnieuw opbouwen in Google-stand (het eigen huis stond er intussen al)
+        onReady: () => { if (g === gv && !gOn) setGoogle('klaar'); },
       });
       g = gv;
       m.scene.add(gv.group);
+      if (google === 'klaar') {
+        gOn = true; m.onlyRoof();
+        if (ownPed) m.scene.remove(ownPed);
+        gv.show();
+        m.scene.fog = new THREE.Fog(SKY.fog, 90, 260);
+      }
     }
     // echt huis: schaduw in hoeken en tegen muren (ambient occlusion), randen glad (MSAA)
     let comp: EffectComposer | null = null, ao: GTAOPass | null = null;
@@ -125,7 +123,7 @@ export function Viewer3D({ account, customer, height = 460 }: { account: Account
     }
     const ctl = new OrbitControls(cam, r.domElement); ctl.target.copy(m.target); ctl.enableDamping = true;
     ctl.maxPolarAngle = m.kind === 'echt' ? Math.PI / 2.25 : Math.PI / 2.05; ctl.minDistance = 4; ctl.maxDistance = m.kind === 'echt' ? 75 : m.size * 3;
-    if (camState.current && m.kind === 'echt') { cam.position.copy(camState.current.pos); ctl.target.copy(camState.current.target); }
+    if (camState.current && m.kind === 'echt' && !gOn) { cam.position.copy(camState.current.pos); ctl.target.copy(camState.current.target); }
     // standpunt: voorkant, achterkant of van boven, met een korte vlucht ernaartoe
     let fly: { from: THREE.Vector3; to: THREE.Vector3; tFrom: THREE.Vector3; t0: number } | null = null;
     const spot = (v: 'voor' | 'achter' | 'boven') => {
@@ -137,9 +135,9 @@ export function Viewer3D({ account, customer, height = 460 }: { account: Account
       return m.target.clone().addScaledVector(dir, Math.cos(el2) * dist).add(new THREE.Vector3(0, Math.sin(el2) * dist, 0));
     };
     goView.current = (v) => { const to = spot(v); if (to) fly = { from: cam.position.clone(), to, tFrom: ctl.target.clone(), t0: performance.now() }; };
-    if (front && !camState.current) { const p0 = spot('voor'); if (p0) cam.position.copy(p0); }
+    if (front && (!camState.current || gOn)) { const p0 = spot(gOn ? viewNow.current : 'voor'); if (p0) cam.position.copy(p0); }
     setHasViews(!!front);
-    if (focus) ctl.maxDistance = Math.max(30, focus.radius * 2.2);
+    if (focus) ctl.maxDistance = gOn ? 140 : Math.max(30, focus.radius * 2.2);
     ctl.update();
     const size = () => { const w = el.clientWidth; r.setSize(w, height); comp?.setSize(w, height); cam.aspect = w / height; cam.updateProjectionMatrix(); };
     size(); const ro = new ResizeObserver(size); ro.observe(el);
