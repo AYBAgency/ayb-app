@@ -5,7 +5,8 @@ from PIL import Image, ImageDraw, ImageFilter, ImageFont
 W, H, FPS, SR = 1080, 1920, 30, 48000
 GOLD, GLOW, NAVY = (201, 162, 74), (240, 205, 130), (8, 13, 24)
 kling, stem, eind, uit = sys.argv[1:5]
-T_VAL, T_WEG, T_KLING = 5.6, 8.6, 10.0
+import os
+T_VAL, T_WEG, T_KLING = (float(os.environ.get(k, d)) for k, d in (("T_VAL", 5.6), ("T_WEG", 8.6), ("T_KLING", 10.0)))
 def font(sz, bold=False):
     for p in (["/System/Library/Fonts/Supplemental/Arial Bold.ttf", "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf"] if bold else
               ["/System/Library/Fonts/Supplemental/Arial.ttf", "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf"]):
