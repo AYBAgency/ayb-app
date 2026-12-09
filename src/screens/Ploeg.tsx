@@ -5,6 +5,7 @@ import { crewsOf, jobDays, midnight, DAY } from '../lib/planning';
 import { classify, fmtHM, newId, REPORT_LABEL, shiftMinutes, type Shift } from '../lib/werf';
 import { WeatherCard } from '../components/WeatherCard';
 import { ViewAs } from '../components/ViewAs';
+import { CrewOwnerBar } from '../components/OwnerBar';
 import { fmtM } from '../lib/survey';
 import { t as tx, uiLocale, uiLang, SPEECH_LOCALE } from '../lib/ui';
 
@@ -69,13 +70,13 @@ export function PloegView({ account, customers, send, crewFixed, onLogout }: { a
         {onLogout ? <button className="btn small" onClick={onLogout}>{tx('Afmelden')}</button> : <ViewAs />}
       </header>
       <main className="portal-main">
+        {!crewFixed && <CrewOwnerBar crewId={crew.id} onCrew={(id) => { setCrew(id); try { localStorage.setItem('ayb-ploeg', id); } catch { /* */ } }} />}
         <div className="row" style={{ justifyContent: 'space-between', flexWrap: 'wrap', gap: 10 }}>
           <div>
             <div className="lbl">{new Date().toLocaleDateString(uiLocale(), { weekday: 'long', day: 'numeric', month: 'long' })}</div>
             <h1>{tx('Goeiedag,')}{' '}<em>{crew.name}</em></h1>
             {crew.members && <span className="muted">{crew.members}</span>}
           </div>
-          {!crewFixed && crews.length > 1 && <select className="input" style={{ maxWidth: 200 }} value={crew.id} onChange={(e) => { setCrew(e.target.value); try { localStorage.setItem('ayb-ploeg', e.target.value); } catch { /* */ } }}>{crews.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}</select>}
         </div>
 
         {!site ? <div className="empty">{tx('Geen werf gepland voor {name}. De planning komt van {name2}.', { name: crew.name, name2: account.name })}</div> : <>

@@ -14,6 +14,7 @@ import { MicButton } from '../components/MicButton';
 import { RidgeQuestion, RoofSketchView, facesFrom, useAutoFaces, useRoofSketch, withSpots } from '../components/RoofSketch';
 import { spokenMeters, spokenDegrees, normalizeSpoken, DEG, SAY } from '../lib/speech';
 import { t as tx } from '../lib/ui';
+import { LaserStatus } from '../components/LaserStatus';
 
 export function Meten() {
   const { id } = useParams();
@@ -285,9 +286,19 @@ function DakMeten({ survey, save, customer }: { survey: Survey; save: (s: Survey
   const blank = { name: tx('Dakvlak {v}', { v: survey.roof.length + 1 }), width: '', length: '', slope: '35', covering: 'pannen' as Covering };
   const [form, setForm] = useState(blank);
   const [field, setField] = useState<'width' | 'length'>('width');
+  const laserState = useLaser((s) => s.status);
+  // laser: eerst de breedte langs de goot, dan van de goot tot de nok; daarna bewaart de app het vlak en gaat naar het volgende
   const laser = useLaserInput((m) => {
-    setForm((f) => ({ ...f, [field]: fmtM(m.distance, 3) }));
-    if (field === 'width') setField('length');
+    const v = fmtM(m.distance, 3);
+    if (field === 'width') { setForm((f) => ({ ...f, width: v })); setField('length'); setNote(tx('Breedte {v} m. Meet nu van de goot tot de nok.', { v })); return; }
+    const f2 = { ...form, length: v };
+    if (!parseMeters(f2.width)) { setForm(f2); setField('width'); return; }
+    const no = curNo;
+    const roof = commit(f2);
+    if (!roof) { setForm(f2); return; }
+    const next = roof[no]; // het vlak na dit (nummers beginnen bij 1)
+    if (editId && next) { pick(next); setNote(tx('Dakvlak {n} bewaard. Nu dakvlak {m}: meet de breedte langs de goot.', { n: no, m: no + 1 })); }
+    else setNote(tx('Dakvlak {n} bewaard.', { n: no }));
   });
 
   // dakvlakken uit de luchtfoto: meteen en vanzelf overnemen, zodat de dakdekker ze meteen ziet
@@ -319,15 +330,15 @@ function DakMeten({ survey, save, customer }: { survey: Survey; save: (s: Survey
   };
   const fresh = (n = survey.roof.length, keep = form) => { setEditId(null); setField('width'); setForm({ ...blank, name: tx('Dakvlak {v}', { v: n + 1 }), slope: keep.slope, covering: keep.covering }); };
   /** Bewaren: een gekozen dakvlak bijwerken, of een nieuw toevoegen. */
-  const commit = (f2: typeof form) => {
+  const commit = (f2: typeof form): RoofFace[] | null => {
     const fw = parseMeters(f2.width), fl = parseMeters(f2.length), fs = Number(f2.slope.replace(',', '.'));
-    if (!fw || !fl) return false;
+    if (!fw || !fl) return null;
     const old = editId ? survey.roof.find((x) => x.id === editId) : undefined;
     const face: RoofFace = { id: editId ?? uid(), name: f2.name, width: fw, length: fl, slope: isFinite(fs) ? fs : 0, covering: (isFinite(fs) ? fs : 0) < 10 ? 'plat' : f2.covering === 'plat' ? 'pannen' : f2.covering, ...(old?.spot ? { spot: old.spot } : {}) };
     const roof = editId ? survey.roof.map((x) => (x.id === editId ? face : x)) : [...survey.roof, face];
     save({ ...survey, roof, roofAuto: false });
     fresh(roof.length, f2);
-    return true;
+    return roof;
   };
   const add = () => { commit(form); };
   // tikken op de luchtfoto: op een nummer = dat vlak kiezen; elders = het gekozen vlak daar leggen
@@ -364,6 +375,7 @@ function DakMeten({ survey, save, customer }: { survey: Survey; save: (s: Survey
     }
   };
   const total = survey.roof.reduce((a, f) => a + faceArea(f), 0);
+  const laserOk = laserState === 'herkend' || !!laser.simulate;
   const goot = survey.roof.filter((f) => f.covering !== 'plat').reduce((a, f) => a + f.width, 0);
 
   // eenvoudige tekening: vlakken naast elkaar, op schaal
@@ -455,9 +467,14 @@ function DakMeten({ survey, save, customer }: { survey: Survey; save: (s: Survey
           <input className="face-name" value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} aria-label={tx('Naam van het dakvlak')} />
           {w && l ? <span className="face-area mono">{fmtM(w * l)} m²</span> : null}
         </div>
-        <div className="face-mode">{editId
-          ? <><span>{tx('U meet nu dakvlak {n}, goud op de tekening.', { n: curNo })}</span><button className="linkbtn" onClick={() => fresh()}>{tx('+ Nieuw dakvlak')}</button></>
-          : <span>{survey.roof.length ? tx('Nieuw dakvlak. Tik op een vlak in de tekening om het opnieuw te meten.') : tx('Meet het eerste dakvlak.')}</span>}</div>
+        <ol className="msteps">
+          <li className={laserOk ? 'done' : 'now'}><b>{tx('Laser')}</b>{laser.simulate ? <span className="muted">{tx('Testlaser klaar om te meten')}</span> : <LaserStatus />}</li>
+          <li className={editId || !survey.roof.length ? 'done' : 'now'}><b>{tx('Kies het dakvlak')}</b>
+            <span className="muted">{editId ? tx('U meet nu dakvlak {n}, goud op de tekening.', { n: curNo }) : survey.roof.length ? tx('Tik op een nummer op de foto of in de lijst.') : tx('Nieuw dakvlak {n}.', { n: curNo })}</span>
+            {editId && <button className="linkbtn" onClick={() => fresh()}>{tx('+ Nieuw dakvlak')}</button>}</li>
+          <li className={laserOk && (editId || !survey.roof.length) ? 'now' : ''}><b>{field === 'width' ? tx('Meet de breedte langs de goot') : tx('Meet van de goot tot de nok')}</b>
+            <span className="muted">{field === 'width' ? tx('Daarna vraagt de app de lengte.') : tx('Daarna bewaart de app het vlak en gaat naar het volgende.')}</span></li>
+        </ol>
         <div className="mtiles">
           <label className={'mtile' + (field === 'width' ? ' active' : '')}>
             <span>{tx('Breedte')}<small>{tx('langs de goot')}</small></span>

@@ -396,6 +396,50 @@ function distToEdge(r: Ring, x: number, y: number) {
   return d;
 }
 
+/** Huizen die (via elkaar) tegen het huis van de klant aan staan: dezelfde rij. Alleen voor gewone woningen. */
+function rowOf(fps: Ring[], target: number) {
+  const row = new Set<number>();
+  const t = fps[target];
+  if (!t || Math.abs(area(t)) > 400) return row;
+  const ta = Math.abs(area(t));
+  const touch = (a: Ring, b: Ring) => a.some(([x, y]) => distToEdge(b, x, y) < 0.7) || b.some(([x, y]) => distToEdge(a, x, y) < 0.7);
+  let front = [target];
+  for (let hop = 0; hop < 5 && front.length; hop++) {
+    const next: number[] = [];
+    for (const f of front) fps.forEach((r, i) => {
+      if (i === target || row.has(i) || r.length < 3) return;
+      const a = Math.abs(area(r));
+      if (a < 15 || a > ta * 3) return; // garage of groot gebouw: geen rijhuis
+      if (touch(fps[f], r)) { row.add(i); next.push(i); }
+    });
+    front = next;
+  }
+  return row;
+}
+/** Pan of lei volgens de kleur op de luchtfoto. */
+function roofKindAt(ring: Ring, ps: PreparedSite): 'pan' | 'lei' {
+  const xs = ring.map((p) => p[0]), ys = ring.map((p) => p[1]), cs: [number, number, number][] = [];
+  for (let y = Math.min(...ys) + 0.5; y < Math.max(...ys); y += 0.7) for (let x = Math.min(...xs) + 0.5; x < Math.max(...xs); x += 0.7) if (inside(ring, x, y) && distToEdge(ring, x, y) > 0.5) cs.push(ps.px(x, y));
+  const med = (k: number) => { const v = cs.map((c) => c[k]).sort((a, b) => a - b); return v.length ? v[v.length >> 1] : 0.4; };
+  const hsl = { h: 0, s: 0, l: 0 }; new THREE.Color().setRGB(med(0), med(1), med(2)).getHSL(hsl);
+  return (hsl.h < 0.11 || hsl.h > 0.95) && hsl.s > 0.18 ? 'pan' : 'lei';
+}
+/** Dak van een buur in de rij: zelfde vorm, helling en nokrichting als het grootste dakdeel van de klant. */
+function rowSketch(sk: RoofSketch, ring: Ring): RoofSketch | null {
+  const p = sk.parts[0];
+  if (!p || (p.kind !== 'zadel' && p.kind !== 'schild')) return null;
+  const ux = Math.cos(p.angle), uy = Math.sin(p.angle), vx = -uy, vy = ux;
+  const us = ring.map(([x, y]) => x * ux + y * uy), vs = ring.map(([x, y]) => x * vx + y * vy);
+  const u0 = Math.min(...us), u1 = Math.max(...us), v0 = Math.min(...vs), v1 = Math.max(...vs);
+  const len = u1 - u0, span = v1 - v0;
+  if (len < 2 || span < 3 || Math.abs(area(ring)) / (len * span) < 0.85) return null; // geen rechthoek: eigen dak houden
+  const at = (u: number, v: number): [number, number] => [u * ux + v * vx, u * uy + v * vy];
+  const vm = (v0 + v1) / 2;
+  const part = { ...p, no: 1, kind: 'zadel' as const, rect: [at(u0, v0), at(u1, v0), at(u1, v1), at(u0, v1)], len, span,
+    ridge: [at(u0, vm), at(u1, vm)] as [[number, number], [number, number]], mid: at((u0 + u1) / 2, vm), sure: true, guess: p.guess };
+  return { ...sk, parts: [part] };
+}
+
 /** Dak uit de bevestigde schets: per dakdeel een zadel-, schild-, lessenaars- of plat dak met echte vlakken.
  * Goothoogte en nokhoogte komen uit de hoogtekaart; de vorm en de richting van de nok uit de schets. */
 function sketchRoof(sk: RoofSketch, ring: Ring, dsm: (x: number, y: number) => number, base: number) {
@@ -715,8 +759,12 @@ export function buildSite(account: Account, ps: PreparedSite, sk?: RoofSketch | 
   const gutterMeshes: THREE.Mesh[] = [];
   const gutterMat = new THREE.MeshStandardMaterial({ color: '#8d949b', metalness: 0.7, roughness: 0.35 });
   const nbGutterMat = [gutterMat.clone(), new THREE.MeshStandardMaterial({ color: '#3b3f43', metalness: 0.2, roughness: 0.5 })];
+  // rijhuizen: de buren in dezelfde rij krijgen dezelfde gevel, dezelfde dakpan en hetzelfde dak als het huis van de klant
+  const row = rowOf(fps, data.target);
+  const rowKind = data.target >= 0 && fps[data.target] ? roofKindAt(fps[data.target], ps) : 'pan';
   fps.forEach((ring0, bi) => {
     if (ring0.length < 3 || Math.abs(area(ring0)) < 4) return;
+    const inRow = row.has(bi);
     if (ring0.some(([x, y]) => Math.abs(x) > RADIUS - 0.5 || Math.abs(y) > RADIUS - 0.5)) return; // buiten de luchtfoto
     const isT = bi === data.target;
     const ring = densify(ring0, C);
@@ -732,12 +780,13 @@ export function buildSite(account: Account, ps: PreparedSite, sk?: RoofSketch | 
     const fx = fit.exact && isConvex(ring0) && fit.exact.edges.length <= 8 ? fit.exact : null;
     const ex = fx ? roofFaces(clean(ring0), fx) : null;
     // huis van de klant: het dak zoals bevestigd bij de luchtfoto (dakdelen, nok, schild, plat)
-    const sr = isT && sk ? sketchRoof(sk, ring0, dsm, base + h0) : null;
+    const rsk = !isT && inRow && sk ? rowSketch(sk, ring0) : null;
+    const sr = isT && sk ? sketchRoof(sk, ring0, dsm, base + h0) : rsk ? sketchRoof(rsk, ring0, dsm, base + h0) : null;
     const roofH = (x: number, y: number) => (sr ? sr.h(x, y) : ex ? ex.h(x, y) : fit(x, y)) - h0;
     const keyOf = (x: number, y: number) => `${x.toFixed(3)},${y.toFixed(3)}`;
     const edgeTop = new Map<string, number>();
     ring.forEach(([x, y]) => edgeTop.set(keyOf(x, y), roofH(x, y)));
-    const fi = isT ? 0 : (Math.abs(Math.round(xs[0] * 7 + ys[0] * 13)) % FACADES.length);
+    const fi = isT || inRow ? 0 : (Math.abs(Math.round(xs[0] * 7 + ys[0] * 13)) % FACADES.length);
 
     // echte dakkleur: mediaan van de luchtfoto binnen het grondplan
     const cs: [number, number, number][] = [];
@@ -745,7 +794,7 @@ export function buildSite(account: Account, ps: PreparedSite, sk?: RoofSketch | 
     const med = (k: number) => { const v = cs.map((c) => c[k]).sort((a, b) => a - b); return v.length ? v[v.length >> 1] : 0.4; };
     const tint = [toLin(med(0)), toLin(med(1)), toLin(med(2))];
     const hsl = { h: 0, s: 0, l: 0 }; new THREE.Color().setRGB(med(0), med(1), med(2)).getHSL(hsl);
-    const kind: 'pan' | 'lei' = (hsl.h < 0.11 || hsl.h > 0.95) && hsl.s > 0.18 ? 'pan' : 'lei';
+    const kind: 'pan' | 'lei' = inRow ? rowKind : (hsl.h < 0.11 || hsl.h > 0.95) && hsl.s > 0.18 ? 'pan' : 'lei';
     const tl = lumLin(tint);
 
     // muren met plint
@@ -770,7 +819,7 @@ export function buildSite(account: Account, ps: PreparedSite, sk?: RoofSketch | 
       fascia.quad([ax - nax * o, ta - 0.24, -(ay - nay * o)], [ax, ta - 0.24, -ay], [bx, tb - 0.24, -by], [bx - nax * o, tb - 0.24, -(by - nay * o)]); // onderkant
     }
     // ramen (niet in gemene muren), voordeur bij het huis van de klant aan de straatkant
-    const fb = isT ? tFrame : frames[bi % 5 === 0 ? 1 : 0];
+    const fb = isT ? tFrame : frames[inRow || bi % 5 !== 0 ? 0 : 1];
     // voorgevel = de vrije gevel met het meeste open zicht (straat, gracht), daar komen de deur en de camera
     let doorEdge = -1, frontX = 0, frontY = -1;
     if (isT) {
@@ -826,7 +875,9 @@ export function buildSite(account: Account, ps: PreparedSite, sk?: RoofSketch | 
           for (let t = 1; t < poly.length - 1; t++) for (const [x, y] of [poly[0], poly[t], poly[t + 1]]) {
             const h = pr.f.h(x, y) - h0;
             const uu = flat ? x / 1.2 : (-dy * x + dx * y) / 1.2, vv = flat ? y / 1.2 : ((dx * x + dy * y) * stretch) / 1.2;
-            pushRoof(tNow, x, y, h, uu, vv); pushRoof(tNew, x, y, h, uu, vv);
+            if (isT) { pushRoof(tNow, x, y, h, uu, vv); pushRoof(tNew, x, y, h, uu, vv); }
+            else if (flat) pushRoof(roofFlat, x, y, h, ...photoUv(x, y));
+            else pushRoof(kind === 'pan' ? roofPan : roofLei, x, y, h, uu, vv);
           }
         }
         // binnenmuurtjes waar een dakdeel tegen een ander deel aankomt (topgevel boven het lagere dak)
@@ -911,7 +962,7 @@ export function buildSite(account: Account, ps: PreparedSite, sk?: RoofSketch | 
       const tops = ring.map(([x, y]) => edgeTop.get(keyOf(x, y))!);
       const hi = Math.max(...tops), lo = Math.min(...tops);
       if (hi - lo > 1.2) {
-        const mat = isT ? gutterMat : nbGutterMat[bi % 2];
+        const mat = isT || inRow ? gutterMat : nbGutterMat[bi % 2];
         let run: THREE.Vector3[] = [], grounds: number[] = [];
         const flush = () => {
           if (run.length > 1 && run[0].distanceTo(run[run.length - 1]) > 1.5) {

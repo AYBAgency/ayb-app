@@ -97,7 +97,7 @@ export function Shell() {
           </div>
         </header>
         {/* op de telefoon alleen bij het meten: elders neemt het enkel plaats in */}
-        {pathname.endsWith('/meten') && <div className="mobile-status"><LaserStatus compact /></div>}
+        {pathname.endsWith('/meten') && account.trade !== 'dak' && <div className="mobile-status"><LaserStatus compact /></div>}
         <div className="route" key={pathname}><Gate><Outlet /></Gate></div>
       </div>
       <nav className="tabbar">

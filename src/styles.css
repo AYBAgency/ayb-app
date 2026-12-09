@@ -837,3 +837,20 @@ html, body { overflow-x: clip; max-width: 100%; overscroll-behavior-x: none; }
 .plan-lines { display: grid; gap: 6px; border-top: 1px solid var(--line); padding-top: 10px; }
 .plan-lines ul { margin: 0; padding-left: 18px; display: grid; gap: 4px; }
 .locked-page { padding: calc(24px + env(safe-area-inset-top)) 16px 24px; }
+/* iPhone: grote titels niet laten afknippen (glyphs groter dan de regel, vooral tijdens het laden van 3D) */
+h1 { line-height: 1.14; padding-block: .06em; overflow: visible; }
+.owner-bar { display: grid; gap: 10px; padding: 14px 16px; border: 1px dashed var(--line2); background: var(--accent-soft); }
+.owner-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; min-width: 0; }
+.owner-row select.input { flex: 1 1 160px; min-width: 0; max-width: 320px; }
+/* meten: drie stappen (laser, vlak kiezen, meten) */
+.msteps { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; counter-reset: ms; }
+.msteps li { counter-increment: ms; display: grid; grid-template-columns: 26px 1fr; column-gap: 10px; row-gap: 4px; align-items: center; padding: 10px 12px; border: 1px solid var(--line); min-width: 0; }
+.msteps li::before { content: counter(ms); grid-row: span 3; align-self: start; width: 26px; height: 26px; border-radius: 50%; display: grid; place-items: center; font: 700 13px var(--mono); border: 1px solid var(--line2); color: var(--muted); }
+.msteps li > * { grid-column: 2; min-width: 0; }
+.msteps li b { font-size: 14px; }
+.msteps li .muted { font-size: 13px; }
+.msteps li.now { border-color: var(--accent); background: var(--accent-soft); }
+.msteps li.now::before { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); }
+.msteps li.done::before { content: '✓'; color: var(--ok); border-color: var(--ok); }
+.msteps .laser-status { padding: 8px 10px; }
+.msteps .linkbtn { justify-self: start; }
