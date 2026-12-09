@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Link, useParams, useSearchParams } from 'react-router-dom';
+import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { QuoteCalc } from '../components/QuoteCalc';
 import { RoofFacesCard } from '../components/RoofSketch';
 import { useStore, euro } from '../store';
@@ -27,6 +27,7 @@ export function Offerte() {
   const [mail, setMail] = useState(customer?.email ?? '');
   const [gsm, setGsm] = useState(customer?.phone ?? '');
   const [params, setParams] = useSearchParams();
+  const nav = useNavigate();
   const calc = params.get('bereken') === '1';
   if (!customer?.quote) return <div className="empty">{tx('Nog geen offerte.')}{' '}<Link to={`/klant/${id}/wensen`}>{tx('Wensen kiezen')}</Link></div>;
 
@@ -42,11 +43,16 @@ export function Offerte() {
   const sign = () => {
     if (!sig || !signer.trim() || !agree) return;
     // voorschotfactuur wordt meteen aangemaakt
-    update(customer.id, signQuote(account, customers, customer, lines, signer.trim(), sig, { email: mail.trim(), phone: gsm.trim() }));
+    const p = signQuote(account, customers, customer, lines, signer.trim(), sig, { email: mail.trim(), phone: gsm.trim() });
+    // bestelling bij de leverancier meteen klaarzetten: de mail opent in het mailprogramma van de vakman (één tik op verzenden)
+    const ords = orders(account, { ...customer, ...p } as Customer, lines);
+    update(customer.id, { ...p, ...(ords.length ? { orderedAt: Date.now() } : {}) });
     setSigning(false);
-    // meteen de mail met de premies klaarzetten in het mailprogramma van de vakman (één tik op verzenden)
+    // daarna het klantprofiel: startdatum kiezen (komt ook op de klantenpagina)
+    nav(`/klant/${customer.id}/profiel?map=start`);
     const pm = mail.trim() ? premieMail(account, { ...customer, email: mail.trim() }, lines, t.incl) : null;
-    if (pm) setTimeout(() => { location.href = pm; }, 600);
+    const first = ords[0]?.href ?? pm;
+    if (first) setTimeout(() => { location.href = first; }, 700);
   };
 
   return (
@@ -60,6 +66,7 @@ export function Offerte() {
       <article className="sheet">
         <header>
           <div>
+            {account.logo && <img className="sheet-img" src={account.logo} alt="" />}
             <div className="sheet-logo">{account.company}</div>
             <div>{account.name}{account.phone && ` · ${account.phone}`}</div>
             {account.email && <div>{account.email}</div>}
@@ -144,7 +151,7 @@ export function Offerte() {
           <span className="eyebrow" style={{ color: 'var(--ok)' }}>{tx('Getekend op {v}', { v: new Date(quote.signedAt!).toLocaleString(uiLocale(), { dateStyle: 'long', timeStyle: 'short' }) })}</span>
           <p className="muted" style={{ margin: 0 }}>{tx('Facturen, bestelling bij de leverancier en premies staan in het klantprofiel.')}</p>
           <div className="row" style={{ gap: 8, flexWrap: 'wrap' }}>
-            <Link className="btn primary" to={`/klant/${customer.id}/profiel?map=facturen`}>{tx('Naar het klantprofiel')}</Link>
+            <Link className="btn primary" to={`/klant/${customer.id}/profiel?map=start`}>{tx('Naar het klantprofiel')}</Link>
             {pMail && <a className="btn small" href={pMail}>{tx('Premies mailen naar de klant')}</a>}
           </div>
         </div>

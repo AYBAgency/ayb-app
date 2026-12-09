@@ -701,11 +701,17 @@ body::before { content: ''; position: fixed; top: 0; left: 0; right: 0; height: 
 .qcalc.out { animation: none; }
 @keyframes qIn { from { opacity: 0; } } @keyframes qOut { to { opacity: 0; transform: scale(1.02); } }
 .qcalc-box { width: min(420px, 100%); display: grid; gap: 14px; justify-items: center; text-align: center; }
-.qcalc-ring { width: 120px; height: 120px; transform: rotate(-90deg); }
-.qcalc-ring circle { fill: none; stroke-width: 5; }
-.qcalc-ring .bg { stroke: var(--line); }
-.qcalc-ring .fg { stroke: var(--accent); stroke-dasharray: 327; stroke-linecap: round; transition: stroke-dashoffset .55s var(--ease-out, ease); }
-.qcalc-sum { font-size: clamp(30px, 9vw, 42px); color: var(--ink); letter-spacing: .02em; }
+.qcalc-logo { width: 150px; height: 150px; display: grid; place-items: center; border-radius: 28px; background: rgba(255,255,255,.04); border: 1px solid var(--line); box-shadow: 0 0 0 0 rgba(201,162,77,.35); animation: qLogo 1.6s ease-in-out infinite; }
+.qcalc-logo img { max-width: 118px; max-height: 118px; object-fit: contain; }
+.qcalc-logo .logo { font-size: 34px; }
+@keyframes qLogo { 0%, 100% { transform: scale(1); box-shadow: 0 0 0 0 rgba(201,162,77,.32); } 50% { transform: scale(1.04); box-shadow: 0 0 0 14px rgba(201,162,77,0); } }
+.qcalc-bar { width: 160px; height: 3px; border-radius: 3px; background: var(--line); overflow: hidden; }
+.qcalc-bar i { display: block; height: 100%; background: var(--accent); transition: width .55s var(--ease-out, ease); }
+.logo-pick { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+.logo-prev { width: 64px; height: 64px; border-radius: 12px; border: 1px solid var(--line); display: grid; place-items: center; background: rgba(255,255,255,.04); overflow: hidden; }
+.logo-prev img { max-width: 56px; max-height: 56px; object-fit: contain; }
+.logo-prev .logo { font-size: 15px; }
+.sheet-img { display: block; max-width: 140px; max-height: 64px; object-fit: contain; margin-bottom: 8px; }
 .qcalc-steps { list-style: none; margin: 6px 0 0; padding: 0; display: grid; gap: 10px; width: 100%; text-align: left; }
 .qcalc-steps li { display: flex; gap: 12px; align-items: center; color: var(--muted); opacity: .45; transition: opacity .3s, color .3s; }
 .qcalc-steps li i { width: 22px; height: 22px; flex: none; border: 1px solid var(--line2); border-radius: 50%; display: grid; place-items: center; font-style: normal; font-size: 13px; color: var(--bg); }
@@ -791,3 +797,7 @@ html, body { overflow-x: clip; max-width: 100%; overscroll-behavior-x: none; }
 .globe-stage { position: absolute; inset: 0; z-index: 3; background: radial-gradient(circle at 50% 45%, #0f1a2e, #05080f 75%); transition: opacity .7s; display: grid; }
 .globe-stage .globe3d { grid-area: 1 / 1; }
 .globe-stage.gone { opacity: 0; pointer-events: none; }
+
+.start-card { display: grid; gap: 12px; }
+.start-date { font: 600 clamp(22px, 6vw, 30px)/1.15 var(--display); color: var(--accent); }
+.start-date::first-letter { text-transform: uppercase; }

@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { t as tx } from '../lib/ui';
+import { useStore } from '../store';
 
 /** Korte "offerte berekenen"-animatie voor de offerte verschijnt: de klant ziet wat de app allemaal voor hem doet. */
 export function QuoteCalc({ onDone, premie }: { premie: boolean; onDone: () => void }) {
@@ -12,6 +13,7 @@ export function QuoteCalc({ onDone, premie }: { premie: boolean; onDone: () => v
     tx('Btw en voorschot berekenen'),
     tx('Offerte opmaken'),
   ];
+  const logo = useStore((st) => st.account?.logo);
   const STEP = 620;
   const [at, setAt] = useState(0);
   const [out, setOut] = useState(false);
@@ -27,12 +29,11 @@ export function QuoteCalc({ onDone, premie }: { premie: boolean; onDone: () => v
   return createPortal(
     <div className={'qcalc' + (out ? ' out' : '')} role="status" aria-live="polite">
       <div className="qcalc-box">
-        <svg className="qcalc-ring" viewBox="0 0 120 120" aria-hidden>
-          <circle cx="60" cy="60" r="52" className="bg" />
-          <circle cx="60" cy="60" r="52" className="fg" style={{ strokeDashoffset: 327 * (1 - pct) }} />
-        </svg>
+        <div className="qcalc-logo" aria-hidden>
+          {logo ? <img src={logo} alt="" /> : <span className="logo">A<i>Y</i>B</span>}
+        </div>
+        <div className="qcalc-bar" aria-hidden><i style={{ width: `${pct * 100}%` }} /></div>
         <div className="eyebrow">{tx('Offerte berekenen')}</div>
-        <div className="qcalc-sum mono">{Math.round(pct * 100)}%</div>
         <ul className="qcalc-steps">
           {steps.map((s, i) => (
             <li key={s} className={i < at ? 'done' : i === at ? 'now' : ''}>

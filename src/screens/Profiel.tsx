@@ -10,8 +10,11 @@ import { orders } from './Offerte';
 import { fmtM } from '../lib/survey';
 import { LANGS, type Lang } from '../lib/i18n';
 import { t as tx, uiLang, uiLocale } from '../lib/ui';
+import { addWorkdays, crewsOf, DAY, estimateDays, firstFree, jobEnd, smsLink } from '../lib/planning';
+import { toInput } from './Planning';
+import type { Job } from '../store';
 
-type Map = 'gegevens' | 'meting' | 'offerte' | 'leverancier' | 'premies' | 'facturen';
+type Map = 'gegevens' | 'start' | 'meting' | 'offerte' | 'leverancier' | 'premies' | 'facturen';
 
 /** Klantprofiel: alles van één klant in mappen. Na het tekenen ligt de meting vast. */
 export function Profiel() {
@@ -35,6 +38,7 @@ export function Profiel() {
 
   const MAPS: { id: Map; label: string; sub: string; icon: string }[] = [
     { id: 'gegevens', label: tx('Gegevens'), sub: customer.phone || customer.email || tx('Vul aan'), icon: 'M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8Zm-7 8a7 7 0 0 1 14 0' },
+    ...(signed ? [{ id: 'start' as Map, label: tx('Start werken'), sub: customer.job ? new Date(customer.job.start).toLocaleDateString(uiLocale(), { day: 'numeric', month: 'short' }) : tx('Datum kiezen'), icon: 'M4 6h16v14H4zM4 10h16M8 3v5M16 3v5' }] : []),
     { id: 'meting', label: tx('Meting'), sub: roof.length ? tx('{n} dakvlakken · {a} m²', { n: roof.length, a: fmtM(area) }) : customer.survey?.rooms.length ? tx('{n} ruimtes', { n: customer.survey.rooms.length }) : tx('Nog niet gemeten'), icon: 'M3 17 17 3l4 4L7 21H3v-4Zm11-11 4 4' },
     { id: 'offerte', label: tx('Offerte'), sub: customer.quote ? `${customer.quote.nr} · ${signed ? tx('getekend') : tx('open')}` : tx('Nog geen'), icon: 'M7 3h7l5 5v13H7zM14 3v5h5M10 13h6M10 17h6' },
     { id: 'leverancier', label: tx('Leverancier'), sub: signed ? tx('{n} bestelling(en)', { n: ords.length }) : tx('Na het tekenen'), icon: 'M3 7h11v10H3zM14 10h4l3 3v4h-7M7 19a2 2 0 1 0 0-.1M17 19a2 2 0 1 0 0-.1' },
@@ -64,6 +68,8 @@ export function Profiel() {
 
       <div className="folder-body">
         {map === 'gegevens' && <Gegevens c={customer} save={(p) => update(customer.id, p)} />}
+
+        {map === 'start' && signed && <StartDate c={customer} save={(job) => update(customer.id, { job })} ordered={ords.length > 0} />}
 
         {map === 'meting' && (
           <div className="card" style={{ display: 'grid', gap: 14 }}>
@@ -98,6 +104,7 @@ export function Profiel() {
 
         {map === 'leverancier' && (
           <div className="card" style={{ display: 'grid', gap: 10 }}>
+            {signed && customer.orderedAt && ords.length > 0 && <span className="tag st-getekend" style={{ justifySelf: 'start' }}>{tx('Bestelling klaargezet op {v}', { v: new Date(customer.orderedAt).toLocaleDateString(uiLocale(), { dateStyle: 'long' }) })}</span>}
             {signed ? (ords.length ? ords.map((o) => (
               <a key={o.key} className="btn" href={o.href}>{tx('Mail bestelling{v} ({count})', { v: o.name ? tx(' aan {name}', { name: o.name }) : '', count: o.count })}</a>))
               : <p className="muted" style={{ margin: 0 }}>{tx('Geen materiaal om te bestellen.')}</p>)
@@ -159,6 +166,49 @@ function Gegevens({ c, save }: { c: Customer; save: (p: Partial<Customer>) => vo
           {(Object.keys(LANGS) as Lang[]).map((l) => <option key={l} value={l}>{LANGS[l]}</option>)}
         </select></label>
       <button className="btn primary" disabled={!changed} onClick={store}>{ok ? tx('Bewaard') : tx('Gegevens bewaren')}</button>
+    </div>
+  );
+}
+
+/** Startdatum van de werken kiezen, meteen na het tekenen. Staat daarna ook op de klantenpagina. */
+function StartDate({ c, save, ordered }: { c: Customer; save: (j: Job | undefined) => void; ordered: boolean }) {
+  const account = useStore((s) => s.account)!;
+  const customers = useStore((s) => s.customers);
+  const crews = crewsOf(account);
+  const j = c.job;
+  const [crewId, setCrew] = useState(j?.crewId ?? crews[0].id);
+  const [days, setDays] = useState(() => j?.days ?? estimateDays(account, c));
+  const [start, setStart] = useState<number | null>(j?.start ?? null);
+  const [edit, setEdit] = useState(!j);
+  const proposal = start ?? firstFree(account, customers.filter((x) => x.id !== c.id), crewId, days, Math.max(c.quote!.signedAt!, Date.now()));
+  const long = (t: number) => new Date(t).toLocaleDateString(uiLocale(), { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
+  if (j && !edit) return (
+    <div className="card start-card">
+      <div className="lbl" style={{ margin: 0 }}>{tx('Start van de werken')}</div>
+      <div className="start-date">{long(j.start)}</div>
+      <span className="muted">{tx('{days} {v}, klaar rond {v2}', { days: j.days, v: j.days === 1 ? tx('werkdag') : tx('werkdagen'), v2: new Date(jobEnd(j)).toLocaleDateString(uiLocale(), { day: 'numeric', month: 'long' }) })}{crews.length > 1 ? ` · ${crews.find((x) => x.id === j.crewId)?.name ?? ''}` : ''}</span>
+      <p className="muted" style={{ margin: 0, fontSize: 13 }}>{tx('De klant ziet deze datum op zijn klantenpagina.')}</p>
+      <div className="row" style={{ gap: 8, flexWrap: 'wrap' }}>
+        {c.phone && <a className="btn primary" href={smsLink(account, c, j)} onClick={() => save({ ...j, smsAt: Date.now() })}>{j.smsAt ? tx('Sms opnieuw sturen') : tx('Sms startdatum naar de klant')}</a>}
+        <button className="btn small" onClick={() => setEdit(true)}>{tx('Andere datum')}</button>
+        <Link className="btn small" to={`/portaal/${c.id}`}>{tx('Klantenpagina')}</Link>
+      </div>
+    </div>
+  );
+  return (
+    <div className="card start-card">
+      <div className="lbl" style={{ margin: 0 }}>{tx('Wanneer starten de werken?')}</div>
+      {ordered && !j && <p className="muted" style={{ margin: 0, fontSize: 13 }}>{tx('De bestelling bij de leverancier staat klaar in uw mail. Kies nu samen met de klant de startdag.')}</p>}
+      <label className="field"><span>{tx('Startdag')}</span><input className="input" type="date" value={toInput(proposal)} min={toInput(Date.now())} onChange={(e) => e.target.value && setStart(addWorkdays(Date.parse(e.target.value) - DAY, 1))} /></label>
+      <div className="grid2">
+        <label className="field"><span>{tx('Werkdagen')}</span><input className="input mono" type="number" min={1} value={days} onChange={(e) => setDays(Math.max(1, +e.target.value))} /></label>
+        {crews.length > 1 && <label className="field"><span>{tx('Ploeg')}</span><select className="input" value={crewId} onChange={(e) => { setCrew(e.target.value); setStart(null); }}>{crews.map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}</select></label>}
+      </div>
+      <span className="muted" style={{ fontSize: 13 }}>{tx('Voorstel: eerste vrije dag na de levertijd van {n} werkdagen.', { n: account.leadDays ?? 10 })}</span>
+      <div className="row" style={{ gap: 8, flexWrap: 'wrap' }}>
+        <button className="btn primary" onClick={() => { save({ start: proposal, days, crewId, smsAt: j && j.start === proposal ? j.smsAt : undefined }); setEdit(false); }}>{tx('Startdatum vastleggen')}</button>
+        {j && <button className="btn small" onClick={() => setEdit(false)}>{tx('Annuleren')}</button>}
+      </div>
     </div>
   );
 }
