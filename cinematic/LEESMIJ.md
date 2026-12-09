@@ -10,3 +10,7 @@ Resultaat: stem 805 (AY-WHY-BEE), dunne gouden golflijn, wind + trillende gsm + 
 ## Versie 3 (9 dec avond): gsm in werkbroek, 12 s Kling-clip
 1. Download de Kling-video (12 s) als `kling-dakdekker-v3.mp4`.
 2. `T_VAL=8.0 T_WEG=10.6 T_KLING=12 python3 maak_kling_meldingen.py kling-dakdekker-v3.mp4 stem-805-meldingen-12s.wav eindframe.mp4 ayb-dakdekker-v3.mp4`
+
+## Versie 4 (9 dec 21u, Boss: "verder werken mag langer duren") — gebruikt de 12 s-clip van versie 3, gratis (geen nieuwe Kling)
+`T_VAL=11.0 T_WEG=13.6 T_KLING=12 TRAAG=4 python3 maak_kling_meldingen.py kling-dakdekker-v3.mp4 stem-805-meldingen-lang.wav eindframe.mp4 ayb-dakdekker-v4.mp4`
+(Na 12 s lopen de laatste 4 s van het werk in slow motion door; meldingen vallen op 11 s, AYB op 13,6 s; totaal ~24 s met eindframe.)

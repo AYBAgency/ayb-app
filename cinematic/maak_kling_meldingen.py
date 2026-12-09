@@ -41,7 +41,7 @@ def bron(args):
 VF = f"scale={W}:{H}:force_original_aspect_ratio=increase,crop={W}:{H}"
 kd = float(subprocess.check_output(["ffprobe", "-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", kling])); T_KLING = min(T_KLING, kd)
 s1 = bron(["-i", kling, "-t", f"{T_KLING}", "-vf", VF + f",fps={FPS}"])
-traag = 2.5; s2 = bron(["-ss", f"{max(0, T_KLING - traag)}", "-i", kling, "-vf", VF + f",setpts={(dur - T_KLING) / traag + 0.05:.3f}*PTS,fps={FPS}"])
+traag = float(os.environ.get("TRAAG", 2.5)); s2 = bron(["-ss", f"{max(0, T_KLING - traag)}", "-i", kling, "-vf", VF + f",setpts={(dur - T_KLING) / traag + 0.05:.3f}*PTS,fps={FPS}"])
 yy, xx = np.mgrid[0:H, 0:W]; vig = (1 - 0.3 * (((xx - W/2) / (W/2)) ** 2 + ((yy - H/2) / (H/2)) ** 2).clip(0, 1.4) / 1.4)[..., None]
 nr = np.random.default_rng(1); laatste = None
 out = subprocess.Popen(["ffmpeg", "-y", "-loglevel", "error", "-f", "rawvideo", "-pix_fmt", "rgb24", "-s", f"{W}x{H}", "-r", str(FPS), "-i", "-", "-c:v", "libx264", "-crf", "17", "-pix_fmt", "yuv420p", "_v.mkv"], stdin=subprocess.PIPE)
