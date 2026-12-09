@@ -54,6 +54,14 @@ export function Instellingen() {
       <div className="grid2">
         <label className="field"><span>{t('Uw naam')}</span><input className="input" value={account.name} onChange={txt('name')} /></label>
         <label className="field"><span>{t('Bedrijfsnaam')}</span><input className="input" value={account.company} onChange={txt('company')} /></label>
+        <div className="field"><span>{t('Uw logo')}</span>
+          <div className="logo-pick">
+            <div className="logo-prev">{account.logo ? <img src={account.logo} alt="" /> : <span className="logo">A<i>Y</i>B</span>}</div>
+            <label className="btn small">{account.logo ? t('Ander logo') : t('Logo kiezen')}<input type="file" accept="image/*" hidden onChange={async (e) => { const f = e.target.files?.[0]; e.target.value = ''; if (f) set({ logo: await shrinkLogo(f) }); }} /></label>
+            {account.logo && <button className="btn small ghost" onClick={() => set({ logo: undefined })}>{t('Wissen')}</button>}
+          </div>
+          <small className="muted">{t('Staat op uw offertes en facturen, en draait tijdens het berekenen van de offerte.')}</small>
+        </div>
         <label className="field"><span>{account.country === 'BE' ? t('Btw-nummer') : t('Btw- of KvK-nummer')}</span><input className="input" value={account.vat} onChange={txt('vat')} placeholder={account.country === 'BE' ? t('BE 0123.456.789') : t('NL123456789B01')} /></label>
         <label className="field"><span>{t('Straat en nummer')}</span><input className="input" value={account.street ?? ''} onChange={txt('street')} /></label>
         <div className="grid2" style={{ gridTemplateColumns: '120px 1fr' }}>
@@ -175,4 +183,22 @@ function CrewPins() {
       <div className="row" style={{ gap: 10 }}><button className="btn small primary" disabled={!Object.values(pins).some((p) => p.length >= 4)} onClick={save}>{t('Pincodes bewaren')}</button>{msg && <span className="muted">{msg}</span>}</div>
     </div>
   );
+}
+
+/** Logo verkleinen tot max. 360 px en als PNG-data-URL bewaren (blijft klein in de opslag). */
+function shrinkLogo(f: File): Promise<string> {
+  return new Promise((ok, no) => {
+    const img = new Image();
+    const url = URL.createObjectURL(f);
+    img.onload = () => {
+      const k = Math.min(1, 360 / Math.max(img.width, img.height));
+      const c = document.createElement('canvas');
+      c.width = Math.max(1, Math.round(img.width * k)); c.height = Math.max(1, Math.round(img.height * k));
+      c.getContext('2d')!.drawImage(img, 0, 0, c.width, c.height);
+      URL.revokeObjectURL(url);
+      ok(c.toDataURL('image/png'));
+    };
+    img.onerror = () => { URL.revokeObjectURL(url); no(new Error('geen beeld')); };
+    img.src = url;
+  });
 }

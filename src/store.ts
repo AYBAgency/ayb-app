@@ -16,6 +16,7 @@ export type Country = 'BE' | 'NL';
 export interface Account {
   name: string;
   company: string;
+  logo?: string; // eigen bedrijfslogo (klein data-URL-beeld), op offertes en tijdens het laden
   vat: string;
   email: string;
   phone: string;
@@ -74,6 +75,7 @@ export interface Customer {
   invoices?: Invoice[];
   calc?: CalcInput; // premie, besparing en lening
   job?: Job; // planning van de werf
+  orderedAt?: number; // bestelling bij de leverancier klaargezet (na het tekenen)
   callAt?: number; // nazorg: wanneer bellen voor onderhoud
   lang?: Lang; // taal van de klant
   notify?: 'alles' | 'belangrijk' | 'sms'; // wat de klant wil ontvangen

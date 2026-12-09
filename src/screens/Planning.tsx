@@ -18,7 +18,7 @@ import { Reports } from '../components/Reports';
 import { t as tx } from '../lib/ui';
 
 const WD = ['zo', 'ma', 'di', 'wo', 'do', 'vr', 'za'];
-const toInput = (t: number) => { const d = new Date(t); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
+export const toInput = (t: number) => { const d = new Date(t); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
 const week = (t: number) => { const d = new Date(t); d.setDate(d.getDate() + 4 - (d.getDay() || 7)); const y = new Date(d.getFullYear(), 0, 1); return Math.ceil(((d.getTime() - y.getTime()) / DAY + 1) / 7); };
 
 export function Planning() {

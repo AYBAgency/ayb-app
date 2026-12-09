@@ -8,10 +8,10 @@ import type { Covering, RoofFace } from './survey';
  */
 export interface RoofSketch {
   ring: Ring; // buitenkant van het gebouw, lokale meters (oost, noord)
-  angle: number; // richting van de lange zijde (radialen, t.o.v. oost)
+  angle: number; // richting van de nok (radialen, t.o.v. oost); meestal de lange zijde
+  long: number; // zijde langs de nok (m)
+  short: number; // zijde dwars op de nok (m)
   center: [number, number];
-  long: number; // lange zijde (m)
-  short: number; // korte zijde (m)
   slope: number; // geschatte helling (graden), 0 = plat
   flat: boolean;
   faces: Omit<RoofFace, 'id'>[]; // voorstel van dakvlakken
@@ -35,6 +35,24 @@ function box(ring: Ring) {
   return best;
 }
 
+/** Correlatie tussen hoogte en afstand tot de middellijn: hoe sterker het dak wegzakt, hoe negatiever. */
+function drop(pts: [number, number, number][], f: (x: number, y: number) => number) {
+  const n = pts.length; let sa = 0, sh = 0;
+  const a = pts.map(([x, y]) => Math.abs(f(x, y)));
+  for (let i = 0; i < n; i++) { sa += a[i]; sh += pts[i][2]; }
+  const ma = sa / n, mh = sh / n; let c = 0, va = 0, vh = 0;
+  for (let i = 0; i < n; i++) { const da = a[i] - ma, dh = pts[i][2] - mh; c += da * dh; va += da * da; vh += dh * dh; }
+  return va > 0 && vh > 0 ? -c / Math.sqrt(va * vh) : 0;
+}
+
+/** Ligt de nok dwars op de lange zijde? Alleen als de hoogtekaart dat duidelijk toont. */
+function ridgeAcross(pts: [number, number, number][], b: { angle: number; cx: number; cy: number }) {
+  const c = Math.cos(b.angle), s = Math.sin(b.angle);
+  const along = drop(pts, (x, y) => (x - b.cx) * c + (y - b.cy) * s); // zakt weg langs de lange zijde -> nok dwars
+  const across = drop(pts, (x, y) => -(x - b.cx) * s + (y - b.cy) * c); // zakt weg dwars -> nok langs de lange zijde
+  return along > 0.35 && along > across + 0.15;
+}
+
 const pct = (a: number[], p: number) => { const s = [...a].sort((x, y) => x - y); return s[Math.min(s.length - 1, Math.max(0, Math.floor(p * (s.length - 1))))]; };
 
 export function roofSketch(d: SiteData, covering: Covering = 'pannen'): RoofSketch | null {
@@ -44,14 +62,20 @@ export function roofSketch(d: SiteData, covering: Covering = 'pannen'): RoofSket
   const b = box(ring);
   if (b.long < 2 || b.short < 2) return null;
   // hoogtes binnen de omtrek
-  const n = d.n, cell = (2 * RADIUS) / n, hs: number[] = [];
+  const n = d.n, cell = (2 * RADIUS) / n, hs: number[] = [], pts: [number, number, number][] = [];
   const xs = ring.map((p) => p[0]), ys = ring.map((p) => p[1]);
   for (let y = Math.min(...ys); y <= Math.max(...ys); y += cell) for (let x = Math.min(...xs); x <= Math.max(...xs); x += cell) {
     if (!inside(ring, x, y)) continue;
     const col = Math.floor((x + RADIUS) / cell), row = Math.floor((RADIUS - y) / cell);
     if (col < 0 || row < 0 || col >= n || row >= n) continue;
     const v = d.dsm[row * n + col] - d.dtm[row * n + col];
-    if (Number.isFinite(v)) hs.push(v);
+    if (Number.isFinite(v)) { hs.push(v); pts.push([x, y, v]); }
+  }
+  // Richting van de nok uit de hoogtekaart: het dak zakt weg van de nok. Bij rijhuizen (smal en diep)
+  // loopt de nok vaak evenwijdig met de straat, dus langs de KORTE zijde: dan draaien we de schets.
+  if (pts.length > 15 && ridgeAcross(pts, b)) {
+    const [l, sh] = [b.long, b.short];
+    b.angle += Math.PI / 2; b.long = sh; b.short = l;
   }
   let slope = 0, flat = true;
   if (hs.length > 8) {

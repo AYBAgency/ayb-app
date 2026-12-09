@@ -39,6 +39,7 @@ export function Factuur() {
       <article className="sheet">
         <header>
           <div>
+            {account.logo && <img className="sheet-img" src={account.logo} alt="" />}
             <div className="sheet-logo">{account.company}</div>
             <div>{account.name}</div>
             {account.street && <div>{account.street}, {account.postcode} {account.city}</div>}

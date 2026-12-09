@@ -65,7 +65,7 @@ export function Viewer3D({ account, customer, height = 460 }: { account: Account
       const fs = roof.find((f) => f.spot && /voor|front|avant/i.test(f.name))?.spot ?? roof.find((f) => f.spot)?.spot ?? sk.faces.find((f) => f.spot)?.spot;
       const [cx, cy] = sk.center;
       if (fs) { const v = new THREE.Vector3(fs[0] - cx, 0, -(fs[1] - cy)); if (v.lengthSq() > 0.01) front = v.normalize(); }
-      focus = { x: m.target.x, z: m.target.z, radius: Math.max(17, sk.long / 2 + 11), sharp: sk.long / 2 + 1.5 };
+      focus = { x: m.target.x, z: m.target.z, radius: Math.max(17, Math.max(sk.long, sk.short) / 2 + 11), sharp: Math.max(sk.long, sk.short) / 2 + 1.5 };
     }
     // eerst altijd ons eigen 3D-huis op een sokkel: de klant ziet meteen iets
     let ownPed: THREE.Object3D | null = null;
@@ -131,7 +131,7 @@ export function Viewer3D({ account, customer, height = 460 }: { account: Account
       const el2 = v === 'boven' ? 1.2 : gOn ? 0.4 : 0.52, dir = v === 'achter' ? front.clone().negate() : front.clone();
       const vf = (cam.fov * Math.PI) / 180, hf = 2 * Math.atan(Math.tan(vf / 2) * cam.aspect);
       // Google 3D is van dichtbij wazig: verder weg, zodat huis en buurt als maquette in beeld staan
-      const dist = gOn ? Math.max(36, (sk.long / 2 + 14) / Math.tan(Math.min(vf, hf) / 2)) : Math.max(16, (sk.long / 2 + 7) / Math.tan(Math.min(vf, hf) / 2));
+      const dist = gOn ? Math.max(36, (Math.max(sk.long, sk.short) / 2 + 14) / Math.tan(Math.min(vf, hf) / 2)) : Math.max(16, (Math.max(sk.long, sk.short) / 2 + 7) / Math.tan(Math.min(vf, hf) / 2));
       return m.target.clone().addScaledVector(dir, Math.cos(el2) * dist).add(new THREE.Vector3(0, Math.sin(el2) * dist, 0));
     };
     goView.current = (v) => { const to = spot(v); if (to) fly = { from: cam.position.clone(), to, tFrom: ctl.target.clone(), t0: performance.now() }; };
