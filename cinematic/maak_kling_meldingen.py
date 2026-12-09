@@ -14,7 +14,7 @@ def font(sz, bold=False):
         except OSError: pass
     return ImageFont.load_default()
 fT, fS = font(40, True), font(34)
-MEL = [("Missed call", "Client · 3 calls"), ("New quote request", "Roof repair, urgent"), ("Invoice 214", "Payment overdue"),
+MEL = [("Missed call", "Customer · 5 calls"), ("New lead", "Website form"), ("Text message", "Are you coming?"), ("Missed call", "Wholesaler"), ("Email", "Quote follow-up"), ("Reminder", "Send invoices"),("Missed call", "Client · 3 calls"), ("New quote request", "Roof repair, urgent"), ("Invoice 214", "Payment overdue"),
        ("WhatsApp", "Can you come today?"), ("Missed call", "Supplier"), ("Email", "Where is my quote?"), ("Calendar", "2 jobs at 9:00"),
        ("Voicemail", "New message (0:42)"), ("Missed call", "Unknown number")]
 def kaart(ti, te):
@@ -23,7 +23,8 @@ def kaart(ti, te):
     d.ellipse([28, 45, 88, 105], fill=GOLD); d.text((58, 75), "!", font=fT, fill=NAVY, anchor="mm")
     d.text((112, 30), ti, font=fT, fill=(255, 255, 255)); d.text((112, 82), te, font=fS, fill=GLOW); return k
 rng = random.Random(5)
-vallers = [(rng.uniform(40, W - 800), T_VAL + i * 0.27, rng.uniform(-12, 12), kaart(*MEL[i % len(MEL)])) for i in range(10)]
+N_MEL = int(os.environ.get("MELDINGEN", 10)); STAP = min(0.27, (T_WEG - T_VAL - 0.5) / N_MEL)
+vallers = [(rng.uniform(-60, W - 700), T_VAL + i * STAP, rng.uniform(-16, 16), kaart(*MEL[i % len(MEL)])) for i in range(N_MEL)]
 with wave.open(stem) as w: v = np.frombuffer(w.readframes(w.getnframes()), "<i2").astype(float) / 32768
 dur = len(v) / SR; N = int(dur * FPS)
 hop = SR // FPS; rms = np.array([np.sqrt(np.mean(v[i*hop:(i+1)*hop] ** 2)) for i in range(N)]); rms = np.convolve(rms / (rms.max() + 1e-9), np.ones(4) / 4, "same")
@@ -55,7 +56,7 @@ for f in range(N):
         ov = Image.new("RGBA", (W, H), (0, 0, 0, 0))
         for j, (x, t0, rot, k) in enumerate(vallers):
             if t < t0: continue
-            dt = t - t0; bodem = 1350 - (j // 2) * 85; y = min(-170 + 0.5 * 4800 * dt * dt, bodem)
+            dt = t - t0; bodem = max(260, 1350 - (j // 3) * 70); y = min(-170 + 0.5 * 4800 * dt * dt, bodem)
             if t > T_WEG:
                 e = t - T_WEG; ang = math.atan2(y - 960, x + 380 - 540); x += math.cos(ang) * 5200 * e * e; y += math.sin(ang) * 5200 * e * e
             kk = k.rotate(rot if y >= bodem else rot * 0.4, expand=True, resample=Image.BICUBIC); ov.paste(kk, (int(x), int(y)), kk)

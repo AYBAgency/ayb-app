@@ -14,3 +14,6 @@ Resultaat: stem 805 (AY-WHY-BEE), dunne gouden golflijn, wind + trillende gsm + 
 ## Versie 4 (9 dec 21u, Boss: "verder werken mag langer duren") — gebruikt de 12 s-clip van versie 3, gratis (geen nieuwe Kling)
 `T_VAL=11.0 T_WEG=13.6 T_KLING=12 TRAAG=4 python3 maak_kling_meldingen.py kling-dakdekker-v3.mp4 stem-805-meldingen-lang.wav eindframe.mp4 ayb-dakdekker-v4.mp4`
 (Na 12 s lopen de laatste 4 s van het werk in slow motion door; meldingen vallen op 11 s, AYB op 13,6 s; totaal ~24 s met eindframe.)
+
+## EINDVERSIE (9 dec 21u55, Boss: "heel veel notificaties") — 12 s-clip van versie 3, gratis
+`T_VAL=10.4 T_WEG=13.6 T_KLING=12 TRAAG=4 MELDINGEN=32 python3 maak_kling_meldingen.py kling-dakdekker-v3.mp4 stem-805-meldingen-lang.wav eindframe.mp4 ayb-dakdekker-promo.mp4`
