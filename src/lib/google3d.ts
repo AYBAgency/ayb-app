@@ -25,6 +25,8 @@ const noKey = (lat: number, lon: number) => `ayb-g3d-nee:${lat.toFixed(4)},${lon
 export function noGoogle3d(lat: number, lon: number) {
   try { const t = Number(localStorage.getItem(noKey(lat, lon))); return t > 0 && Date.now() - t < 30 * 864e5; } catch { return false; }
 }
+/** Hoe lang Google mag laden (de controle op GitHub rendert traag zonder grafische kaart). */
+function waitMs() { try { return Number(localStorage.getItem('ayb-g3d-wacht')) || 45000; } catch { return 45000; } }
 export function rememberNoGoogle3d(lat: number, lon: number) { try { localStorage.setItem(noKey(lat, lon), String(Date.now())); } catch { /* geen opslag */ } }
 
 /**
@@ -113,7 +115,7 @@ export function googleView(opts: {
   };
   tiles.addEventListener('tiles-load-end', align as never);
   // te lang geen bruikbaar 3D-beeld: eigen 3D-model tonen
-  const slow = setTimeout(() => { let force = false; try { force = !!localStorage.getItem('ayb-g3d-force'); } catch { /* */ } if (!ready && !force) { console.info('[3d] Google stand', JSON.stringify((tiles as unknown as { stats: unknown }).stats), tries, misses, relief.toFixed(1)); fail('te traag of geen 3D-opname'); } }, 45000);
+  const slow = setTimeout(() => { let force = false; try { force = !!localStorage.getItem('ayb-g3d-force'); } catch { /* */ } if (!ready && !force) { console.info('[3d] Google stand', JSON.stringify((tiles as unknown as { stats: unknown }).stats), tries, misses, relief.toFixed(1)); fail('te traag of geen 3D-opname'); } }, waitMs());
 
   return {
     group,
