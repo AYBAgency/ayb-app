@@ -1,0 +1,16 @@
+name: TestFlight nakijken
+on:
+  workflow_dispatch:
+    inputs:
+      fix: { description: 'Ontbrekende exportverklaring invullen (1 = ja)', default: '1' }
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    env:
+      ASC_KEY_ID: ${{ secrets.ASC_KEY_ID || 'G46WXQ3UPS' }}
+      ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID || '78705435-82f7-4ad1-8c05-7657b6aaac84' }}
+      ASC_KEY_P8: ${{ secrets.ASC_KEY_P8 }}
+      FIX: ${{ inputs.fix }}
+    steps:
+      - uses: actions/checkout@v4
+      - run: pip install pyjwt cryptography requests && python scripts/testflight-check.py
