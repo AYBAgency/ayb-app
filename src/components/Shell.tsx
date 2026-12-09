@@ -6,6 +6,8 @@ import { tradeById } from '../data/trades';
 import { LaserStatus } from './LaserStatus';
 import { ViewAs } from './ViewAs';
 import { t } from '../lib/ui';
+import { Gate, Lock, usePlan } from './Gate';
+import { allows, featureOf } from '../lib/plans';
 
 type Item = { to: string; label: string; icon: () => React.JSX.Element; count?: 'open' | 'late' | 'plan' | 'call' | 'extra' | 'rep' };
 const NAV: { group: string; items: Item[] }[] = [
@@ -60,6 +62,8 @@ export function Shell() {
   const rep = useStore((s) => s.customers.reduce((a, c) => a + (c.reports ?? []).filter((r) => !r.doneAt).length, 0));
   const online = useOnline();
   const all = NAV.flatMap((g) => g.items);
+  const pkg = usePlan();
+  const shut = (to: string) => { const f = featureOf(to); return !!f && !allows(pkg, f); };
   return (
     <div className="shell">
       <aside className="side">
@@ -68,13 +72,13 @@ export function Shell() {
             <div key={g.group}>
               <h6>{t(g.group)}</h6>
               {g.items.map((n) => (
-                <NavLink key={n.to} to={n.to} end={n.to === '/'}><n.icon /><span>{t(n.label)}</span>
-                  {n.count === 'open' && open > 0 && <em className="cnt">{open}</em>}
-                  {n.count === 'late' && late > 0 && <em className="cnt">{late}</em>}
-                  {n.count === 'plan' && plan > 0 && <em className="cnt">{plan}</em>}
-                  {n.count === 'call' && call > 0 && <em className="cnt">{call}</em>}
-                  {n.count === 'extra' && extra > 0 && <em className="cnt">{extra}</em>}
-                  {n.count === 'rep' && rep > 0 && <em className="cnt">{rep}</em>}</NavLink>
+                <NavLink key={n.to} to={n.to} end={n.to === '/'} className={shut(n.to) ? 'shut' : undefined}><n.icon /><span>{t(n.label)}</span>{shut(n.to) && <Lock />}
+                  {!shut(n.to) && n.count === 'open' && open > 0 && <em className="cnt">{open}</em>}
+                  {!shut(n.to) && n.count === 'late' && late > 0 && <em className="cnt">{late}</em>}
+                  {!shut(n.to) && n.count === 'plan' && plan > 0 && <em className="cnt">{plan}</em>}
+                  {!shut(n.to) && n.count === 'call' && call > 0 && <em className="cnt">{call}</em>}
+                  {!shut(n.to) && n.count === 'extra' && extra > 0 && <em className="cnt">{extra}</em>}
+                  {!shut(n.to) && n.count === 'rep' && rep > 0 && <em className="cnt">{rep}</em>}</NavLink>
               ))}
             </div>
           ))}
@@ -94,7 +98,7 @@ export function Shell() {
         </header>
         {/* op de telefoon alleen bij het meten: elders neemt het enkel plaats in */}
         {pathname.endsWith('/meten') && <div className="mobile-status"><LaserStatus compact /></div>}
-        <div className="route" key={pathname}><Outlet /></div>
+        <div className="route" key={pathname}><Gate><Outlet /></Gate></div>
       </div>
       <nav className="tabbar">
         {all.filter((n) => TABS.includes(n.to)).map((n) => (

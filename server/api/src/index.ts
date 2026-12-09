@@ -2,6 +2,7 @@
 import type { Account, Customer } from '../../../src/store';
 import { applyEvent, crewCustomer, publicAccount, publicCustomer, type Ev } from '../../../src/sync/events';
 import { demoAccount, demoCustomers } from '../../../src/lib/demo';
+import { crewLimit, planById } from '../../../src/lib/plans';
 import { BooksError, mock, PROVIDERS, providerById, withEnv, type BooksEnv, type Conn } from './books';
 
 /**
@@ -45,6 +46,11 @@ async function founder(env: Env, me: Who) {
   if (me.role !== 'owner') return false;
   const u = await env.DB.prepare('SELECT email FROM users WHERE company = ?').bind(me.company).first<{ email: string }>();
   return !!u && FOUNDERS.has(await sha(u.email.trim().toLowerCase()));
+}
+/** Pakket van een bedrijf (null = proefperiode of nog niets gekozen: alles open). */
+async function planOf(env: Env, company: string) {
+  const r = await env.DB.prepare('SELECT plan FROM plans WHERE company = ?').bind(company).first<{ plan: string }>().catch(() => null);
+  return planById(r?.plan)?.id ?? null;
 }
 /** Leesbaar tijdelijk wachtwoord, zonder tekens die op elkaar lijken. */
 const tempPass = () => Array.from(crypto.getRandomValues(new Uint8Array(10)), (x) => 'abcdefghjkmnpqrstuvwxyz23456789'[x % 31]).join('').replace(/^(.{5})/, '$1-');
@@ -311,7 +317,10 @@ async function api(req: Request, env: Env, url: URL, ctx: ExecutionContext): Pro
     const comp = await env.DB.prepare('SELECT id FROM companies WHERE code = ?').bind(cc).first<{ id: string }>();
     if (comp) {
       const { results } = await env.DB.prepare('SELECT id, pin, salt FROM crews WHERE company = ?').bind(comp.id).all<{ id: string; pin: string; salt: string }>();
-      for (const r of results) if ((await hashPass(String(b.pin ?? ''), r.salt)) === r.pin) return json({ token: await session(env, comp.id, 'crew', r.id), crew: r.id });
+      for (const r of results) if ((await hashPass(String(b.pin ?? ''), r.salt)) === r.pin) {
+        if (crewLimit(await planOf(env, comp.id)) === 0) return fail('Het ploegportaal staat niet aan voor dit bedrijf. Vraag het aan uw werkgever.', 403);
+        return json({ token: await session(env, comp.id, 'crew', r.id), crew: r.id });
+      }
     }
     await attempt(env, `c:${cc}`);
     return fail('Bedrijfscode of pincode klopt niet.', 401);
@@ -403,6 +412,10 @@ async function api(req: Request, env: Env, url: URL, ctx: ExecutionContext): Pro
   }
   if (path === '/crews' && req.method === 'PUT') {
     const b = await body<{ crews: { id: string; pin?: string }[] }>();
+    const max = crewLimit(await planOf(env, me.company));
+    const { results: had } = await env.DB.prepare('SELECT id FROM crews WHERE company = ?').bind(me.company).all<{ id: string }>();
+    const fresh = new Set((b.crews ?? []).filter((c) => c.pin && !had.some((h) => h.id === c.id)).map((c) => c.id));
+    if (fresh.size && had.length + fresh.size > max) return fail(max === 0 ? 'Ploeglogins zitten niet in uw pakket.' : `Uw pakket heeft tot ${max} ploeglogins.`, 403);
     for (const c of b.crews ?? []) {
       if (!c.pin) continue;
       if (!/^\d{4,8}$/.test(c.pin)) return fail('Een pincode is 4 tot 8 cijfers.');
@@ -487,7 +500,8 @@ async function api(req: Request, env: Env, url: URL, ctx: ExecutionContext): Pro
   if (path === '/abonnement' && req.method === 'GET') {
     const c = await env.DB.prepare('SELECT created FROM companies WHERE id = ?').bind(me.company).first<{ created: number }>();
     const created = c?.created ?? Date.now();
-    return json({ plan: null, created, trialEnds: created + 14 * 86400000, invoices: [] });
+    const p = planById(await planOf(env, me.company));
+    return json({ plan: p ? { id: p.id, name: p.name, price: p.price } : null, created, trialEnds: created + 14 * 86400000, invoices: [] });
   }
 
   // --- beheer (alleen de oprichter van AYB)
@@ -498,13 +512,14 @@ async function api(req: Request, env: Env, url: URL, ctx: ExecutionContext): Pro
       const { results } = await env.DB.prepare(`SELECT u.email, u.name, c.id, c.code, c.created,
           (SELECT MAX(created) FROM sessions s WHERE s.company = c.id) AS seen,
           (SELECT COUNT(*) FROM crews k WHERE k.company = c.id) AS crews,
-          EXISTS (SELECT 1 FROM demo_requests d WHERE d.company = c.id) AS demo
-        FROM users u JOIN companies c ON c.id = u.company ORDER BY c.created DESC`).all<{ email: string; name: string; id: string; code: string; created: number; seen: number | null; crews: number; demo: number }>();
+          EXISTS (SELECT 1 FROM demo_requests d WHERE d.company = c.id) AS demo,
+          (SELECT p.plan FROM plans p WHERE p.company = c.id) AS plan
+        FROM users u JOIN companies c ON c.id = u.company ORDER BY c.created DESC`).all<{ email: string; name: string; id: string; code: string; created: number; seen: number | null; crews: number; demo: number; plan: string | null }>();
       const list = await Promise.all(results.map(async (r) => {
         const s = await snapshot(env, r.id);
         const a = s?.account;
         return { email: r.email, name: a?.name || r.name || '', company: a?.company ?? '', phone: a?.phone ?? '', trade: a?.trade ?? '', country: a?.country ?? '',
-          code: r.code, created: r.created, seen: r.seen ?? undefined, crews: r.crews, demo: !!r.demo, customers: s?.customers.length ?? 0 };
+          code: r.code, created: r.created, seen: r.seen ?? undefined, crews: r.crews, demo: !!r.demo, plan: r.plan ?? null, customers: s?.customers.length ?? 0 };
       }));
       return json({ accounts: list });
     }
@@ -536,6 +551,17 @@ async function api(req: Request, env: Env, url: URL, ctx: ExecutionContext): Pro
       if (!u) return fail('Er bestaat al een account met dit e-mailadres.', 409);
       await env.DB.prepare("INSERT INTO demo_requests (naam, email, telefoon, bron, status, created, decided, company) VALUES (?, ?, '', 'beheer', 'goedgekeurd', ?, ?, ?)").bind(naam, email, Date.now(), Date.now(), u.company).run();
       return json({ email, password: u.password });
+    }
+    if (path === '/admin/plan' && req.method === 'POST') {
+      // pakket van een vakman zetten, tot de website dit zelf doet ('' = terug naar proefperiode)
+      const b = await body<{ email: string; plan: string }>();
+      const u = await env.DB.prepare('SELECT company FROM users WHERE email = ?').bind((b.email ?? '').trim().toLowerCase()).first<{ company: string }>();
+      if (!u) return fail('Dit account bestaat niet.', 404);
+      const p = planById(b.plan);
+      if (b.plan && !p) return fail('Onbekend pakket.');
+      if (p) await env.DB.prepare('INSERT INTO plans (company, plan, since) VALUES (?, ?, ?) ON CONFLICT (company) DO UPDATE SET plan = excluded.plan, since = excluded.since').bind(u.company, p.id, Date.now()).run();
+      else await env.DB.prepare('DELETE FROM plans WHERE company = ?').bind(u.company).run();
+      return json({ ok: true, plan: p?.id ?? null });
     }
     if (path === '/admin/reset' && req.method === 'POST') {
       const b = await body<{ email: string }>();

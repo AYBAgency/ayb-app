@@ -826,3 +826,14 @@ html, body { overflow-x: clip; max-width: 100%; overscroll-behavior-x: none; }
 .tpl-vars { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; font-size: 13px; }
 .tpl-vars code { padding: 2px 6px; border: 1px solid var(--line); border-radius: 6px; color: var(--accent); font-size: 12px; }
 .note-warn { padding: 10px 12px; border-left: 3px solid var(--accent); background: rgba(200,165,107,.08); font-size: 14px; }
+
+/* pakketten: slotje en uitleg */
+.nav a.shut { opacity: .55; }
+.nav a .lock, .settings-tile .lock { margin-left: auto; color: var(--muted); flex: none; vertical-align: -1px; }
+.settings-tile b .lock { margin-left: 4px; }
+.locked { display: grid; gap: 10px; justify-items: center; text-align: center; padding: 32px 20px; max-width: 520px; margin: 24px auto; }
+.locked-ic { width: 52px; height: 52px; border-radius: 50%; display: grid; place-items: center; background: rgba(201,162,77,.14); color: var(--accent); }
+.locked-ic .lock { width: 22px; height: 22px; }
+.plan-lines { display: grid; gap: 6px; border-top: 1px solid var(--line); padding-top: 10px; }
+.plan-lines ul { margin: 0; padding-left: 18px; display: grid; gap: 4px; }
+.locked-page { padding: calc(24px + env(safe-area-inset-top)) 16px 24px; }

@@ -2,6 +2,7 @@ import { HashRouter, Route, Routes, Navigate } from 'react-router-dom';
 import { useEffect, useState } from 'react';
 import { crewSess } from './sync/cloud';
 import { CrewApp, PublicPortal } from './screens/Remote';
+import { Gate } from './components/Gate';
 import { CloudSync } from './components/CloudSync';
 import { useStore } from './store';
 import { Welkom } from './screens/Welkom';
@@ -47,9 +48,9 @@ export default function App() {
       <div className="safe-top" aria-hidden />
       <CloudSync />
       <Routes>
-        <Route path="ploeg" element={<Ploeg />} />
-        <Route path="portaal" element={<Portaal />} />
-        <Route path="portaal/:id" element={<Portaal />} />
+        <Route path="ploeg" element={<Gate bare><Ploeg /></Gate>} />
+        <Route path="portaal" element={<Gate bare><Portaal /></Gate>} />
+        <Route path="portaal/:id" element={<Gate bare><Portaal /></Gate>} />
         <Route element={<Shell />}>
           <Route index element={<Start />} />
           <Route path="nieuw" element={<NieuweKlus />} />

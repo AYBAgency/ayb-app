@@ -8,12 +8,16 @@ import { Link } from 'react-router-dom';
 import { useFounder } from './Beheer';
 import { SECTIONS } from './Instellingen';
 import type { ApiError } from '../sync/cloud';
+import { Lock, usePlan } from '../components/Gate';
+import { allows, featureOf } from '../lib/plans';
 
 const DEMO_EMAIL = 'info@janssens-dakwerken.be';
 
 export function Account() {
   const a = useStore((s) => s.account)!;
   const reset = useStore((s) => s.reset);
+  const plan = usePlan();
+  const shut = (to?: string) => { const f = to ? featureOf(to) : null; return !!f && !allows(plan, f); };
   return (
     <>
       <div><div className="eyebrow">{t('Bedrijf')}</div><h1>{t('Account')}</h1></div>
@@ -23,7 +27,7 @@ export function Account() {
       <div className="settings-menu">
         {SECTIONS.map((x) => (
           <Link key={x.id} className="settings-tile" to={x.to ?? `/instellingen?sectie=${x.id}`}>
-            <b>{x.label}</b><small>{x.sub}</small><i aria-hidden>›</i>
+            <b>{x.label}{shut(x.to) && <> <Lock /></>}</b><small>{x.sub}</small><i aria-hidden>›</i>
           </Link>))}
       </div>
       <CloudCard />
