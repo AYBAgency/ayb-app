@@ -6,6 +6,9 @@ on:
       adres:
         description: 'straat|postcode|gemeente|land'
         default: 'Montgomerylaan 6|3700|Tongeren|BE'
+      et:
+        description: 'errorTarget (leeg = standaard)'
+        default: ''
 permissions:
   contents: write
 jobs:
@@ -30,6 +33,7 @@ jobs:
       - run: node scripts/google3d-check.cjs http://localhost:5199/ g3d
         env:
           ADRES: ${{ inputs.adres }}
+          ET: ${{ inputs.et }}
       - name: Resultaat bij de release zetten
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
