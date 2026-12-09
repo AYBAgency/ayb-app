@@ -295,10 +295,14 @@ function DakMeten({ survey, save, customer }: { survey: Survey; save: (s: Survey
     save({ ...survey, roof: sk.sketch.faces.map((f) => ({ ...f, name: tx(f.name), id: uid(), covering: f.covering === 'plat' ? 'plat' : form.covering })) });
     setForm({ ...blank, name: tx('Dakvlak {v}', { v: sk.sketch.faces.length + 1 }) });
   };
+  const sketchArea = sk ? sk.sketch.faces.reduce((a, f) => a + f.width * f.length, 0) : 0;
+  const tooBig = sketchArea > 450;
   const auto = useRef(false);
   useEffect(() => {
     if (auto.current || !sk || survey.roof.length > 0 || !sk.sketch.faces.length) return;
-    auto.current = true; takeOver();
+    auto.current = true;
+    // een onlogisch groot gebouw (appartementsblok, school, rij die als één gebouw op de kaart staat): niet vanzelf
+    if (!tooBig) takeOver();
   }, [sk]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const [heard, setHeard] = useState('');
@@ -387,7 +391,7 @@ function DakMeten({ survey, save, customer }: { survey: Survey; save: (s: Survey
           <div className="sketch-wrap">
             <RoofSketchView sketch={sk.sketch} photo={sk.photo} />
             <div className="sketch-bar">
-              <span className="muted">{tx('Dit is een schatting uit de luchtfoto. Neem ze over als start en meet daarna elk vlak met de laser.')}</span>
+              <span className="muted">{tooBig ? tx('Dit gebouw is erg groot ({a} m²). Klopt het adres? Neem de dakvlakken enkel over als dit echt het huis is.', { a: Math.round(sketchArea) }) : tx('Dit is een schatting uit de luchtfoto. Neem ze over als start en meet daarna elk vlak met de laser.')}</span>
               <button className="btn small primary" onClick={takeOver}>{tx('Dakvlakken overnemen')}</button>
             </div>
           </div>

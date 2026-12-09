@@ -217,6 +217,7 @@ export const UI: Record<string, [string, string]> = {
   'Facturatie': ['Facturation', 'Invoicing'],
   'Facturen': ['Factures', 'Invoices'],
   'Facturen, bestelling bij de leverancier en premies staan in het klantprofiel.': ['Les factures, la commande au fournisseur et les primes se trouvent dans le profil client.', 'Invoices, the supplier order and grants are in the customer profile.'],
+  'Dit gebouw is erg groot ({a} m²). Klopt het adres? Neem de dakvlakken enkel over als dit echt het huis is.': ['Ce bâtiment est très grand ({a} m²). L\'adresse est-elle correcte ? Ne reprenez les pans que s\'il s\'agit vraiment de la maison.', 'This building is very large ({a} m²). Is the address right? Only take over the roof faces if this really is the house.'],
   'Na het tekenen': ['Après la signature', 'After signing'],
   'Facturen downloaden (zip)': ['Télécharger les factures (zip)', 'Download invoices (zip)'],
   'Facturen en herinneringen vertrekken uit {name}. De herinneringen stelt u daar in.': ['Les factures et rappels partent de {name}. Vous y réglez les rappels.', 'Invoices and reminders go out from {name}. You set up the reminders there.'],
