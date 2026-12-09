@@ -4,7 +4,9 @@ import { useStore, type Country } from '../store';
 import { suggestAddress, split, type AddressHit } from '../lib/address';
 import { tradeById } from '../data/trades';
 import { deviceById } from '../devices/registry';
-import { t } from '../lib/ui';
+import { t, uiLocale } from '../lib/ui';
+import { usePlan, Lock } from '../components/Gate';
+import { customerLimit, customersLeft, planById } from '../lib/plans';
 
 export function NieuweKlus() {
   const account = useStore((s) => s.account)!;
@@ -19,6 +21,8 @@ export function NieuweKlus() {
   const nav = useNavigate();
   const ctrl = useRef<AbortController | null>(null);
   const trade = tradeById(account.trade)!;
+  const plan = usePlan();
+  const left = customersLeft(plan, useStore((s) => s.customers).map((c) => c.createdAt));
   const device = deviceById(account.deviceId);
 
   useEffect(() => {
@@ -38,8 +42,20 @@ export function NieuweKlus() {
     nav(`/klant/${c.id}`);
   };
 
+  if (left === 0) {
+    const d = new Date(), next = new Date(d.getFullYear(), d.getMonth() + 1, 1);
+    return (
+      <section className="card locked">
+        <div className="locked-ic"><Lock /></div>
+        <h2 style={{ margin: 0 }}>{t('Nieuwe klanten deze maand')}</h2>
+        <p className="muted" style={{ margin: 0 }}>{t('U maakte deze maand al {n} nieuwe klanten. Dat is het maximum van uw pakket {p}.', { n: customerLimit(plan), p: planById(plan)?.name ?? '' })}</p>
+        <p className="muted" style={{ margin: 0 }}>{t('Vanaf {d} kunt u weer nieuwe klanten maken. Onbeperkt nieuwe klanten zit in Pro en Bedrijf.', { d: next.toLocaleDateString(uiLocale(), { day: 'numeric', month: 'long' }) })}</p>
+      </section>
+    );
+  }
   return (
     <>
+      {left !== Infinity && <p className="muted" style={{ margin: 0, fontSize: 13 }}>{t('Nog {n} van {max} nieuwe klanten deze maand in uw pakket {p}.', { n: left, max: customerLimit(plan), p: planById(plan)?.name ?? '' })}</p>}
       <section className="hero">
         <div style={{ position: 'relative', display: 'grid', gap: 22 }}>
           <div>

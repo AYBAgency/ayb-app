@@ -6,12 +6,13 @@
  */
 export type PlanId = 'meten' | 'vakman' | 'pro' | 'bedrijf';
 
-export interface Plan { id: PlanId; name: string; price: number; crews: number; users: number }
+/** customers = nieuwe klanten per kalendermaand. */
+export interface Plan { id: PlanId; name: string; price: number; crews: number; customers: number }
 export const PLANS: Plan[] = [
-  { id: 'meten', name: 'Meten', price: 200, crews: 0, users: 1 },
-  { id: 'vakman', name: 'Vakman', price: 499, crews: 0, users: 1 },
-  { id: 'pro', name: 'Pro', price: 899, crews: 5, users: 4 },
-  { id: 'bedrijf', name: 'Bedrijf', price: 1499, crews: Infinity, users: Infinity },
+  { id: 'meten', name: 'Meten', price: 200, crews: 0, customers: 5 },
+  { id: 'vakman', name: 'Vakman', price: 499, crews: 0, customers: 5 },
+  { id: 'pro', name: 'Pro', price: 899, crews: 1, customers: Infinity },
+  { id: 'bedrijf', name: 'Bedrijf', price: 1499, crews: Infinity, customers: Infinity },
 ];
 export const planById = (id?: string | null) => PLANS.find((p) => p.id === id);
 const rank = (id: PlanId) => PLANS.findIndex((p) => p.id === id);
@@ -33,16 +34,24 @@ export const FEATURE_NAME: Record<Feature, string> = {
 
 /** Wat in het pakket zit, in de volgorde van de pakketten (voor het scherm Abonnement). */
 export const PLAN_LINES: Record<PlanId, string[]> = {
-  meten: ['Opmeten met laser, scanner of luchtfoto', 'Grondplan en dakvlakken', '3D-maquette van het huis'],
-  vakman: ['Alles van Meten', 'Wat wil de klant, offertes en handtekening', 'Facturen, betalingen en premies', 'Leveranciers en bestellingen', 'Klantenpagina, meerwerk en nazorg'],
-  pro: ['Alles van Vakman', 'Ploegportaal met tot 5 ploeglogins', 'Planning met sms', 'Uren en winst', 'Tot 3 extra accounts'],
-  bedrijf: ['Alles van Pro', 'Onbeperkt ploeglogins en accounts'],
+  meten: ['Opmeten met laser, scanner of luchtfoto', 'Grondplan en dakvlakken', '3D-maquette van het huis', 'Tot 5 nieuwe klanten per maand'],
+  vakman: ['Alles van Meten', 'Wat wil de klant, offertes en handtekening', 'Facturen, betalingen en premies', 'Leveranciers en bestellingen', 'Klantenpagina, meerwerk en nazorg', 'Tot 5 nieuwe klanten per maand'],
+  pro: ['Alles van Vakman', 'Onbeperkt nieuwe klanten', 'Ploegportaal met 1 ploeglogin', 'Planning met sms', 'Uren en winst'],
+  bedrijf: ['Alles van Pro', 'Alles zonder limiet, ook ploeglogins'],
 };
 
 /** Het pakket waarmee de app werkt: zonder gekozen pakket (proefperiode) staat alles open. */
 export const effective = (plan?: string | null): PlanId => (planById(plan)?.id ?? 'bedrijf');
 export const allows = (plan: string | null | undefined, f: Feature) => rank(effective(plan)) >= rank(FEATURE_FROM[f]);
 export const crewLimit = (plan?: string | null) => planById(effective(plan))!.crews;
+export const customerLimit = (plan?: string | null) => planById(effective(plan))!.customers;
+/** Hoeveel nieuwe klanten er deze kalendermaand nog bij mogen (Infinity = geen limiet). */
+export function customersLeft(plan: string | null | undefined, created: number[], now = Date.now()) {
+  const max = customerLimit(plan);
+  if (max === Infinity) return Infinity;
+  const d = new Date(now), start = new Date(d.getFullYear(), d.getMonth(), 1).getTime();
+  return Math.max(0, max - created.filter((t) => t >= start).length);
+}
 
 /** Welke functie bij een scherm hoort (adres in de app). */
 export function featureOf(path: string): Feature | null {
