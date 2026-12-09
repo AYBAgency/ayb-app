@@ -1,6 +1,7 @@
 import { CATALOG, BASIS_UNIT, type Basis } from '../data/catalog';
 import type { Account, Customer } from '../store';
 import { purchasePrice } from './suppliers';
+import { tradeById } from '../data/trades';
 import { emptySurvey, faceArea, floorArea, perimeter, wallArea, type Survey } from './survey';
 
 export interface QuoteLine {
@@ -33,7 +34,8 @@ export function quantities(s: Survey = emptySurvey()): Record<Basis, number> {
   const tuin = s.rooms.filter((r) => r.area !== 'binnen');
   const openings = s.rooms.flatMap((r) => r.openings);
   const ramen = openings.filter((o) => o.kind === 'raam');
-  return {
+  const dakF = s.roof.filter((f) => f.covering !== 'plat');
+  const q = {
     dak: s.roof.filter((f) => f.covering !== 'plat').reduce((a, f) => a + faceArea(f), 0),
     plat: s.roof.filter((f) => f.covering === 'plat').reduce((a, f) => a + faceArea(f), 0),
     goot: s.roof.filter((f) => f.covering !== 'plat').reduce((a, f) => a + f.width, 0),
@@ -44,8 +46,17 @@ export function quantities(s: Survey = emptySurvey()): Record<Basis, number> {
     wanden: binnen.reduce((a, r) => a + (r.height ? wallArea(r) : 0), 0),
     tuin: tuin.reduce((a, r) => a + floorArea(r), 0),
     'tuin-omtrek': tuin.reduce((a, r) => a + (r.closed ? perimeter(r) : 0), 0),
+    // nok ≈ de helft van de gootlengte (twee dakvlakken delen één nok)
+    nok: dakF.reduce((a, f) => a + f.width, 0) / 2,
+    plint: binnen.reduce((a, r) => a + (r.closed ? perimeter(r) : 0), 0),
+    post: 0,
   };
+  q.post = s.roof.length || s.rooms.length ? 1 : 0;
+  return q;
 }
+
+/** Arbeidstarief van de vakman; ontbreekt het (nieuwe keuze), dan het standaardtarief van het vak. */
+export const rateOf = (account: Account, id: string) => account.rates.find((r) => r.id === id) ?? tradeById(account.trade)?.rates.find((r) => r.id === id);
 
 const r2 = (n: number) => Math.round(n * 100) / 100;
 
@@ -62,7 +73,7 @@ export function buildLines(account: Account, customer: Customer): QuoteLine[] {
     if (!opt || opt.none || qty <= 0) continue;
     let labour = 0;
     if (account.labourMode === 'uur') labour = (opt.hours ?? 0) * account.hourly;
-    else if (opt.labour) labour = account.rates.find((r) => r.id === opt.labour)?.price ?? 0;
+    else if (opt.labour) labour = rateOf(account, opt.labour)?.price ?? 0;
     const label = opt.sub ? `${opt.label} · ${opt.sub}` : opt.label;
     const pp = purchasePrice(g.id, opt, account.priceLinks, account.suppliers);
     const buy = { purchase: pp.price, example: pp.example, supplierId: pp.supplier?.id, articleCode: pp.article?.code };
@@ -70,7 +81,7 @@ export function buildLines(account: Account, customer: Customer): QuoteLine[] {
       // materiaal per m², plaatsing per stuk: twee aparte lijnen
       lines.push({ id: g.id, group: g.title, label, qty, unit: BASIS_UNIT[g.basis], material: r2(pp.price * mm), labour: 0, ...buy });
       const lq = r2(q[opt.labourBasis]);
-      const rate = account.rates.find((r) => r.id === opt.labour);
+      const rate = opt.labour ? rateOf(account, opt.labour) : undefined;
       if (lq > 0 && labour > 0) lines.push({ id: g.id + '-plaatsing', group: g.title, label: rate?.label ?? 'Plaatsing', qty: lq, unit: BASIS_UNIT[opt.labourBasis], material: 0, labour: r2(labour * ml) });
       continue;
     }
