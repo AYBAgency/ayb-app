@@ -101,6 +101,7 @@ export function Viewer3D({ account, customer, height = 460 }: { account: Account
           ctl.maxDistance = 140;
           goView.current?.(viewNow.current);
           setGoogle('klaar');
+          setTimeout(() => console.info('[3d] na omschakelen', JSON.stringify({ cam: cam.position.toArray().map((v) => +v.toFixed(1)), target: ctl.target.toArray().map((v) => +v.toFixed(1)), near: cam.near, far: cam.far, turnY: gv.group.children[0]?.position.y })), 4000);
         },
       });
       g = gv;
