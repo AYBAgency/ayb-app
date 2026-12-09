@@ -17,3 +17,6 @@ Resultaat: stem 805 (AY-WHY-BEE), dunne gouden golflijn, wind + trillende gsm + 
 
 ## EINDVERSIE (9 dec 21u55, Boss: "heel veel notificaties") — 12 s-clip van versie 3, gratis
 `T_VAL=10.4 T_WEG=13.6 T_KLING=12 TRAAG=4 MELDINGEN=32 python3 maak_kling_meldingen.py kling-dakdekker-v3.mp4 stem-805-meldingen-lang.wav eindframe.mp4 ayb-dakdekker-promo.mp4`
+
+## EINDVERSIE 2 (9 dec 22u29, Boss: "This is AYB mag weg")
+Zelfde commando als de eindversie, maar met `stem-805-promo.wav` (laatste zin "This is AYB." weggehaald, duur gelijk).
