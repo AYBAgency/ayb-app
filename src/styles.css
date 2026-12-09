@@ -768,4 +768,3 @@ html, body { overflow-x: clip; max-width: 100%; overscroll-behavior-x: none; }
 .globe-stage { position: absolute; inset: 0; z-index: 3; background: radial-gradient(circle at 50% 45%, #0f1a2e, #05080f 75%); transition: opacity .7s; display: grid; }
 .globe-stage .globe3d { grid-area: 1 / 1; }
 .globe-stage.gone { opacity: 0; pointer-events: none; }
-.globe-cap { grid-area: 1 / 1; align-self: end; justify-self: center; margin-bottom: 14px; padding: 6px 12px; background: rgba(8,11,18,.7); border: 1px solid var(--line2); font-size: 13px; color: var(--ink); max-width: calc(100% - 24px); text-align: center; }

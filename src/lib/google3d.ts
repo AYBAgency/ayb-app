@@ -15,10 +15,21 @@ export interface GoogleView {
   update: () => void;
   /** Tekst die onder het beeld moet staan (bron en copyright). */
   credits: () => string;
+  /** Google zichtbaar maken (tot dan laadt het onzichtbaar mee). */
+  show: () => void;
   dispose: () => void;
 }
 
 const DEG = Math.PI / 180;
+
+// Plekken waar Google enkel een vlakke luchtfoto heeft: onthouden, dan proberen we het daar niet telkens opnieuw.
+const noKey = (lat: number, lon: number) => `ayb-g3d-nee:${lat.toFixed(4)},${lon.toFixed(4)}`;
+export function noGoogle3d(lat: number, lon: number) {
+  try { const t = Number(localStorage.getItem(noKey(lat, lon))); return t > 0 && Date.now() - t < 30 * 864e5; } catch { return false; }
+}
+/** Hoe lang Google mag laden (de controle op GitHub rendert traag zonder grafische kaart). */
+function waitMs() { try { return Number(localStorage.getItem('ayb-g3d-wacht')) || 45000; } catch { return 45000; } }
+export function rememberNoGoogle3d(lat: number, lon: number) { try { localStorage.setItem(noKey(lat, lon), String(Date.now())); } catch { /* geen opslag */ } }
 
 /**
  * @param lat,lon  plek van het huis
@@ -50,10 +61,15 @@ export function googleView(opts: {
   const turn = new THREE.Group(); turn.rotation.y = Math.PI - opts.grid;
   turn.add(tiles.group); group.add(turn);
 
-  const ped = pedestal(focus); group.add(ped);
+  const ped = pedestal(focus); group.add(ped); ped.visible = false;
+  let shown = false;
   const uniforms = focusUniforms(focus);
   const onModel = (e: { scene: THREE.Object3D }) => {
-    e.scene.traverse((o) => { if (o instanceof THREE.Mesh) { o.receiveShadow = true; (Array.isArray(o.material) ? o.material : [o.material]).forEach((mm: THREE.Material) => focusMaterial(mm, uniforms)); } });
+    e.scene.traverse((o) => { if (o instanceof THREE.Mesh) { o.receiveShadow = true; (Array.isArray(o.material) ? o.material : [o.material]).forEach((mm: THREE.Material) => {
+      focusMaterial(mm, uniforms);
+      // verborgen = wel tekenen (laden, naar de grafische kaart), maar niets zichtbaar op het scherm
+      mm.colorWrite = shown; mm.depthWrite = shown;
+    }); } });
   };
   tiles.addEventListener('load-model', onModel as never);
 
@@ -102,15 +118,19 @@ export function googleView(opts: {
     }
     let force = false; try { force = !!localStorage.getItem('ayb-g3d-force'); } catch { /* */ }
     if (relief < 2.5 && !force) { if (tries >= 2) fail('enkel een vlakke luchtfoto (geen 3D-opname)'); return; }
-    if (!ready) { ready = true; opts.onReady?.(); }
+    if (!ready) { ready = true; console.info('[3d] Google 3D klaar'); opts.onReady?.(); }
   };
   tiles.addEventListener('tiles-load-end', align as never);
   // te lang geen bruikbaar 3D-beeld: eigen 3D-model tonen
-  const slow = setTimeout(() => { let force = false; try { force = !!localStorage.getItem('ayb-g3d-force'); } catch { /* */ } if (!ready && !force) fail('te traag of geen 3D-opname'); }, 45000);
+  const slow = setTimeout(() => { let force = false; try { force = !!localStorage.getItem('ayb-g3d-force'); } catch { /* */ } if (!ready && !force) { console.info('[3d] Google stand', JSON.stringify((tiles as unknown as { stats: unknown }).stats), tries, misses, relief.toFixed(1)); fail(tries > 0 && relief < 2.5 ? 'enkel een vlakke luchtfoto (geen 3D-opname)' : 'te traag'); } }, waitMs());
 
   return {
     group,
     update: () => { camera.updateMatrixWorld(); tiles.setResolutionFromRenderer(camera, renderer); tiles.update(); },
+    show: () => {
+      shown = true; ped.visible = true;
+      tiles.group.traverse((o) => { if (o instanceof THREE.Mesh) (Array.isArray(o.material) ? o.material : [o.material]).forEach((mm: THREE.Material) => { mm.colorWrite = true; mm.depthWrite = true; }); });
+    },
     credits: () => {
       const a = tiles.getAttributions().filter((x) => x.type === 'string').map((x) => String(x.value));
       return ['Google', ...a].join(' · ');

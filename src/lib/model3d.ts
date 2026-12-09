@@ -64,7 +64,7 @@ export interface Model { scene: THREE.Scene; size: number; target: THREE.Vector3
   /** Alleen bij het echte huis: lucht en weerspiegelingen met deze renderer maken. */
   setup?: (r: THREE.WebGLRenderer) => void;
   /** Alleen bij het echte huis: enkel het nieuwe dak tonen (bovenop het 3D-beeld van Google). */
-  onlyRoof?: () => { now: THREE.Mesh | null; nieuw: THREE.Mesh | null } }
+  onlyRoof?: (hide?: boolean) => { now: THREE.Mesh | null; nieuw: THREE.Mesh | null } }
 
 /** Binnenwerk (vloer, schilder) toont de ruimtes; al de rest het echte huis als er een luchtfoto is. */
 export const wantsSite = (account: Account, c: Customer) => {

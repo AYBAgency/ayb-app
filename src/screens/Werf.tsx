@@ -94,7 +94,6 @@ export function Werf() {
           {!failed && (
             <div className={'globe-stage' + (globeDone ? ' gone' : '')} onClick={() => pos && setGlobeDone(true)}>
               <Globe target={pos} onDone={() => setGlobeDone(true)} />
-              <span className="globe-cap">{pos ? `${customer.address}, ${customer.city}` : tx('Adres zoeken op de kaart…')}</span>
             </div>
           )}
           {globeDone && pos && !loaded.wide && !failed && (

@@ -216,6 +216,8 @@ export const UI: Record<string, [string, string]> = {
   'Eén keer instellen: laat uw offertes rekenen met de prijzen van uw leverancier.': ['Une seule configuration : vos devis calculent avec les prix de votre fournisseur.', 'Set it up once: your quotes calculate with your supplier\'s prices.'],
   'Facturatie': ['Facturation', 'Invoicing'],
   'Facturen': ['Factures', 'Invoices'],
+  'Facturen, bestelling bij de leverancier en premies staan in het klantprofiel.': ['Les factures, la commande au fournisseur et les primes se trouvent dans le profil client.', 'Invoices, the supplier order and grants are in the customer profile.'],
+  'Na het tekenen': ['Après la signature', 'After signing'],
   'Facturen downloaden (zip)': ['Télécharger les factures (zip)', 'Download invoices (zip)'],
   'Facturen en herinneringen vertrekken uit {name}. De herinneringen stelt u daar in.': ['Les factures et rappels partent de {name}. Vous y réglez les rappels.', 'Invoices and reminders go out from {name}. You set up the reminders there.'],
   'Facturen {label} – {company}': ['Factures {label} – {company}', 'Invoices {label} – {company}'],

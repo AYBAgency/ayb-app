@@ -466,7 +466,7 @@ export interface SiteModel {
   setup: (r: THREE.WebGLRenderer) => void;
   /** Enkel het nieuwe dak van de klant tonen (op het echte 3D-beeld van Google). Het huidige dak blijft
    * onzichtbaar bestaan om de hoogte af te stemmen. Geeft het huidige en het nieuwe dak terug. */
-  onlyRoof: () => { now: THREE.Mesh | null; nieuw: THREE.Mesh | null };
+  onlyRoof: (hide?: boolean) => { now: THREE.Mesh | null; nieuw: THREE.Mesh | null };
 }
 
 export function buildSite(account: Account, ps: PreparedSite): SiteModel {
@@ -901,7 +901,8 @@ export function buildSite(account: Account, ps: PreparedSite): SiteModel {
   const newMesh = add(tNew, newMat);
   let lastKind = '';
   let roofOnly = false;
-  const onlyRoof = () => {
+  const onlyRoof = (hide = true) => {
+    if (!hide) return { now: nowMesh, nieuw: newMesh };
     roofOnly = true;
     scene.traverse((o) => { if ((o instanceof THREE.Mesh || o instanceof THREE.Line || o instanceof THREE.Points || o instanceof THREE.InstancedMesh) && o !== newMesh) o.visible = false; });
     // het nieuwe dak een tikje hoger, zodat het echte dak er niet door piept
