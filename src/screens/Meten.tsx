@@ -323,7 +323,7 @@ function DakMeten({ survey, save, customer }: { survey: Survey; save: (s: Survey
     const fw = parseMeters(f2.width), fl = parseMeters(f2.length), fs = Number(f2.slope.replace(',', '.'));
     if (!fw || !fl) return false;
     const old = editId ? survey.roof.find((x) => x.id === editId) : undefined;
-    const face: RoofFace = { id: editId ?? uid(), name: f2.name, width: fw, length: fl, slope: isFinite(fs) ? fs : 0, covering: f2.covering, ...(old?.spot ? { spot: old.spot } : {}) };
+    const face: RoofFace = { id: editId ?? uid(), name: f2.name, width: fw, length: fl, slope: isFinite(fs) ? fs : 0, covering: (isFinite(fs) ? fs : 0) < 10 ? 'plat' : f2.covering === 'plat' ? 'pannen' : f2.covering, ...(old?.spot ? { spot: old.spot } : {}) };
     const roof = editId ? survey.roof.map((x) => (x.id === editId ? face : x)) : [...survey.roof, face];
     save({ ...survey, roof, roofAuto: false });
     fresh(roof.length, f2);
@@ -476,9 +476,6 @@ function DakMeten({ survey, save, customer }: { survey: Survey; save: (s: Survey
           <input type="range" min={0} max={70} value={form.slope} onChange={(e) => setForm({ ...form, slope: e.target.value })} />
           <div className="slope-quick">{[0, 15, 25, 35, 45].map((v) => <button key={v} className={form.slope === String(v) ? 'on' : ''} onClick={() => setForm({ ...form, slope: String(v) })}>{v}°</button>)}</div>
         </div>
-        <div className="cov-grid">
-          {COVERINGS.map((c) => <button key={c.id} className={form.covering === c.id ? 'on' : ''} onClick={() => setForm({ ...form, covering: c.id })}><i className={'cov-' + c.id} />{c.label}</button>)}
-        </div>
         <div className="row" style={{ justifyContent: 'space-between', flexWrap: 'wrap', gap: 8 }}>
           <LaserButton simulate={laser.simulate} busy={laser.busy} />
           <button className="btn primary" disabled={!w || !l} onClick={add}>{editId ? tx('Dakvlak {n} bewaren', { n: curNo }) : tx('Dakvlak toevoegen')}</button>
@@ -488,7 +485,7 @@ function DakMeten({ survey, save, customer }: { survey: Survey; save: (s: Survey
         {survey.roof.length > 0 && (
           <div className="list walls faces">{survey.roof.map((f, i) => (
             <div key={f.id} className={f.id === editId ? 'sel' : ''} onClick={() => (f.id === editId ? fresh() : pick(f))}>
-              <span><b className="fno">{i + 1}</b>{f.name} <span className="muted">· {COVERINGS.find((c) => c.id === f.covering)?.label}, {f.slope}°</span></span>
+              <span><b className="fno">{i + 1}</b>{f.name} <span className="muted">· {f.covering === 'plat' ? tx('plat') : `${f.slope}°`}</span></span>
               <span className="row" style={{ gap: 8 }}><b className="mono">{fmtM(f.width)} × {fmtM(f.length)}</b>
                 <button className="x" onClick={(e) => { e.stopPropagation(); save({ ...survey, roofAuto: false, roof: survey.roof.filter((x) => x.id !== f.id) }); if (f.id === editId) fresh(survey.roof.length - 1); }}>✕</button></span>
             </div>

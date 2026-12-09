@@ -150,18 +150,27 @@ export function RoofFacesCard({ customer, title, lang }: { customer: Customer; t
 
 const KIND_LABEL: Record<string, string> = { zadel: 'Zadeldak', schild: 'Schilddak', lessenaar: 'Lessenaarsdak', plat: 'Plat dak' };
 
-/** Klein icoon van een dakvorm, zoals het op de luchtfoto (noorden boven) ligt. */
+/** Dakvorm van bovenaf, zoals het op de luchtfoto (noorden boven) ligt: twee tinten = twee dakhelften. */
 function KindIcon({ kind, angle }: { kind: 'zadel' | 'schild' | 'plat'; angle: number }) {
   const deg = (-angle * 180) / Math.PI;
+  const L = '#E6C88E', D = '#8a6f43';
   return (
-    <svg viewBox="-14 -14 28 28" width="30" height="30" aria-hidden>
-      <g transform={`rotate(${deg})`}>
-        <rect x="-11" y="-7" width="22" height="14" rx="1.5" fill={kind === 'plat' ? 'rgba(200,165,107,.25)' : 'none'} stroke="currentColor" strokeWidth="1.4" />
-        {kind === 'zadel' && <line x1="-11" y1="0" x2="11" y2="0" stroke="currentColor" strokeWidth="2" />}
-        {kind === 'schild' && <path d="M-11-7L-4 0L4 0L11-7M-11 7L-4 0M4 0L11 7" fill="none" stroke="currentColor" strokeWidth="1.4" />}
+    <svg viewBox="-16 -16 32 32" width="44" height="44" aria-hidden className="kind-ic">
+      <g transform={`rotate(${deg})`} stroke="#0B0F17" strokeWidth="0.6" strokeLinejoin="round">
+        {kind === 'zadel' && <><rect x="-13" y="-8" width="26" height="8" fill={L} /><rect x="-13" y="0" width="26" height="8" fill={D} />
+          <line x1="-13" y1="0" x2="13" y2="0" stroke="#F3F0E8" strokeWidth="1.4" /></>}
+        {kind === 'schild' && <><path d="M-13-8H13L5 0H-5Z" fill={L} /><path d="M-13 8H13L5 0H-5Z" fill={D} /><path d="M-13-8L-5 0L-13 8Z" fill="#b39258" /><path d="M13-8L5 0L13 8Z" fill="#b39258" />
+          <line x1="-5" y1="0" x2="5" y2="0" stroke="#F3F0E8" strokeWidth="1.4" /></>}
+        {kind === 'plat' && <rect x="-13" y="-8" width="26" height="16" fill="#5d5a52" />}
       </g>
     </svg>
   );
+}
+
+/** Richting van de nok in woorden, zoals de vakman ze op de luchtfoto ziet (noorden boven). */
+function dirWord(angle: number) {
+  let d = ((angle * 180) / Math.PI) % 180; if (d < 0) d += 180;
+  return d < 22.5 || d >= 157.5 ? tx('nok horizontaal') : d < 67.5 ? tx('nok schuin ↗') : d < 112.5 ? tx('nok verticaal') : tx('nok schuin ↘');
 }
 
 /** Na de luchtfoto: de app stelt per dakdeel de nok en de dakvorm voor; de vakman bevestigt of past aan met één tik. */
@@ -195,11 +204,11 @@ export function RidgeQuestion({ customer, sketch, compact }: { customer: Custome
       </div>
       {sketch.parts.map((p, i) => {
         const cur = current(p);
-        const opts: { c: RidgeChoice; kind: 'zadel' | 'schild' | 'plat'; angle: number; label: string }[] = [
-          { c: 'u', kind: 'zadel', angle: uAngle, label: p.kind === 'lessenaar' && cur === 'u' ? 'Lessenaarsdak' : 'Zadeldak' },
-          { c: 'v', kind: 'zadel', angle: vAngle, label: p.kind === 'lessenaar' && cur === 'v' ? 'Lessenaarsdak' : 'Zadeldak' },
-          { c: 'schild', kind: 'schild', angle: p.along === 'u' ? uAngle : vAngle, label: 'Schilddak' },
-          { c: 'plat', kind: 'plat', angle: uAngle, label: 'Plat dak' },
+        const opts: { c: RidgeChoice; kind: 'zadel' | 'schild' | 'plat'; angle: number; label: string; sub: string }[] = [
+          { c: 'u', kind: 'zadel', angle: uAngle, label: p.kind === 'lessenaar' && cur === 'u' ? tx('Lessenaarsdak') : tx('Zadeldak'), sub: dirWord(uAngle) },
+          { c: 'v', kind: 'zadel', angle: vAngle, label: p.kind === 'lessenaar' && cur === 'v' ? tx('Lessenaarsdak') : tx('Zadeldak'), sub: dirWord(vAngle) },
+          { c: 'schild', kind: 'schild', angle: p.along === 'u' ? uAngle : vAngle, label: tx('Schilddak'), sub: tx('4 schuine vlakken') },
+          { c: 'plat', kind: 'plat', angle: uAngle, label: tx('Plat dak'), sub: tx('geen helling') },
         ];
         return (
           <div key={p.no} className="ridge-part">
@@ -208,8 +217,7 @@ export function RidgeQuestion({ customer, sketch, compact }: { customer: Custome
               {opts.map((o) => (
                 <button key={o.c} role="radio" aria-checked={cur === o.c} disabled={locked} className={'ridge-opt' + (cur === o.c ? ' on' : '')} onClick={() => pick(i, o.c)}>
                   <KindIcon kind={o.kind} angle={o.angle} />
-                  <span>{tx(o.label)}</span>
-                  {cur === o.c && !p.chosen && <small>{tx('voorstel')}</small>}
+                  <span className="ro-t"><b>{o.label}</b><small>{cur === o.c && !p.chosen ? tx('voorstel') : o.sub}</small></span>
                 </button>))}
             </div>
           </div>);

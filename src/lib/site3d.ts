@@ -12,6 +12,7 @@ import grassJpg from '../assets/tex/gras.jpg';
 import type { Account, Customer } from '../store';
 import { CATALOG } from '../data/catalog';
 import { loadSite, RADIUS, STEP, inside, type Ring, type SiteData } from './site';
+import type { RoofSketch } from './roofSketch';
 
 export interface PreparedSite { data: SiteData; photo: THREE.Texture; avg: THREE.Color; px: (x: number, y: number) => [number, number, number]; looks: Looks }
 
@@ -395,6 +396,56 @@ function distToEdge(r: Ring, x: number, y: number) {
   return d;
 }
 
+/** Dak uit de bevestigde schets: per dakdeel een zadel-, schild-, lessenaars- of plat dak met echte vlakken.
+ * Goothoogte en nokhoogte komen uit de hoogtekaart; de vorm en de richting van de nok uit de schets. */
+function sketchRoof(sk: RoofSketch, ring: Ring, dsm: (x: number, y: number) => number, base: number) {
+  const q = (arr: number[], f: number) => { const o = arr.slice().sort((m, n) => m - n); return o[Math.min(o.length - 1, Math.max(0, Math.floor(o.length * f)))]; };
+  const parts = sk.parts.map((p) => {
+    const r = p.rect, zs: number[] = [];
+    const xs = r.map((v) => v[0]), ys = r.map((v) => v[1]);
+    for (let y = Math.min(...ys); y <= Math.max(...ys); y += 0.5) for (let x = Math.min(...xs); x <= Math.max(...xs); x += 0.5) {
+      if (inRect(r, x, y, -0.6) && inside(ring, x, y)) zs.push(dsm(x, y));
+    }
+    const known = zs.length >= 4 && q(zs, 0.5) - base > 1.8; // anders: gebouw jonger dan de hoogtekaart
+    const tan = Math.tan((p.slope * Math.PI) / 180);
+    const edgeLen = (i: number) => Math.hypot(r[(i + 1) % 4][0] - r[i][0], r[(i + 1) % 4][1] - r[i][1]);
+    // randen evenwijdig met de nok zijn goten
+    const par = [0, 1, 2, 3].filter((i) => { const a = r[i], b = r[(i + 1) % 4]; return Math.abs(Math.cos(Math.atan2(b[1] - a[1], b[0] - a[0]) - p.angle)) > 0.7; });
+    let edges: number[] = [], rise = 0;
+    if (p.kind === 'zadel') { edges = par; rise = tan * (p.span / 2); }
+    else if (p.kind === 'schild') { edges = [0, 1, 2, 3]; rise = tan * (Math.min(p.span, p.len) / 2); }
+    else if (p.kind === 'lessenaar') {
+      const [m0, m1] = p.ridge, rx = (m0[0] + m1[0]) / 2, ry = (m0[1] + m1[1]) / 2;
+      const far = par.map((i) => { const a = r[i], b = r[(i + 1) % 4]; return { i, d: distToEdge([a, b], rx, ry) }; }).sort((a, b) => b.d - a.d)[0];
+      edges = far ? [far.i] : par.slice(0, 1); rise = tan * p.span;
+    }
+    let e: number;
+    if (!known) e = base + 5.6;
+    else if (p.kind === 'plat') e = Math.max(base + 2.4, q(zs, 0.5));
+    else e = Math.max(base + 2.4, q(zs, 0.96) - rise);
+    const x: Exact = { edges: edges.filter((i) => edgeLen(i) > 0.2).map((i) => [r[i], r[(i + 1) % 4]] as [[number, number], [number, number]]), e, s: Math.max(0.05, tan), ridge: e + rise, floor: base + 2.4 };
+    return { rect: r, x, f: roofFaces(r, x) };
+  });
+  const partAt = (x: number, y: number) => parts.find((pr) => inRect(pr.rect, x, y, 0.05));
+  const h = (x: number, y: number) => {
+    const pr = partAt(x, y);
+    if (pr) return pr.f.h(x, y);
+    // rest van het grondplan: plat, op de goothoogte van het dichtste deel
+    let best = parts[0], bd = Infinity;
+    for (const pp of parts) { const d = distToEdge(pp.rect, x, y); if (d < bd) { bd = d; best = pp; } }
+    return best ? best.x.e : base + 5.6;
+  };
+  return { parts, h, partAt };
+}
+/** Punt binnen een (tegen de klok in) rechthoek, met marge (negatief = strenger). */
+function inRect(r: Ring, x: number, y: number, m: number) {
+  for (let i = 0; i < r.length; i++) {
+    const [ax, ay] = r[i], [bx, by] = r[(i + 1) % r.length], l = Math.hypot(bx - ax, by - ay) || 1;
+    if ((-(by - ay) * (x - ax) + (bx - ax) * (y - ay)) / l < -m) return false;
+  }
+  return true;
+}
+
 /* ---------- geometrie ---------- */
 const area = (r: Ring) => r.reduce((a, [x, y], i) => { const [x2, y2] = r[(i + 1) % r.length]; return a + x * y2 - x2 * y; }, 0) / 2;
 function clean(r: Ring): Ring {
@@ -469,7 +520,7 @@ export interface SiteModel {
   onlyRoof: (hide?: boolean) => { now: THREE.Mesh | null; nieuw: THREE.Mesh | null };
 }
 
-export function buildSite(account: Account, ps: PreparedSite): SiteModel {
+export function buildSite(account: Account, ps: PreparedSite, sk?: RoofSketch | null): SiteModel {
   const { data, photo } = ps, n = data.n;
   const dsm = sampler(data.dsm, n), dtm = sampler(data.dtm, n);
   const h0 = dtm(0, 0);
@@ -680,7 +731,9 @@ export function buildSite(account: Account, ps: PreparedSite): SiteModel {
     // rechthoekig of bol grondplan: dakvlakken als echte vlakken (rechte nok en kepers); anders per rastervak
     const fx = fit.exact && isConvex(ring0) && fit.exact.edges.length <= 8 ? fit.exact : null;
     const ex = fx ? roofFaces(clean(ring0), fx) : null;
-    const roofH = (x: number, y: number) => (ex ? ex.h(x, y) : fit(x, y)) - h0;
+    // huis van de klant: het dak zoals bevestigd bij de luchtfoto (dakdelen, nok, schild, plat)
+    const sr = isT && sk ? sketchRoof(sk, ring0, dsm, base + h0) : null;
+    const roofH = (x: number, y: number) => (sr ? sr.h(x, y) : ex ? ex.h(x, y) : fit(x, y)) - h0;
     const keyOf = (x: number, y: number) => `${x.toFixed(3)},${y.toFixed(3)}`;
     const edgeTop = new Map<string, number>();
     ring.forEach(([x, y]) => edgeTop.set(keyOf(x, y), roofH(x, y)));
@@ -763,7 +816,35 @@ export function buildSite(account: Account, ps: PreparedSite): SiteModel {
     // dak: per rastervak geknipt en gevuld; pannen volgen de helling
     const steepest = { g: 0 };
     const pushRoof = (b: Buf, x: number, y: number, h: number, uvx: number, uvy: number) => { b.pos.push(x, h, -y); b.uv.push(uvx, uvy); b.uv2.push(...photoUv(x, y)); b.col.push(...tint); b.tl.push(tl); };
-    if (ex && fx) for (const { poly, k } of ex.faces) {
+    if (sr) {
+      for (const pr of sr.parts) {
+        const stretch = Math.sqrt(1 + pr.x.s ** 2);
+        for (const { poly, k } of pr.f.faces) {
+          const L = k < 0 ? null : pr.f.L[k], flat = !L;
+          const dx = L ? L.nx : 0, dy = L ? L.ny : 1;
+          if (!flat) steepest.g = Math.max(steepest.g, pr.x.s);
+          for (let t = 1; t < poly.length - 1; t++) for (const [x, y] of [poly[0], poly[t], poly[t + 1]]) {
+            const h = pr.f.h(x, y) - h0;
+            const uu = flat ? x / 1.2 : (-dy * x + dx * y) / 1.2, vv = flat ? y / 1.2 : ((dx * x + dy * y) * stretch) / 1.2;
+            pushRoof(tNow, x, y, h, uu, vv); pushRoof(tNew, x, y, h, uu, vv);
+          }
+        }
+        // binnenmuurtjes waar een dakdeel tegen een ander deel aankomt (topgevel boven het lagere dak)
+        for (let i = 0; i < 4; i++) {
+          const a = pr.rect[i], b = pr.rect[(i + 1) % 4], mx = (a[0] + b[0]) / 2, my = (a[1] + b[1]) / 2;
+          if (distToEdge(ring0, mx, my) < 0.3) continue;
+          const N = 10, bot = pr.x.e - h0 - 0.02;
+          for (let j = 0; j < N; j++) {
+            const p0: [number, number] = [a[0] + ((b[0] - a[0]) * j) / N, a[1] + ((b[1] - a[1]) * j) / N], p1: [number, number] = [a[0] + ((b[0] - a[0]) * (j + 1)) / N, a[1] + ((b[1] - a[1]) * (j + 1)) / N];
+            const t0 = pr.f.h(...p0) - h0, t1 = pr.f.h(...p1) - h0;
+            if (Math.max(t0, t1) - bot < 0.08) continue;
+            walls[fi].quad([p0[0], bot, -p0[1]], [p1[0], bot, -p1[1]], [p1[0], t1, -p1[1]], [p0[0], t0, -p0[1]], [j / 2, bot / 2, (j + 1) / 2, bot / 2, (j + 1) / 2, t1 / 2, j / 2, t0 / 2]);
+            walls[fi].quad([p1[0], bot, -p1[1]], [p0[0], bot, -p0[1]], [p0[0], t0, -p0[1]], [p1[0], t1, -p1[1]], [j / 2, bot / 2, (j + 1) / 2, bot / 2, (j + 1) / 2, t1 / 2, j / 2, t0 / 2]);
+          }
+        }
+      }
+    }
+    if (ex && fx && !sr) for (const { poly, k } of ex.faces) {
       const flat = k < 0, L = flat ? null : ex.L[k];
       const dx = L ? L.nx : 0, dy = L ? L.ny : 1, stretch = L ? Math.sqrt(1 + fx.s ** 2) : 1;
       if (!flat) steepest.g = Math.max(steepest.g, fx.s);
@@ -776,7 +857,7 @@ export function buildSite(account: Account, ps: PreparedSite): SiteModel {
       }
     }
     const x0 = Math.floor(Math.min(...xs) / C) * C, y0 = Math.floor(Math.min(...ys) / C) * C;
-    if (!ex) for (let cy = y0; cy < Math.max(...ys); cy += C) for (let cx = x0; cx < Math.max(...xs); cx += C) {
+    if (!ex || sr) for (let cy = y0; cy < Math.max(...ys); cy += C) for (let cx = x0; cx < Math.max(...xs); cx += C) {
       const corners: [number, number][] = [[cx, cy], [cx + C, cy], [cx + C, cy + C], [cx, cy + C]];
       let piece: Ring;
       if (corners.every(([x, y]) => inside(ring0, x, y)) && !ring.some(([x, y]) => x > cx && x < cx + C && y > cy && y < cy + C)) piece = corners;
@@ -785,6 +866,7 @@ export function buildSite(account: Account, ps: PreparedSite): SiteModel {
       const tris = THREE.ShapeUtils.triangulateShape(piece.map(([x, y]) => new THREE.Vector2(x, y)), []);
       for (const t of tris) {
         const mx = (piece[t[0]][0] + piece[t[1]][0] + piece[t[2]][0]) / 3, my = (piece[t[0]][1] + piece[t[1]][1] + piece[t[2]][1]) / 3;
+        if (sr && sr.partAt(mx, my)) continue; // dakdelen zijn al getekend; enkel de rest (plat) opvullen
         const e = 0.05, gx = (roofH(mx + e, my) - roofH(mx - e, my)) / (2 * e), gy = (roofH(mx, my + e) - roofH(mx, my - e)) / (2 * e);
         const gl = Math.hypot(gx, gy), flat = gl < 0.15; steepest.g = Math.max(steepest.g, gl);
         const dx = flat ? 0 : gx / gl, dy = flat ? 1 : gy / gl, stretch = Math.sqrt(1 + gl * gl);

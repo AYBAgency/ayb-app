@@ -32,6 +32,9 @@ export interface Account {
   travel: number; // vaste verplaatsingskost
   deviceId: string;
   suppliers?: Supplier[];
+  orderName?: string; // vaste leverancier voor bestellingen (als een product aan geen prijslijst hangt)
+  orderEmail?: string;
+  orderTemplate?: string; // eigen sjabloon van de bestelmail, met {producten}, {leveradres}, ...
   priceLinks?: Record<string, PriceLink>;
   inboxCode?: string; // eigen AYB-mailadres voor prijslijsten
   inboxCheckedAt?: number;

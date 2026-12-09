@@ -43,7 +43,7 @@ export function Viewer3D({ account, customer, height = 460 }: { account: Account
   // zodat het beeld (en de camera) gewoon doorloopt. Het eenvoudige model bouwt opnieuw bij elke keuze.
   const isReal = !!site && real;
   const useGoogle = isReal && !!GOOGLE_KEY && !site!.data.example && google !== 'uit' && customer.lat != null && customer.lon != null && !noGoogle3d(customer.lat, customer.lon);
-  const key = JSON.stringify(isReal ? [account.trade, 'echt', useGoogle, google === 'klaar'] : [customer.survey, customer.wishes, account.trade, nieuw]);
+  const key = JSON.stringify(isReal ? [account.trade, 'echt', useGoogle, google === 'klaar', customer.ridge?.parts ?? null] : [customer.survey, customer.wishes, account.trade, nieuw]);
   const model = useRef<Model | null>(null);
   const latest = useRef({ customer, nieuw }); latest.current = { customer, nieuw };
   useEffect(() => {

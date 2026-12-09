@@ -185,20 +185,37 @@ export function Offerte() {
   );
 }
 
-/** Bestelling per leverancier als e-mail, klaar in het mailprogramma. */
+/** Standaard bestelmail; de vakman past dit sjabloon aan bij Leveranciers. */
+export const ORDER_TEMPLATE = () => [
+  tx('Beste {leverancier},'), '', tx('Graag bestel ik het volgende voor offerte {offerte}:'), '', '{producten}', '',
+  tx('Leveradres: {leveradres}'), tx('Klant: {klant}'), tx('Gewenste levering: {startdatum}'), '',
+  tx('Graag een bevestiging met de levertermijn.'), '', tx('Met vriendelijke groeten,'), '{handtekening}',
+].join('\n');
+
+/** Bestelling per leverancier als e-mail, klaar in het mailprogramma, met het adres van de leverancier in "Aan". */
 export function orders(account: Account, customer: Customer, lines: QuoteLine[]) {
   const mat = lines.filter((l) => (l.purchase ?? 0) > 0);
   const bySupplier = new Map<string, QuoteLine[]>();
-  for (const l of mat) { const k = l.supplierId ?? ''; bySupplier.set(k, [...(bySupplier.get(k) ?? []), l]); }
+  for (const l of mat) {
+    // product zonder gekoppelde prijslijst: naar de vaste leverancier
+    const k = l.supplierId && account.suppliers?.some((x) => x.id === l.supplierId && x.email) ? l.supplierId : '';
+    bySupplier.set(k, [...(bySupplier.get(k) ?? []), l]);
+  }
   return [...bySupplier.entries()].map(([sid, ls]) => {
     const s = account.suppliers?.find((x) => x.id === sid);
+    const name = s?.name ?? account.orderName ?? '';
+    const to = s?.email || account.orderEmail || '';
+    const sign = [...new Set([account.name, account.company].filter(Boolean))].concat(account.phone ? [account.phone] : []).join('\n');
+    const vars: Record<string, string> = {
+      leverancier: name, offerte: customer.quote!.nr, klant: customer.name, bedrijf: account.company, naam: account.name, telefoon: account.phone ?? '',
+      leveradres: `${customer.address}, ${customer.postcode} ${customer.city}`,
+      startdatum: customer.job ? new Date(customer.job.start).toLocaleDateString(LOCALE.nl, { day: 'numeric', month: 'long', year: 'numeric' }) : tx('volgt nog'),
+      producten: ls.map((l) => `- ${l.unit === 'stuk' ? l.qty : l.qty.toFixed(2).replace('.', ',')} ${l.unit}  ${l.label}${l.articleCode ? tx('  (art. {articleCode})', { articleCode: l.articleCode }) : ''}`).join('\n'),
+      handtekening: sign,
+    };
+    const fill = (t: string) => t.replace(/\{(\w+)\}/g, (m, k) => (k in vars ? vars[k] : m)).replace(/^(Beste) ,/m, '$1,');
     const subject = tx('Bestelling {company} – werf {address}, {city} (offerte {nr})', { company: account.company, address: customer.address, city: customer.city, nr: customer.quote!.nr });
-    const body = [
-      tx('Beste{v},', { v: s ? ` ${s.name}` : '' }), '', tx('Graag bestel ik het volgende:'), '',
-      ...ls.map((l) => `- ${l.unit === 'stuk' ? l.qty : l.qty.toFixed(2).replace('.', ',')} ${l.unit}  ${l.label}${l.articleCode ? tx('  (art. {articleCode})', { articleCode: l.articleCode }) : ''}`),
-      '', tx('Leveradres: {address}, {postcode} {city}', { address: customer.address, postcode: customer.postcode, city: customer.city }), tx('Graag een bevestiging met de levertermijn.'), '',
-      tx('Met vriendelijke groeten,'), account.name, account.company, account.phone ?? '',
-    ].join('\n');
-    return { key: sid || 'geen', name: s?.name, count: ls.length, href: `mailto:${s?.email ?? ''}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}` };
+    const body = fill(account.orderTemplate?.trim() || ORDER_TEMPLATE());
+    return { key: sid || 'vast', name: name || undefined, to, count: ls.length, href: `mailto:${encodeURIComponent(to).replace('%40', '@')}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}` };
   });
 }
