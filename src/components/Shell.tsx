@@ -17,6 +17,7 @@ const NAV: { group: string; items: Item[] }[] = [
     { to: '/planning', label: 'Planning', icon: Icon.planning, count: 'plan' },
     { to: '/meerwerk', label: 'Meerwerk', icon: Icon.meerwerk, count: 'extra' },
     { to: '/uren', label: 'Uren en winst', icon: Icon.uren, count: 'rep' },
+    { to: '/ploeg', label: 'Ploegportaal', icon: Icon.klanten },
   ] },
   { group: 'Geld', items: [{ to: '/betalingen', label: 'Betalingen', icon: Icon.euro, count: 'late' },
     { to: '/premies', label: 'Premies', icon: Icon.premie },

@@ -20,6 +20,8 @@ export const SECTIONS: { id: string; label: string; sub: string; to?: string }[]
   { id: 'facturatie', label: t('Facturatie'), sub: t('Voorschot, betaaltermijn, koppeling') },
   { id: 'toestellen', label: t('Meettoestellen'), sub: t('Laser, scanner, verbinden') },
   { id: 'ploegen', label: t('Ploegen'), sub: t('Ploegen en pincodes') },
+  { id: 'ploegportaal', label: t('Ploegportaal bekijken'), sub: t('Zo ziet uw ploeg de app'), to: '/ploeg' },
+  { id: 'klantportaal', label: t('Klantenpagina bekijken'), sub: t('Zo ziet uw klant zijn pagina'), to: '/portaal' },
   { id: 'planning', label: t('Planning en opvolging'), sub: t('Levertijd, loonkost, nazorg') },
   { id: 'taal', label: t('Taal'), sub: t('App en klanten') },
 ];

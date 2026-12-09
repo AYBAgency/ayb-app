@@ -1056,4 +1056,9 @@ export const UI: Record<string, [string, string]> = {
   'Hangt een product aan de prijslijst van een andere leverancier met een e-mailadres, dan gaat dat deel naar die leverancier.': ['Si un produit est lié à la liste de prix d\'un autre fournisseur avec une adresse e-mail, cette partie va à ce fournisseur.', 'If a product is linked to the price list of another supplier with an email address, that part goes to that supplier.'],
   'Het e-mailadres van uw leverancier ontbreekt nog.': ['L\'adresse e-mail de votre fournisseur manque encore.', 'Your supplier email address is still missing.'],
   'Invullen bij Leveranciers': ['Compléter dans Fournisseurs', 'Fill in at Suppliers'],
+  'Ploegportaal': ['Portail équipe', 'Crew portal'],
+  'Ploegportaal bekijken': ['Voir le portail équipe', 'View crew portal'],
+  'Zo ziet uw ploeg de app': ['Ce que voit votre équipe', 'What your crew sees'],
+  'Klantenpagina bekijken': ['Voir la page client', 'View customer page'],
+  'Zo ziet uw klant zijn pagina': ['Ce que voit votre client', 'What your customer sees'],
 };
