@@ -88,7 +88,7 @@ export function Viewer3D({ account, customer, height = 460 }: { account: Account
         camera: cam, renderer: r, phone,
         onFail: (why) => {
           console.warn('[3d] Google 3D niet beschikbaar:', why);
-          if (/vlakke|geen 3D/.test(why)) rememberNoGoogle3d(lat, lon);
+          if (/vlakke/.test(why)) rememberNoGoogle3d(lat, lon);
           // eigen huis blijft gewoon staan; Google opruimen buiten de laad-gebeurtenis
           if (gOn) { setGoogle('uit'); return; }
           if (g === gv) { g = null; setTimeout(() => { m.scene.remove(gv.group); gv.dispose(); }, 0); }

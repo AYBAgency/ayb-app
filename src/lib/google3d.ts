@@ -122,7 +122,7 @@ export function googleView(opts: {
   };
   tiles.addEventListener('tiles-load-end', align as never);
   // te lang geen bruikbaar 3D-beeld: eigen 3D-model tonen
-  const slow = setTimeout(() => { let force = false; try { force = !!localStorage.getItem('ayb-g3d-force'); } catch { /* */ } if (!ready && !force) { console.info('[3d] Google stand', JSON.stringify((tiles as unknown as { stats: unknown }).stats), tries, misses, relief.toFixed(1)); fail('te traag of geen 3D-opname'); } }, waitMs());
+  const slow = setTimeout(() => { let force = false; try { force = !!localStorage.getItem('ayb-g3d-force'); } catch { /* */ } if (!ready && !force) { console.info('[3d] Google stand', JSON.stringify((tiles as unknown as { stats: unknown }).stats), tries, misses, relief.toFixed(1)); fail(tries > 0 && relief < 2.5 ? 'enkel een vlakke luchtfoto (geen 3D-opname)' : 'te traag'); } }, waitMs());
 
   return {
     group,
