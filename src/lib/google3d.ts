@@ -62,7 +62,11 @@ export function googleView(opts: {
   const ped = pedestal(focus); group.add(ped);
   const uniforms = focusUniforms(focus);
   const onModel = (e: { scene: THREE.Object3D }) => {
-    e.scene.traverse((o) => { if (o instanceof THREE.Mesh) { o.receiveShadow = true; (Array.isArray(o.material) ? o.material : [o.material]).forEach((mm: THREE.Material) => focusMaterial(mm, uniforms)); } });
+    e.scene.traverse((o) => { if (o instanceof THREE.Mesh) { o.receiveShadow = true; (Array.isArray(o.material) ? o.material : [o.material]).forEach((mm: THREE.Material) => {
+      focusMaterial(mm, uniforms);
+      // beeld alvast naar de grafische kaart, ook al is Google nog verborgen: dan staat het er meteen bij het omschakelen
+      const map = (mm as THREE.MeshStandardMaterial).map; if (map) renderer.initTexture(map);
+    }); } });
   };
   tiles.addEventListener('load-model', onModel as never);
 
@@ -111,7 +115,7 @@ export function googleView(opts: {
     }
     let force = false; try { force = !!localStorage.getItem('ayb-g3d-force'); } catch { /* */ }
     if (relief < 2.5 && !force) { if (tries >= 2) fail('enkel een vlakke luchtfoto (geen 3D-opname)'); return; }
-    if (!ready) { ready = true; opts.onReady?.(); }
+    if (!ready) { ready = true; console.info('[3d] Google 3D klaar'); opts.onReady?.(); }
   };
   tiles.addEventListener('tiles-load-end', align as never);
   // te lang geen bruikbaar 3D-beeld: eigen 3D-model tonen
