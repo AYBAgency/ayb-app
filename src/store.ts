@@ -57,6 +57,8 @@ export interface Account {
 export interface Crew { id: string; name: string; members: string }
 export interface Job { start: number; days: number; crewId: string; smsAt?: number; doneAt?: number }
 
+import type { RidgeAnswer } from './lib/roofSketch';
+
 export interface Customer {
   id: string;
   name: string;
@@ -75,6 +77,7 @@ export interface Customer {
   invoices?: Invoice[];
   calc?: CalcInput; // premie, besparing en lening
   job?: Job; // planning van de werf
+  ridge?: RidgeAnswer; // nok en dakvorm bevestigd of aangepast door de vakman (per dakdeel)
   orderedAt?: number; // bestelling bij de leverancier klaargezet (na het tekenen)
   callAt?: number; // nazorg: wanneer bellen voor onderhoud
   lang?: Lang; // taal van de klant

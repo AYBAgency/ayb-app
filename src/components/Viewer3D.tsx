@@ -58,7 +58,7 @@ export function Viewer3D({ account, customer, height = 460 }: { account: Account
     m.setup?.(r);
     const cam = camFor(m, el.clientWidth / height);
     // het huis van de klant: midden, lange zijde en de richting van de voorkant (uit de dakvlakken of de luchtfoto)
-    const sk = m.kind === 'echt' && site ? roofSketch(site.data) : null;
+    const sk = m.kind === 'echt' && site ? roofSketch(site.data, 'pannen', customer.ridge) : null;
     let front: THREE.Vector3 | null = null, focus: Focus | null = null;
     if (sk) {
       const roof = customer.survey?.roof ?? [];

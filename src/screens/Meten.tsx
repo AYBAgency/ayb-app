@@ -11,7 +11,7 @@ import {
 } from '../lib/survey';
 import { PlanSvg } from '../components/PlanSvg';
 import { MicButton } from '../components/MicButton';
-import { RoofSketchView, useRoofSketch, withSpots } from '../components/RoofSketch';
+import { RidgeQuestion, RoofSketchView, facesFrom, useAutoFaces, useRoofSketch, withSpots } from '../components/RoofSketch';
 import { spokenMeters, spokenDegrees, normalizeSpoken, DEG, SAY } from '../lib/speech';
 import { t as tx } from '../lib/ui';
 
@@ -281,6 +281,7 @@ const COVERINGS: { id: Covering; label: string }[] = [
 
 function DakMeten({ survey, save, customer }: { survey: Survey; save: (s: Survey) => void; customer: Customer }) {
   const sk = useRoofSketch(customer);
+  useAutoFaces(customer, sk);
   const blank = { name: tx('Dakvlak {v}', { v: survey.roof.length + 1 }), width: '', length: '', slope: '35', covering: 'pannen' as Covering };
   const [form, setForm] = useState(blank);
   const [field, setField] = useState<'width' | 'length'>('width');
@@ -292,12 +293,12 @@ function DakMeten({ survey, save, customer }: { survey: Survey; save: (s: Survey
   // dakvlakken uit de luchtfoto: meteen en vanzelf overnemen, zodat de dakdekker ze meteen ziet
   const takeOver = () => {
     if (!sk) return;
-    save({ ...survey, roof: sk.sketch.faces.map((f) => ({ ...f, name: tx(f.name), id: uid(), covering: f.covering === 'plat' ? 'plat' : form.covering })) });
+    save({ ...survey, roofAuto: true, roof: facesFrom(sk.sketch, form.covering) });
     setForm({ ...blank, name: tx('Dakvlak {v}', { v: sk.sketch.faces.length + 1 }) });
   };
   const auto = useRef(false);
   useEffect(() => {
-    if (auto.current || !sk || survey.roof.length > 0 || !sk.sketch.faces.length) return;
+    if (auto.current || !sk || !customer.ridge?.ok || survey.roof.length > 0 || !sk.sketch.faces.length) return;
     auto.current = true; takeOver();
   }, [sk]); // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -324,7 +325,7 @@ function DakMeten({ survey, save, customer }: { survey: Survey; save: (s: Survey
     const old = editId ? survey.roof.find((x) => x.id === editId) : undefined;
     const face: RoofFace = { id: editId ?? uid(), name: f2.name, width: fw, length: fl, slope: isFinite(fs) ? fs : 0, covering: f2.covering, ...(old?.spot ? { spot: old.spot } : {}) };
     const roof = editId ? survey.roof.map((x) => (x.id === editId ? face : x)) : [...survey.roof, face];
-    save({ ...survey, roof });
+    save({ ...survey, roof, roofAuto: false });
     fresh(roof.length, f2);
     return true;
   };
@@ -334,7 +335,7 @@ function DakMeten({ survey, save, customer }: { survey: Survey; save: (s: Survey
     const near = withSpots(survey.roof, sk?.sketch).filter((f) => f.spot).map((f) => ({ f, d: Math.hypot(f.spot![0] - x, f.spot![1] - y) })).sort((a, b) => a.d - b.d)[0];
     if (near && near.d < 1.6 && near.f.id !== editId) { pick(near.f); return; }
     if (!editId) { setNote(tx('Kies eerst een dakvlak (tik op een nummer of in de lijst), tik dan op de foto waar het ligt.')); return; }
-    save({ ...survey, roof: withSpots(survey.roof, sk?.sketch).map((f) => (f.id === editId ? { ...f, spot: [x, y] } : f)) });
+    save({ ...survey, roofAuto: false, roof: withSpots(survey.roof, sk?.sketch).map((f) => (f.id === editId ? { ...f, spot: [x, y] } : f)) });
     setNote(tx('Nummer {n} staat nu op het huis.', { n: curNo }));
   };
   const unplaced = withSpots(survey.roof, sk?.sketch).findIndex((f) => !f.spot);
@@ -386,10 +387,10 @@ function DakMeten({ survey, save, customer }: { survey: Survey; save: (s: Survey
         {faces.length === 0 && sk && (
           <div className="sketch-wrap">
             <RoofSketchView sketch={sk.sketch} photo={sk.photo} />
-            <div className="sketch-bar">
+            {!customer.ridge?.ok ? <RidgeQuestion customer={customer} sketch={sk.sketch} compact /> : <div className="sketch-bar">
               <span className="muted">{tx('Dit is een schatting uit de luchtfoto. Neem ze over als start en meet daarna elk vlak met de laser.')}</span>
               <button className="btn small primary" onClick={takeOver}>{tx('Dakvlakken overnemen')}</button>
-            </div>
+            </div>}
           </div>
         )}
         {faces.length === 0 && !sk && (
@@ -489,7 +490,7 @@ function DakMeten({ survey, save, customer }: { survey: Survey; save: (s: Survey
             <div key={f.id} className={f.id === editId ? 'sel' : ''} onClick={() => (f.id === editId ? fresh() : pick(f))}>
               <span><b className="fno">{i + 1}</b>{f.name} <span className="muted">· {COVERINGS.find((c) => c.id === f.covering)?.label}, {f.slope}°</span></span>
               <span className="row" style={{ gap: 8 }}><b className="mono">{fmtM(f.width)} × {fmtM(f.length)}</b>
-                <button className="x" onClick={(e) => { e.stopPropagation(); save({ ...survey, roof: survey.roof.filter((x) => x.id !== f.id) }); if (f.id === editId) fresh(survey.roof.length - 1); }}>✕</button></span>
+                <button className="x" onClick={(e) => { e.stopPropagation(); save({ ...survey, roofAuto: false, roof: survey.roof.filter((x) => x.id !== f.id) }); if (f.id === editId) fresh(survey.roof.length - 1); }}>✕</button></span>
             </div>
           ))}</div>
         )}

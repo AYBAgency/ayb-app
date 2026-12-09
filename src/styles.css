@@ -801,3 +801,18 @@ html, body { overflow-x: clip; max-width: 100%; overscroll-behavior-x: none; }
 .start-card { display: grid; gap: 12px; }
 .start-date { font: 600 clamp(22px, 6vw, 30px)/1.15 var(--display); color: var(--accent); }
 .start-date::first-letter { text-transform: uppercase; }
+
+.ridge-q { display: grid; gap: 12px; padding: 14px; border: 1px solid var(--accent); border-radius: 14px; background: rgba(200,165,107,.06); }
+.ridge-q.compact { margin-top: 10px; }
+.ridge-q.done { display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; border-color: var(--line); background: none; padding: 10px 14px; font-size: 14px; }
+.ridge-warn { margin: 6px 0 0; font-size: 13px; color: var(--accent); }
+.ridge-part { display: grid; gap: 6px; }
+.ridge-no { display: flex; align-items: center; gap: 8px; font-size: 13px; font-weight: 600; }
+.ridge-no i { width: 22px; height: 22px; border-radius: 50%; border: 1px solid var(--accent); color: var(--accent); display: grid; place-items: center; font: 700 12px/1 var(--mono, monospace); font-style: normal; }
+.ridge-no em { color: var(--accent); font-style: normal; font-weight: 500; }
+.ridge-opts { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; }
+.ridge-opt { display: grid; justify-items: center; gap: 2px; padding: 8px 4px; border: 1px solid var(--line); border-radius: 10px; background: rgba(255,255,255,.03); color: var(--muted); font: 500 11.5px/1.2 inherit; cursor: pointer; min-width: 0; }
+.ridge-opt span { overflow-wrap: anywhere; text-align: center; }
+.ridge-opt small { font-size: 10px; color: var(--accent); text-transform: uppercase; letter-spacing: .06em; }
+.ridge-opt.on { border-color: var(--accent); color: var(--ink); background: rgba(200,165,107,.14); }
+.ridge-opt:disabled { cursor: default; opacity: .7; }

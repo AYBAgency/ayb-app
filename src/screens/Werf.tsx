@@ -6,7 +6,7 @@ import { DEVICES, KIND_LABEL } from '../devices/registry';
 import { geocode, aerialUrl, aerialSource } from '../lib/geo';
 import { loadSite } from '../lib/site';
 import { t as tx } from '../lib/ui';
-import { RoofSketchView, useRoofSketch } from '../components/RoofSketch';
+import { RidgeQuestion, RoofSketchView, useAutoFaces, useRoofSketch } from '../components/RoofSketch';
 import { Globe } from '../components/Globe';
 
 type Phase = 'zoeken' | 'inzoomen' | 'klaar' | 'niet-gevonden' | 'geen-net';
@@ -27,6 +27,7 @@ export function Werf() {
   const [method, setMethod] = useState(account.deviceId);
   const nav = useNavigate();
   const sk = useRoofSketch(customer ?? ({} as never));
+  useAutoFaces(customer ?? ({} as never), sk);
 
   const lat = customer?.lat;
   const lon = customer?.lon;
@@ -123,6 +124,7 @@ export function Werf() {
         </div>
 
         <div className="werf-panel">
+          {trade.module === '3d-dak' && phase === 'klaar' && sk && <RidgeQuestion customer={customer} sketch={sk.sketch} />}
           {trade.module === 'plattegrond' && (
             <div className="field"><span>{tx('Wat meet u?')}</span>
               <div className="seg">{(['binnen', 'buiten', 'tuin'] as const).map((a) => (

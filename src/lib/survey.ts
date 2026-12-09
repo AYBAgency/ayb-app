@@ -46,6 +46,7 @@ export interface RoofFace {
 export interface Survey {
   rooms: Room[];
   roof: RoofFace[];
+  roofAuto?: boolean; // dakvlakken komen nog ongewijzigd uit de schets (worden mee aangepast als de nok verandert)
   updatedAt: number;
 }
 
