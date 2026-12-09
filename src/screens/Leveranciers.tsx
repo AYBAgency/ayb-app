@@ -3,6 +3,7 @@ import { ImportReview, ImportSource } from '../components/PriceImport';
 import { parseFile, parseText, type ParseResult } from '../lib/pricelist';
 import { addressFor, fetchInbox, fileBytes, inboxActive, newInboxCode, oldInboxCode, type InboxMail } from '../lib/inbox';
 import { useStore, euro } from '../store';
+import { ORDER_TEMPLATE } from './Offerte';
 import { BASIS_UNIT } from '../data/catalog';
 import { purchasePrice, suggest, tradeOptions, optionKey, type Article, type Supplier, type PriceLink, type PriceUpdate } from '../lib/suppliers';
 import { uid } from '../lib/survey';
@@ -125,6 +126,26 @@ export function Leveranciers() {
           </div>
         ))}
         {pending?.mailId && review({})}
+      </section>
+
+      <section className="card order-card" id="bestellen">
+        <div><h2 style={{ margin: 0 }}>{t('Bestellingen')}</h2>
+          <p className="muted" style={{ margin: '6px 0 0' }}>{t('Als de klant tekent, opent de bestelling meteen in uw mail, met het adres van uw leverancier al ingevuld. Hier stelt u in naar wie en hoe.')}</p></div>
+        <div className="grid2">
+          <label className="field"><span>{t('Uw leverancier')}</span>
+            <input className="input" defaultValue={account.orderName ?? ''} placeholder={t('Naam van de leverancier')} onBlur={(e) => update({ orderName: e.target.value.trim() || undefined })} /></label>
+          <label className="field"><span>{t('E-mail voor bestellingen')}</span>
+            <input className="input" type="email" inputMode="email" defaultValue={account.orderEmail ?? ''} placeholder={t('bestellingen@leverancier.be')} onBlur={(e) => update({ orderEmail: e.target.value.trim() || undefined })} /></label>
+        </div>
+        <label className="field"><span>{t('Sjabloon van uw bestelmail')}</span>
+          <textarea key={account.orderTemplate ? 'eigen' : 'std'} className="input order-tpl" rows={12} defaultValue={account.orderTemplate || ORDER_TEMPLATE()}
+            onBlur={(e) => { const v = e.target.value.trim(); update({ orderTemplate: v && v !== ORDER_TEMPLATE().trim() ? v : undefined }); flash(t('Sjabloon bewaard')); }} /></label>
+        <div className="tpl-vars">
+          <span className="muted">{t('Wordt vanzelf ingevuld:')}</span>
+          {['{producten}', '{leveradres}', '{klant}', '{offerte}', '{startdatum}', '{leverancier}', '{handtekening}'].map((v) => <code key={v}>{v}</code>)}
+        </div>
+        {account.orderTemplate && <button className="btn small" style={{ justifySelf: 'start' }} onClick={() => update({ orderTemplate: undefined })}>{t('Standaard sjabloon terugzetten')}</button>}
+        <span className="muted" style={{ fontSize: 13 }}>{t('Hangt een product aan de prijslijst van een andere leverancier met een e-mailadres, dan gaat dat deel naar die leverancier.')}</span>
       </section>
 
       {suppliers.length > 0 && (

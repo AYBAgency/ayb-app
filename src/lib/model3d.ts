@@ -1,6 +1,7 @@
 // 3D-maquette van de werf, opgebouwd uit de opmeting en de keuzes van de klant.
 import * as THREE from 'three';
 import type { Account, Customer } from '../store';
+import { roofSketch } from './roofSketch';
 import { CATALOG } from '../data/catalog';
 import { points, type Room } from './survey';
 import { buildSite, siteFor, type PreparedSite } from './site3d';
@@ -74,7 +75,7 @@ export const wantsSite = (account: Account, c: Customer) => {
 
 export function buildModel(account: Account, c: Customer, site?: PreparedSite | null, opts: { nieuw?: boolean } = {}): Model {
   if (site && wantsSite(account, c)) {
-    const m = buildSite(account, site);
+    const m = buildSite(account, site, account.trade === 'dak' ? roofSketch(site.data, 'pannen', c.ridge) : null);
     m.apply(c, opts.nieuw !== false);
     return { scene: m.scene, size: m.size * 1.5 + 16, target: m.target, kind: 'echt', view: m.view, apply: m.apply, setup: m.setup, onlyRoof: m.onlyRoof };
   }

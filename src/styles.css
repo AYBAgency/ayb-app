@@ -810,9 +810,19 @@ html, body { overflow-x: clip; max-width: 100%; overscroll-behavior-x: none; }
 .ridge-no { display: flex; align-items: center; gap: 8px; font-size: 13px; font-weight: 600; }
 .ridge-no i { width: 22px; height: 22px; border-radius: 50%; border: 1px solid var(--accent); color: var(--accent); display: grid; place-items: center; font: 700 12px/1 var(--mono, monospace); font-style: normal; }
 .ridge-no em { color: var(--accent); font-style: normal; font-weight: 500; }
-.ridge-opts { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; }
-.ridge-opt { display: grid; justify-items: center; gap: 2px; padding: 8px 4px; border: 1px solid var(--line); border-radius: 10px; background: rgba(255,255,255,.03); color: var(--muted); font: 500 11.5px/1.2 inherit; cursor: pointer; min-width: 0; }
-.ridge-opt span { overflow-wrap: anywhere; text-align: center; }
-.ridge-opt small { font-size: 10px; color: var(--accent); text-transform: uppercase; letter-spacing: .06em; }
-.ridge-opt.on { border-color: var(--accent); color: var(--ink); background: rgba(200,165,107,.14); }
+.ridge-opts { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.ridge-opt { display: flex; align-items: center; gap: 10px; padding: 10px; border: 1px solid var(--line); border-radius: 12px; background: rgba(255,255,255,.03); color: var(--ink); cursor: pointer; min-width: 0; text-align: left; font: inherit; transition: border-color .2s, background .2s; }
+.ridge-opt .kind-ic { flex: none; opacity: .75; transition: opacity .2s; }
+.ridge-opt .ro-t { display: grid; gap: 2px; min-width: 0; }
+.ridge-opt .ro-t b { font-size: 14px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ridge-opt .ro-t small { font-size: 12px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ridge-opt.on { border-color: var(--accent); background: rgba(200,165,107,.14); box-shadow: inset 0 0 0 1px var(--accent); }
+.ridge-opt.on .kind-ic { opacity: 1; }
+.ridge-opt.on .ro-t small { color: var(--accent); }
 .ridge-opt:disabled { cursor: default; opacity: .7; }
+
+.order-card { display: grid; gap: 14px; }
+.order-tpl { font: 14px/1.5 var(--mono, monospace); min-height: 220px; resize: vertical; }
+.tpl-vars { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; font-size: 13px; }
+.tpl-vars code { padding: 2px 6px; border: 1px solid var(--line); border-radius: 6px; color: var(--accent); font-size: 12px; }
+.note-warn { padding: 10px 12px; border-left: 3px solid var(--accent); background: rgba(200,165,107,.08); font-size: 14px; }
