@@ -1,0 +1,67 @@
+{
+ "vakman": "logistiek",
+ "kling": "9:16, 1080p, 12 s, 1 resultaat",
+ "prompt": "Cinematic, vertical 9:16, golden hour sunrise light, low warm sun, soft haze, long shadows, warm amber highlights and deep teal shadows, anamorphic lens, 35mm film grain, photorealistic, Flemish town setting. No readable text or logos. Wide shot of a lone warehouse worker in dark workwear and a safety vest at an open loading dock, a truck silhouetted against the rising sun, dust glowing in the backlight. The camera glides in to a side view as he stacks and secures boxes on a pallet with both hands. His phone lights up and vibrates in his work trouser pocket. He pauses, pulls it out, glances at it, puts it back in the pocket, and then keeps working calmly until the end of the shot. Slow smooth camera push-in, calm mood.",
+ "meldingen": [
+  [
+   "Missed call",
+   "Driver · 3 calls"
+  ],
+  [
+   "Delivery delayed",
+   "Truck stuck in traffic"
+  ],
+  [
+   "WhatsApp",
+   "Where is my order?"
+  ],
+  [
+   "Missed call",
+   "Customer · 5 calls"
+  ],
+  [
+   "Email",
+   "Proof of delivery?"
+  ],
+  [
+   "New order",
+   "12 pallets, urgent"
+  ],
+  [
+   "Text message",
+   "I'm at the gate"
+  ],
+  [
+   "Reminder",
+   "Send transport papers"
+  ],
+  [
+   "Missed call",
+   "Planning"
+  ],
+  [
+   "Invoice 427",
+   "Payment overdue"
+  ],
+  [
+   "Email",
+   "Change of address"
+  ],
+  [
+   "Calendar",
+   "3 pickups at 7:00"
+  ],
+  [
+   "New quote request",
+   "Weekly transport"
+  ],
+  [
+   "Voicemail",
+   "New message (0:38)"
+  ],
+  [
+   "Text message",
+   "One box is missing"
+  ]
+ ]
+}

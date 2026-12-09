@@ -17,6 +17,9 @@ fT, fS = font(40, True), font(34)
 MEL = [("Missed call", "Customer · 5 calls"), ("New lead", "Website form"), ("Text message", "Are you coming?"), ("Missed call", "Wholesaler"), ("Email", "Quote follow-up"), ("Reminder", "Send invoices"),("Missed call", "Client · 3 calls"), ("New quote request", "Roof repair, urgent"), ("Invoice 214", "Payment overdue"),
        ("WhatsApp", "Can you come today?"), ("Missed call", "Supplier"), ("Email", "Where is my quote?"), ("Calendar", "2 jobs at 9:00"),
        ("Voicemail", "New message (0:42)"), ("Missed call", "Unknown number")]
+if os.environ.get("MELDINGEN_JSON"):   # eigen meldingen per vakman (vakmannen/*.json)
+    import json
+    MEL = [tuple(m) for m in json.load(open(os.environ["MELDINGEN_JSON"], encoding="utf-8"))["meldingen"]]
 def kaart(ti, te):
     k = Image.new("RGBA", (760, 150), (0, 0, 0, 0)); d = ImageDraw.Draw(k)
     d.rounded_rectangle([0, 0, 759, 149], 34, fill=NAVY + (215,), outline=GOLD + (230,), width=3)

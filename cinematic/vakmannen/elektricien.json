@@ -1,0 +1,67 @@
+{
+ "vakman": "elektricien",
+ "kling": "9:16, 1080p, 12 s, 1 resultaat",
+ "prompt": "Cinematic, vertical 9:16, golden hour sunrise light, low warm sun, soft haze, long shadows, warm amber highlights and deep teal shadows, anamorphic lens, 35mm film grain, photorealistic, Flemish town setting. No readable text or logos. Wide shot of a lone electrician in dark workwear and a helmet on an unfinished upper floor of a house under construction, open window frames overlooking red-tiled roofs and a church tower. The camera glides in to a side view as he kneels at a wall, fixing cables into a socket box with both hands. His phone lights up and vibrates in his work trouser pocket. He pauses, pulls it out, glances at it, puts it back in the pocket, and then keeps working calmly until the end of the shot. Slow smooth camera push-in, calm mood.",
+ "meldingen": [
+  [
+   "Missed call",
+   "Customer · 4 calls"
+  ],
+  [
+   "New lead",
+   "EV charger install"
+  ],
+  [
+   "Text message",
+   "The power is out!"
+  ],
+  [
+   "Missed call",
+   "Site manager"
+  ],
+  [
+   "Email",
+   "Quote for rewiring?"
+  ],
+  [
+   "Reminder",
+   "Book the inspection"
+  ],
+  [
+   "New quote request",
+   "New fuse box, urgent"
+  ],
+  [
+   "WhatsApp",
+   "Can you come today?"
+  ],
+  [
+   "Invoice 318",
+   "Payment overdue"
+  ],
+  [
+   "Missed call",
+   "Wholesaler"
+  ],
+  [
+   "Email",
+   "Solar panel quote?"
+  ],
+  [
+   "Calendar",
+   "2 jobs at 8:00"
+  ],
+  [
+   "Voicemail",
+   "New message (0:51)"
+  ],
+  [
+   "Text message",
+   "Lights still flicker"
+  ],
+  [
+   "Missed call",
+   "Unknown number"
+  ]
+ ]
+}

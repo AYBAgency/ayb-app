@@ -1,0 +1,67 @@
+{
+ "vakman": "kantoor",
+ "kling": "9:16, 1080p, 12 s, 1 resultaat",
+ "prompt": "Cinematic, vertical 9:16, golden hour sunset light, low warm sun, soft haze, long shadows, warm amber highlights and deep teal shadows, anamorphic lens, 35mm film grain, photorealistic, Flemish town setting. No readable text or logos. Wide shot of a lone office worker in a dark shirt at a desk beside a tall window, sunset over a Flemish town with a church tower. The camera glides in to a side view as he concentrates on paperwork, writing by hand. His phone lights up and vibrates on the desk. He pauses, picks it up, glances at it, puts it back down, and then keeps working calmly until the end of the shot. Slow smooth camera push-in, calm mood.",
+ "meldingen": [
+  [
+   "Email",
+   "42 unread messages"
+  ],
+  [
+   "Missed call",
+   "Client · 3 calls"
+  ],
+  [
+   "Calendar",
+   "Meeting in 5 min"
+  ],
+  [
+   "New lead",
+   "Contact form"
+  ],
+  [
+   "Email",
+   "Any update on this?"
+  ],
+  [
+   "Reminder",
+   "Send 6 invoices"
+  ],
+  [
+   "Chat message",
+   "Got a minute?"
+  ],
+  [
+   "Missed call",
+   "Accountant"
+  ],
+  [
+   "New quote request",
+   "Needed today"
+  ],
+  [
+   "Invoice 592",
+   "Payment overdue"
+  ],
+  [
+   "Email",
+   "Please resend the file"
+  ],
+  [
+   "Calendar",
+   "Double booking at 10:00"
+  ],
+  [
+   "Voicemail",
+   "New message (1:12)"
+  ],
+  [
+   "WhatsApp",
+   "Did you see my email?"
+  ],
+  [
+   "Missed call",
+   "Unknown number"
+  ]
+ ]
+}

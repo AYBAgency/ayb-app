@@ -20,3 +20,8 @@ Resultaat: stem 805 (AY-WHY-BEE), dunne gouden golflijn, wind + trillende gsm + 
 
 ## EINDVERSIE 2 (9 dec 22u29, Boss: "This is AYB mag weg")
 Zelfde commando als de eindversie, maar met `stem-805-promo.wav` (laatste zin "This is AYB." weggehaald, duur gelijk).
+
+## ANDERE VAKMANNEN (10 dec, Boss: zelfde idee, andere meldingen per vakman)
+Per vakman staan Kling-prompt + meldingen in `vakmannen/<vakman>.json`. Stem blijft gelijk: `stem-805-promo.wav`.
+`MELDINGEN_JSON=vakmannen/elektricien.json T_VAL=10.4 T_WEG=13.6 T_KLING=12 TRAAG=4 MELDINGEN=32 python3 maak_kling_meldingen.py kling-elektricien.mp4 stem-805-promo.wav eindframe.mp4 ayb-elektricien-promo.mp4`
+TRAAG per clip kiezen: enkel het stuk waarin hij al terug aan het werk is, anders zie je de gsm twee keer.
