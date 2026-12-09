@@ -142,9 +142,9 @@ export function Offerte() {
       {signed && (
         <div className="card no-print" style={{ borderColor: 'var(--ok)', display: 'grid', gap: 12, marginTop: 18 }}>
           <span className="eyebrow" style={{ color: 'var(--ok)' }}>{tx('Getekend op {v}', { v: new Date(quote.signedAt!).toLocaleString(uiLocale(), { dateStyle: 'long', timeStyle: 'short' }) })}</span>
-          <p className="muted" style={{ margin: 0 }}>{tx('Facturen, bestelling bij de leverancier, premies en financiering staan in het klantprofiel.')}</p>
+          <p className="muted" style={{ margin: 0 }}>{tx('Facturen, bestelling bij de leverancier en premies staan in het klantprofiel.')}</p>
           <div className="row" style={{ gap: 8, flexWrap: 'wrap' }}>
-            <Link className="btn primary" to={`/klant/${customer.id}/profiel?map=financiering`}>{tx('Naar het klantprofiel')}</Link>
+            <Link className="btn primary" to={`/klant/${customer.id}/profiel?map=facturen`}>{tx('Naar het klantprofiel')}</Link>
             {pMail && <a className="btn small" href={pMail}>{tx('Premies mailen naar de klant')}</a>}
           </div>
         </div>

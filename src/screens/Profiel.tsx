@@ -11,7 +11,7 @@ import { fmtM } from '../lib/survey';
 import { LANGS, type Lang } from '../lib/i18n';
 import { t as tx, uiLang, uiLocale } from '../lib/ui';
 
-type Map = 'gegevens' | 'meting' | 'offerte' | 'leverancier' | 'premies' | 'financiering';
+type Map = 'gegevens' | 'meting' | 'offerte' | 'leverancier' | 'premies' | 'facturen';
 
 /** Klantprofiel: alles van één klant in mappen. Na het tekenen ligt de meting vast. */
 export function Profiel() {
@@ -26,7 +26,7 @@ export function Profiel() {
   const signed = !!customer.quote?.signedAt;
   const lines = customer.quote ? (signed ? customer.quote.lines : buildLines(account, customer)) : [];
   const tt = customer.quote ? totals(lines, customer.quote.vat, account.deposit) : null;
-  const map = (params.get('map') as Map) || 'gegevens';
+  const map = ((params.get('map') === 'financiering' ? 'facturen' : params.get('map')) as Map) || 'gegevens';
   const open = (m: Map) => setParams({ map: m }, { replace: true });
   const roof = customer.survey?.roof ?? [];
   const area = roof.reduce((a, f) => a + f.width * f.length, 0);
@@ -39,7 +39,7 @@ export function Profiel() {
     { id: 'offerte', label: tx('Offerte'), sub: customer.quote ? `${customer.quote.nr} · ${signed ? tx('getekend') : tx('open')}` : tx('Nog geen'), icon: 'M7 3h7l5 5v13H7zM14 3v5h5M10 13h6M10 17h6' },
     { id: 'leverancier', label: tx('Leverancier'), sub: signed ? tx('{n} bestelling(en)', { n: ords.length }) : tx('Na het tekenen'), icon: 'M3 7h11v10H3zM14 10h4l3 3v4h-7M7 19a2 2 0 1 0 0-.1M17 19a2 2 0 1 0 0-.1' },
     { id: 'premies', label: tx('Premies'), sub: tx('Berekening en aanvraag'), icon: 'M12 3v18M17 7H9.5a3 3 0 0 0 0 6h5a3 3 0 0 1 0 6H6' },
-    { id: 'financiering', label: tx('Financiering'), sub: invs.length ? tx('{n} factuur/facturen', { n: invs.length }) : tx('Facturen en lening'), icon: 'M3 6h18v12H3zM3 10h18M7 15h3' },
+    { id: 'facturen', label: tx('Facturen'), sub: invs.length ? tx('{n} factuur/facturen', { n: invs.length }) : tx('Na het tekenen'), icon: 'M3 6h18v12H3zM3 10h18M7 15h3' },
   ];
 
   return (
@@ -110,7 +110,7 @@ export function Profiel() {
           {(() => { const pm = premieMail(account, customer, lines, tt.incl); return pm ? <a className="btn primary" href={pm}>{tx('Premies mailen naar de klant')}</a> : null; })()}
         </> : <div className="card muted">{tx('Premies verschijnen zodra er een offerte is.')}</div>)}
 
-        {map === 'financiering' && (
+        {map === 'facturen' && (
           <div style={{ display: 'grid', gap: 14 }}>
             <div className="card" style={{ display: 'grid', gap: 8 }}>
               <div className="lbl" style={{ margin: 0 }}>{tx('Facturen')}</div>
@@ -121,7 +121,6 @@ export function Profiel() {
               {signed && !invs.some((i) => i.kind === 'eind') && (
                 <button className="btn primary" onClick={() => update(customer.id, { invoices: [...invs, finalInvoice(account, customers, customer)] })}>{tx('Werf is af: eindfactuur maken')}</button>)}
             </div>
-            {lines.length > 0 && tt && <QuoteExtras account={account} customer={customer} lines={lines} incl={tt.incl} part="financiering" />}
           </div>)}
       </div>
     </>

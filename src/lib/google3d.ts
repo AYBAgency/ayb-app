@@ -20,6 +20,13 @@ export interface GoogleView {
 
 const DEG = Math.PI / 180;
 
+// Plekken waar Google enkel een vlakke luchtfoto heeft: onthouden, dan proberen we het daar niet telkens opnieuw.
+const noKey = (lat: number, lon: number) => `ayb-g3d-nee:${lat.toFixed(4)},${lon.toFixed(4)}`;
+export function noGoogle3d(lat: number, lon: number) {
+  try { const t = Number(localStorage.getItem(noKey(lat, lon))); return t > 0 && Date.now() - t < 30 * 864e5; } catch { return false; }
+}
+export function rememberNoGoogle3d(lat: number, lon: number) { try { localStorage.setItem(noKey(lat, lon), String(Date.now())); } catch { /* geen opslag */ } }
+
 /**
  * @param lat,lon  plek van het huis
  * @param ground   geschatte hoogte van de grond boven de ellipsoïde (m), wordt daarna verfijnd
