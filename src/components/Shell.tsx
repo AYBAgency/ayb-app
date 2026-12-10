@@ -42,7 +42,7 @@ function parentOf(path: string) {
   if (k) return `/klant/${k[1]}`;
   if (path.startsWith('/klant/')) return '/klanten';
   if (/^\/(instellingen|abonnement|beheer|leveranciers)/.test(path)) return '/account';
-  if (path.startsWith('/factuur/')) return '/betalingen';
+  if (path.startsWith('/factuur/') || path.startsWith('/afronding/')) return '/betalingen';
   if (path.startsWith('/maquette/')) return '/maquettes';
   return '/';
 }

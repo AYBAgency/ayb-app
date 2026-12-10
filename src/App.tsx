@@ -22,6 +22,7 @@ import { Leveranciers } from './screens/Leveranciers';
 import { NieuweKlus } from './screens/NieuweKlus';
 import { Dashboard } from './screens/Dashboard';
 import { Betalingen } from './screens/Betalingen';
+import { Afronding } from './screens/Afronding';
 import { Factuur } from './screens/Factuur';
 import { Premies } from './screens/Premies';
 import { Planning } from './screens/Planning';
@@ -70,6 +71,7 @@ export default function App() {
           <Route path="meerwerk" element={<Meerwerk />} />
           <Route path="uren" element={<Uren />} />
           <Route path="factuur/:id/:nr" element={<Factuur />} />
+          <Route path="afronding/:id" element={<Afronding />} />
           <Route path="maquettes" element={<Maquettes />} />
           <Route path="maquette/:id" element={<Maquette />} />
           <Route path="leveranciers" element={<Leveranciers />} />

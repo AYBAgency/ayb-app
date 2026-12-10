@@ -1,4 +1,4 @@
-import { Link } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import { useStore, euro, euro0 } from '../store';
 import { invoiceMail, invoiceState, KIND_LABEL, reminderDays, type Invoice } from '../lib/invoice';
 import { fmtDate } from '../lib/stats';
@@ -16,9 +16,14 @@ export function Betalingen() {
   const late = open.filter((x) => x.st.daysLate > 0);
   const paid = all.filter((x) => x.inv.paidAt);
   const avg = paid.length ? Math.round(paid.reduce((a, x) => a + (x.inv.paidAt! - x.inv.at) / 86400000, 0) / paid.length) : null;
+  const nav = useNavigate();
   const set = (cid: string, nr: string, p: Partial<Invoice>) => {
     const c = customers.find((x) => x.id === cid)!;
+    const inv = c.invoices!.find((i) => i.nr === nr)!;
+    const close = !!p.paidAt && inv.kind === 'eind';
     update(cid, { invoices: c.invoices!.map((i) => (i.nr === nr ? { ...i, ...p } : i)) });
+    // eindfactuur betaald: meteen naar het afrondingsrapport, klaar om te mailen
+    if (close) nav(`/afronding/${c.id}`);
   };
   const steps = reminderDays(account);
   const setStep = (i: number, v: number) => { const n = [...steps] as [number, number, number]; n[i] = v; updateAccount({ reminderDays: n }); };

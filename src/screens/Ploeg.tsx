@@ -39,14 +39,16 @@ export function PloegView({ account, customers, send, crewFixed, onLogout }: { a
   const shift = site?.shifts?.find((s) => s.crewId === crew.id && !s.out);
   const paused = !!shift?.pauses.some((p) => !p.end);
 
-  const setShift = (c: Customer, s: Shift) => send({ t: 'shift', cid: c.id, shift: s });
+  /** De vakman kijkt mee (geen eigen ploeglogin): alleen bekijken, nooit iets wijzigen. */
+  const view = !crewFixed;
+  const setShift = (c: Customer, s: Shift) => { if (!view) send({ t: 'shift', cid: c.id, shift: s }); };
   const act = {
     in: () => site && !shift && setShift(site, { id: newId(), crewId: crew.id, in: Date.now(), pauses: [] }),
     pause: () => site && shift && !paused && setShift(site, { ...shift, pauses: [...shift.pauses, { start: Date.now() }] }),
     resume: () => site && shift && paused && setShift(site, { ...shift, pauses: shift.pauses.map((p) => (p.end ? p : { ...p, end: Date.now() })) }),
     out: () => site && shift && setShift(site, { ...shift, out: Date.now(), pauses: shift.pauses.map((p) => (p.end ? p : { ...p, end: Date.now() })) }),
   };
-  const report = (text: string) => { if (!site || !text.trim()) return; send({ t: 'report', cid: site.id, report: { id: newId(), at: Date.now(), crewId: crew.id, kind: classify(text), text: text.trim() } }); };
+  const report = (text: string) => { if (view || !site || !text.trim()) return; send({ t: 'report', cid: site.id, report: { id: newId(), at: Date.now(), crewId: crew.id, kind: classify(text), text: text.trim() } }); };
 
   /** Ingesproken tekst: eerst kijken of het een opdracht is, anders is het een melding. */
   const said = (raw: string) => {
@@ -111,15 +113,15 @@ export function PloegView({ account, customers, send, crewFixed, onLogout }: { a
               ...s.pauses.map((p, k) => <li key={s.id + 'p' + k} className="p"><b>{hm(p.start)}{p.end ? `–${hm(p.end)}` : ''}</b>{tx('Pauze')}{' '}<span className="muted">({fmtHM(Math.round(((p.end ?? Date.now()) - p.start) / 60000))}{p.end ? '' : `, ${tx('loopt nog')}`})</span></li>),
               ...(s.out ? [<li key={s.id + 'out'}><b>{hm(s.out)}</b>{tx('Uitgeklokt')}</li>] : []),
             ])}</ol>}
-            <div className="clock-btns">
+            {view ? <div className="view-note">{tx('U bekijkt wat de ploeg ziet. Alleen de ploeg zelf kan in- en uitklokken en meldingen doen.')}</div> : <div className="clock-btns">
               {!shift && <button className="btn primary big" onClick={act.in}>{tx('Inklokken')}</button>}
               {shift && !paused && <button className="btn big" onClick={act.pause}>{tx('Pauze')}</button>}
               {shift && paused && <button className="btn primary big" onClick={act.resume}>{tx('Stop pauze')}</button>}
               {shift && <button className="btn big" onClick={act.out}>{tx('Uitklokken')}</button>}
-            </div>
+            </div>}
           </div>
 
-          <Speak onText={said} />
+          {!view && <Speak onText={said} />}
 
           {myReports.length > 0 && <div className="rl">{myReports.map((r) => (
             <div key={r.id} className="rr rep"><span className={`tag rk-${r.kind}`}>{REPORT_LABEL[r.kind]}</span><div>“{r.text}”<small>{new Date(r.at).toLocaleTimeString(uiLocale(), { hour: '2-digit', minute: '2-digit' })}{r.doneAt ? tx(' · gezien door ') + account.name : ''}</small></div><span /></div>))}</div>}

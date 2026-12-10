@@ -16,6 +16,7 @@ export type Country = 'BE' | 'NL';
 export interface Account {
   name: string;
   company: string;
+  reviewUrl?: string; // link waar klanten een review achterlaten (bv. Google), in de afrondingsmail
   logo?: string; // eigen bedrijfslogo (klein data-URL-beeld), op offertes en tijdens het laden
   vat: string;
   email: string;
@@ -81,6 +82,7 @@ export interface Customer {
   calc?: CalcInput; // premie, besparing en lening
   job?: Job; // planning van de werf
   ridge?: RidgeAnswer; // nok en dakvorm bevestigd of aangepast door de vakman (per dakdeel)
+  closedMailAt?: number; // afrondingsmail (met reviewlink) klaargezet na betaling van de eindfactuur
   orderedAt?: number; // bestelling bij de leverancier klaargezet (na het tekenen)
   callAt?: number; // nazorg: wanneer bellen voor onderhoud
   lang?: Lang; // taal van de klant

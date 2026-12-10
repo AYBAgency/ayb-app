@@ -74,6 +74,8 @@ export function Instellingen() {
         </div>
         <label className="field"><span>{t('E-mail')}</span><input className="input" type="email" value={account.email} onChange={txt('email')} /></label>
         <label className="field"><span>{t('Telefoon')}</span><input className="input" type="tel" value={account.phone} onChange={txt('phone')} /></label>
+        <label className="field"><span>{t('Link voor reviews')}</span><input className="input" type="url" inputMode="url" value={account.reviewUrl ?? ''} onChange={(e) => set({ reviewUrl: e.target.value.trim() || undefined })} placeholder="https://g.page/r/..." />
+          <small className="muted">{t('Bv. uw Google-reviewlink. Na betaling van de eindfactuur krijgt de klant een afrondingsmail met deze link, en ziet hij een knop op zijn pagina.')}</small></label>
       </div>
 
       </>}

@@ -68,7 +68,7 @@ export function publicAccount(a: Account): Account {
   return {
     name: a.name, company: a.company, vat: a.vat, email: a.email, phone: a.phone, country: a.country, trade: a.trade,
     street: a.street, postcode: a.postcode, city: a.city, iban: a.iban, deposit: a.deposit, paymentDays: a.paymentDays,
-    reminderDays: a.reminderDays, lang: a.lang, crews: a.crews?.map((c) => ({ id: c.id, name: c.name, members: c.members })),
+    reminderDays: a.reminderDays, lang: a.lang, reviewUrl: a.reviewUrl, crews: a.crews?.map((c) => ({ id: c.id, name: c.name, members: c.members })),
     // niet zichtbaar maar nodig om de app te laten werken
     service: a.service, labourMode: a.labourMode, hourly: 0, rates: [], marginMaterial: 0, marginLabour: 0, travel: 0, deviceId: '', createdAt: a.createdAt,
   };
