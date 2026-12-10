@@ -95,6 +95,23 @@ export function invoiceMail(account: Account, c: Customer, inv: Invoice, step?: 
   return `mailto:${c.email ?? ''}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`;
 }
 
+/** Eindfactuur betaald: project afgerond. Bedankmail met de vraag om een review, in de taal van de klant. */
+export function completionMail(account: Account, c: Customer, url?: string): string {
+  const T = translator(langOf(account, c));
+  const subject = T('Uw project is afgerond – {c}', { c: account.company });
+  const body = [T('Beste {n},', { n: c.name }), '',
+    T('Wij hebben uw betaling van de eindfactuur goed ontvangen. Daarmee is het project aan {a} volledig afgerond.', { a: `${c.address}, ${c.city}` }),
+    T('Hartelijk dank voor uw vertrouwen. Het was fijn om voor u te werken.'), '',
+    ...(url ? [T('Uw afrondingsrapport met een overzicht van de werken en facturen:'), url, ''] : []),
+    ...(account.reviewUrl ? [T('Bent u tevreden? Dan helpt u ons enorm met een korte review:'), account.reviewUrl, ''] : []),
+    T('Heeft u later nog vragen, bel of mail ons gerust.'), '',
+    T('Met vriendelijke groeten,'), account.name, account.company, account.phone ?? ''].join('\n');
+  return `mailto:${c.email ?? ''}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`;
+}
+
+/** Klanten met een betaalde eindfactuur die nog geen afrondingsmail kregen. */
+export const needsClosing = (customers: Customer[], now = Date.now()) => customers.filter((c) => !c.closedMailAt && c.invoices?.some((i) => i.kind === 'eind' && i.paidAt && now - i.paidAt < 30 * 86400000));
+
 /** Klant tekent de offerte: lijnen vastzetten en meteen de voorschotfactuur maken. */
 export function signQuote(account: Account, customers: Customer[], c: Customer, lines: QuoteLine[], signerName: string, signature: string, contact: { email?: string; phone?: string } = {}): Partial<Customer> {
   const signedC: Customer = { ...c, email: contact.email ?? c.email, phone: contact.phone ?? c.phone, quote: { ...c.quote!, lines, signedAt: Date.now(), signerName, signature } };

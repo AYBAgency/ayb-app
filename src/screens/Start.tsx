@@ -7,6 +7,7 @@ import { monday, weekReport } from '../lib/weekReport';
 import { DAY } from '../lib/planning';
 import { fmtHM } from '../lib/werf';
 import { t } from '../lib/ui';
+import { needsClosing } from '../lib/invoice';
 
 export function Start() {
   const account = useStore((s) => s.account)!;
@@ -23,6 +24,7 @@ export function Start() {
   const repTime = (wd === 5 && now.getHours() >= 14) || wd === 6 || wd === 0 || wd === 1;
   const repMon = monday(wd === 1 ? Date.now() - 3 * DAY : Date.now());
   const repMin = repTime ? weekReport(account, customers, repMon).reduce((a, c) => a + c.min, 0) : 0;
+  const closing = needsClosing(customers);
   const noPrices = !(account.suppliers ?? []).some((s) => s.articles.length);
 
   return (
@@ -49,6 +51,14 @@ export function Start() {
           <span className="muted">{t('Bekijk de uren per ploeg en per dag, na aftrek van de pauzes.')} →</span>
         </Link>
       )}
+
+      {closing.map((c) => (
+        <div key={c.id} className="note" style={{ gap: 8 }}>
+          <b>{t('{n} heeft de eindfactuur betaald. Het project is afgerond.', { n: c.name })}</b>
+          <span className="muted">{account.reviewUrl ? t('Stuur het afrondingsrapport met de vraag om een review.') : t('Stuur het afrondingsrapport. Tip: zet uw reviewlink bij Instellingen › Uw bedrijf.')}</span>
+          <Link className="btn small primary" style={{ justifySelf: 'start' }} to={`/afronding/${c.id}`}>{t('Afrondingsrapport bekijken en mailen')}</Link>
+        </div>
+      ))}
 
       {!account.pricesSetAt && (
         <div className="note" style={{ gap: 8 }}>

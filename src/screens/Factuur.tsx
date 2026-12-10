@@ -1,4 +1,4 @@
-import { Link, useParams } from 'react-router-dom';
+import { Link, useNavigate, useParams } from 'react-router-dom';
 import { useStore, euro } from '../store';
 import { invoiceMail, invoiceState, KIND_LABEL, ogm } from '../lib/invoice';
 import { signedExtras, extraTotal } from '../lib/werf';
@@ -10,10 +10,16 @@ export function Factuur() {
   const account = useStore((s) => s.account)!;
   const c = useStore((s) => s.customers.find((x) => x.id === id));
   const update = useStore((s) => s.updateCustomer);
+  const nav = useNavigate();
   const inv = c?.invoices?.find((i) => i.nr === nr);
   if (!c || !inv || !c.quote) return <div className="empty">{tx('Factuur niet gevonden.')}{' '}<Link to="/betalingen">{tx('Naar betalingen')}</Link></div>;
   const st = invoiceState(account, inv);
-  const set = (p: Partial<typeof inv>) => update(c.id, { invoices: c.invoices!.map((i) => (i.nr === inv.nr ? { ...i, ...p } : i)) });
+  const set = (p: Partial<typeof inv>) => {
+    const close = !!p.paidAt && inv.kind === 'eind';
+    update(c.id, { invoices: c.invoices!.map((i) => (i.nr === inv.nr ? { ...i, ...p } : i)) });
+    // eindfactuur betaald: meteen naar het afrondingsrapport, klaar om te mailen
+    if (close) nav(`/afronding/${c.id}`);
+  };
   const L = langOf(account, c), T = translator(L);
   const fmt = (t: number) => dateL(L, t);
   const kind = T(KIND_LABEL[inv.kind]);
@@ -34,6 +40,7 @@ export function Factuur() {
           {!inv.paidAt
             ? <button className="btn small primary" onClick={() => set({ paidAt: Date.now() })}>{tx('Betaald')}</button>
             : <button className="btn small" onClick={() => set({ paidAt: undefined })}>{tx('Toch niet betaald')}</button>}
+          {inv.kind === 'eind' && inv.paidAt && <Link className="btn small" to={`/afronding/${c.id}`}>{tx('Afrondingsrapport')}</Link>}
         </div>
       </div>
       <article className="sheet">

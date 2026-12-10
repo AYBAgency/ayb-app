@@ -4,7 +4,7 @@ import { Link, useParams } from 'react-router-dom';
 import { useStore, euro, type Account, type Customer } from '../store';
 import type { Ev } from '../sync/events';
 import { CATALOG } from '../data/catalog';
-import { quantities, totals } from '../lib/quote';
+import { quantities, totals, type QuoteLine } from '../lib/quote';
 import { quoteLines } from '../lib/stats';
 import { extraTotal, newId } from '../lib/werf';
 import { invoiceState, ogm } from '../lib/invoice';
@@ -14,6 +14,7 @@ import { fmtM } from '../lib/survey';
 import { SignModal } from '../components/SignModal';
 import { ViewAs } from '../components/ViewAs';
 import { CustomerOwnerBar } from '../components/OwnerBar';
+import { AfrondingSheet } from '../components/AfrondingSheet';
 import { t as tx } from '../lib/ui';
 
 type Tab = 'status' | 'offerte' | 'aanpassen' | 'meerwerk' | 'facturen';
@@ -26,11 +27,13 @@ export function Portaal() {
   const c = useStore((s) => s.customers.find((x) => x.id === id));
   const apply = useStore((s) => s.apply);
   if (!c) return <PortaalKies />;
-  return <PortaalView account={account} c={c} send={apply} />;
+  return <PortaalView account={account} c={c} send={apply} preview />;
 }
 
 /** Wat de klant ziet. send() stuurt elke actie als gebeurtenis: lokaal of naar de server (klantlink). */
-export function PortaalView({ account, c, send, remote }: { account: Account; c: Customer; send: (ev: Ev) => void; remote?: boolean }) {
+export function PortaalView({ account, c, send: emit, remote, preview }: { account: Account; c: Customer; send: (ev: Ev) => void; remote?: boolean; preview?: boolean }) {
+  /** preview = de vakman kijkt mee in zijn app: alleen bekijken, er wordt niets verstuurd of gewijzigd. */
+  const send = (ev: Ev) => { if (!preview) emit(ev); };
   const [tab, setTab] = useState<Tab>('status');
   const [sign, setSign] = useState<'offerte' | string | null>(null);
 
@@ -60,13 +63,14 @@ export function PortaalView({ account, c, send, remote }: { account: Account; c:
             <div className="lbl">{T('Uw werf')} · {c.address}, {c.city}</div>
             <h1>{T('Dag')} <em>{c.name}</em></h1>
           </div>
-          <select className="input" style={{ maxWidth: 160 }} value={lang} onChange={(e) => send({ t: 'lang', cid: c.id, lang: e.target.value as Lang })} aria-label={tx('Taal')}>
+          <select className="input" style={{ maxWidth: 160 }} disabled={preview} value={lang} onChange={(e) => send({ t: 'lang', cid: c.id, lang: e.target.value as Lang })} aria-label={tx('Taal')}>
             {(Object.keys(LANGS) as Lang[]).map((l) => <option key={l} value={l}>{LANGS[l]}</option>)}
           </select>
         </div>
         <nav className="ptabs">{tabs.map(([k, label, n]) => <button key={k} className={tab === k ? 'on' : ''} onClick={() => setTab(k)}>{label}{n ? <em className="cnt">{n}</em> : null}</button>)}</nav>
 
-        {tab === 'status' && <Status account={account} c={c} lang={lang} go={setTab} send={send} />}
+        <fieldset className="pv" disabled={preview}>
+        {tab === 'status' && <Status account={account} c={c} lines={lines} lang={lang} go={setTab} send={send} />}
 
         {tab === 'offerte' && c.quote && t && (
           <div className="card" style={{ display: 'grid', gap: 12 }}>
@@ -117,15 +121,17 @@ export function PortaalView({ account, c, send, remote }: { account: Account; c:
           })}</div>
         )}
 
+        </fieldset>
+
         <p className="muted" style={{ fontSize: 12, margin: 0 }}>{T('Vragen? Bel {n} op {p} of mail naar {e}.', { n: account.name, p: account.phone || '–', e: account.email || '–' })}</p>
       </main>
 
-      {sign === 'offerte' && c.quote && t && (
+      {!preview && sign === 'offerte' && c.quote && t && (
         <SignModal lang={lang} eyebrow={`${T('Offerte')} ${c.quote.nr} · ${euro(t.incl)} ${T('incl. btw')}`} title={T('Handtekening voor akkoord')} defaultName={c.name}
           agreeText={T('Ik ga akkoord met deze offerte en de algemene voorwaarden, en met een voorschot van {p}% ({b}).', { p: account.deposit, b: euro(t.deposit) })}
           onClose={() => setSign(null)} onSign={(n, s) => { send({ t: 'sign-quote', cid: c.id, name: n, sig: s }); setSign(null); }} />
       )}
-      {sign && sign !== 'offerte' && (() => { const e = extras.find((x) => x.id === sign)!; return (
+      {!preview && sign && sign !== 'offerte' && (() => { const e = extras.find((x) => x.id === sign)!; return (
         <SignModal lang={lang} eyebrow={T('Meerwerk')} title={xl(e.label)} defaultName={c.quote?.signerName ?? c.name}
           agreeText={T('Ik ga akkoord met dit meerwerk van {b} excl. btw. Het komt op de eindfactuur.', { b: euro(extraTotal(e)) })}
           onClose={() => setSign(null)} onSign={(n, s) => { send({ t: 'sign-extra', cid: c.id, extraId: e.id, name: n, sig: s }); setSign(null); }} />); })()}
@@ -133,7 +139,7 @@ export function PortaalView({ account, c, send, remote }: { account: Account; c:
   );
 }
 
-function Status({ account, c, lang, go, send }: { account: Account; c: Customer; lang: Lang; go: (t: Tab) => void; send: (ev: Ev) => void }) {
+function Status({ account, c, lines, lang, go, send }: { account: Account; c: Customer; lines: QuoteLine[]; lang: Lang; go: (t: Tab) => void; send: (ev: Ev) => void }) {
   const T = translator(lang);
   const j = c.job, today = midnight(Date.now());
   const dep = c.invoices?.find((i) => i.kind === 'voorschot'), fin = c.invoices?.find((i) => i.kind === 'eind');
@@ -149,6 +155,7 @@ function Status({ account, c, lang, go, send }: { account: Account; c: Customer;
     <>
       <ol className="ptl">{steps.map((s, i) => (
         <li key={i} className={s.done ? 'done' : s.now ? 'now' : ''}><i /><div><b>{s.t}</b>{s.s && <small>{s.s}</small>}{s.act && <button className="btn small primary" style={{ marginTop: 6 }} onClick={s.act}>{s.actL}</button>}</div></li>))}</ol>
+      {fin?.paidAt && <AfrondingSheet account={account} c={c} lines={lines} lang={lang} />}
       <div className="card" style={{ display: 'grid', gap: 10 }}>
         <div className="lbl" style={{ margin: 0 }}>{T('Hoe houden we u op de hoogte?')}</div>
         <div className="seg" style={{ justifySelf: 'start', flexWrap: 'wrap' }}>
