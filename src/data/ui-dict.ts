@@ -1119,4 +1119,5 @@ export const UI: Record<string, [string, string]> = {
   'Meet van de goot tot de nok': ['Mesurez de la gouttière au faîte', 'Measure from gutter to ridge'],
   'Daarna vraagt de app de lengte.': ['Ensuite, l\'app demande la longueur.', 'Then the app asks for the length.'],
   'Daarna bewaart de app het vlak en gaat naar het volgende.': ['Ensuite, l\'app enregistre le pan et passe au suivant.', 'Then the app saves the face and moves to the next one.'],
+  'Goedenacht': ['Bonne nuit', 'Good night'],
 };
