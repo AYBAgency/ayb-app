@@ -4,6 +4,7 @@ import { useStore, euro0, type Customer } from '../store';
 import { costHour, fmtHM, hoursProfit, newId, shiftMinutes } from '../lib/werf';
 import { crewsOf } from '../lib/planning';
 import { Reports } from '../components/Reports';
+import { WeekReport } from '../components/WeekReport';
 import { fmtDate } from '../lib/stats';
 import { t as tx, uiLocale } from '../lib/ui';
 
@@ -29,6 +30,8 @@ export function Uren() {
         <div className="kpi"><b>{euro0(tot.labour)}</b><span>{tx('Arbeid in de offertes')}</span><small>{tx('excl. btw')}</small></div>
         <div className="kpi"><b className={tot.labour - tot.cost < 0 ? 'neg' : ''}>{euro0(tot.labour - tot.cost)}</b><span>{tx('Over na loonkost')}</span><small>{tx('loonkost {v}', { v: euro0(tot.cost) })}</small></div>
       </div>
+
+      <WeekReport />
 
       <Reports />
 

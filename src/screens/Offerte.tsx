@@ -12,6 +12,7 @@ import { ClientLink } from '../components/ClientLink';
 import { dateL, LANGS, LOCALE, langOf, term, translator, unit, type Lang } from '../lib/i18n';
 import { calcDefaults, premie } from '../lib/premies';
 import { signQuote } from '../lib/invoice';
+import { DIAL_CODES, emailOk, nameOk, phoneFull, splitPhone } from '../lib/validate';
 import { t as tx, uiLocale } from '../lib/ui';
 
 export function Offerte() {
@@ -25,7 +26,10 @@ export function Offerte() {
   const [signer, setSigner] = useState('');
   const [agree, setAgree] = useState(false);
   const [mail, setMail] = useState(customer?.email ?? '');
-  const [gsm, setGsm] = useState(customer?.phone ?? '');
+  const [[dial0, gsm0]] = useState(() => splitPhone(customer?.phone, account.country === 'NL' ? '+31' : '+32'));
+  const [gsm, setGsm] = useState(gsm0);
+  const [dial, setDial] = useState(dial0);
+  const [tried, setTried] = useState(false);
   const [params, setParams] = useSearchParams();
   const nav = useNavigate();
   const calc = params.get('bereken') === '1';
@@ -41,9 +45,10 @@ export function Offerte() {
   const L = langOf(account, customer), T = translator(L);
 
   const sign = () => {
-    if (!sig || !signer.trim() || !agree) return;
+    const phone = phoneFull(gsm, dial);
+    if (!sig || !agree || !nameOk(signer) || !emailOk(mail) || !phone) { setTried(true); return; }
     // voorschotfactuur wordt meteen aangemaakt
-    const p = signQuote(account, customers, customer, lines, signer.trim(), sig, { email: mail.trim(), phone: gsm.trim() });
+    const p = signQuote(account, customers, customer, lines, signer.trim(), sig, { email: mail.trim(), phone });
     // bestelling bij de leverancier meteen klaarzetten: de mail opent in het mailprogramma van de vakman (één tik op verzenden)
     const ords = orders(account, { ...customer, ...p } as Customer, lines);
     update(customer.id, { ...p, ...(ords.length ? { orderedAt: Date.now() } : {}) });
@@ -165,18 +170,25 @@ export function Offerte() {
             <div className="eyebrow">{T('Offerte')} {quote.nr} · {euro(t.incl)} {T('incl. btw')}</div>
             <h2>{T('Handtekening voor akkoord')}</h2>
             <SignaturePad onChange={setSig} lang={L} />
-            <input className="input" placeholder={T('Naam')} value={signer} onChange={(e) => setSigner(e.target.value)} />
-            <div className="grid2">
-              <input className="input" type="email" placeholder={tx('E-mail klant (voor de factuur)')} value={mail} onChange={(e) => setMail(e.target.value)} />
-              <input className="input" type="tel" placeholder={tx('Gsm klant (voor de startdatum)')} value={gsm} onChange={(e) => setGsm(e.target.value)} />
-            </div>
+            <label className="field"><span>{T('Voornaam en achternaam')}</span>
+              <input className={'input' + (tried && !nameOk(signer) ? ' bad' : '')} autoComplete="name" value={signer} onChange={(e) => setSigner(e.target.value)} />
+              {tried && !nameOk(signer) && <small className="err-line">{tx('Vul de voornaam en de achternaam in.')}</small>}</label>
+            <label className="field"><span>{tx('E-mail klant (voor de factuur)')}</span>
+              <input className={'input' + (tried && !emailOk(mail) ? ' bad' : '')} type="email" inputMode="email" autoComplete="email" value={mail} onChange={(e) => setMail(e.target.value)} />
+              {tried && !emailOk(mail) && <small className="err-line">{tx('Dit e-mailadres klopt niet.')}</small>}</label>
+            <label className="field"><span>{tx('Gsm klant (voor de startdatum)')}</span>
+              <div className="phone-row">
+                <select className="input" aria-label={tx('Landcode')} value={dial} onChange={(e) => setDial(e.target.value)}>{DIAL_CODES.map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select>
+                <input className={'input' + (tried && !phoneFull(gsm, dial) ? ' bad' : '')} type="tel" inputMode="tel" autoComplete="tel-national" value={gsm} onChange={(e) => setGsm(e.target.value)} placeholder={dial === '+31' ? '6 12345678' : '470 12 34 56'} />
+              </div>
+              {tried && !phoneFull(gsm, dial) && <small className="err-line">{tx('Dit gsm-nummer klopt niet.')}</small>}</label>
             <label className="row" style={{ gap: 10, alignItems: 'flex-start', fontSize: 14 }}>
               <input type="checkbox" checked={agree} onChange={(e) => setAgree(e.target.checked)} style={{ width: 22, height: 22, accentColor: 'var(--accent)' }} />
               <span>{T('Ik ga akkoord met deze offerte en de algemene voorwaarden, en met een voorschot van {p}% ({b}).', { p: account.deposit, b: euro(t.deposit) })}</span>
             </label>
             <div className="row" style={{ justifyContent: 'flex-end', gap: 8 }}>
               <button className="btn" onClick={() => setSigning(false)}>{T('Annuleren')}</button>
-              <button className="btn primary" disabled={!sig || !signer.trim() || !agree} onClick={sign}>{T('Ondertekenen')}</button>
+              <button className="btn primary" disabled={!sig || !agree} onClick={sign}>{T('Ondertekenen')}</button>
             </div>
           </div>
         </div>

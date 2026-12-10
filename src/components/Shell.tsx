@@ -1,5 +1,5 @@
-import { NavLink, Outlet, useLocation } from 'react-router-dom';
-import { useEffect, useState } from 'react';
+import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
+import { useEffect, useRef, useState } from 'react';
 import { Icon } from './icons';
 import { useStore } from '../store';
 import { tradeById } from '../data/trades';
@@ -33,7 +33,19 @@ const NAV: { group: string; items: Item[] }[] = [
     { to: '/account', label: 'Account', icon: Icon.account },
   ] },
 ];
-const TABS = ['/', '/klanten', '/offertes', '/planning', '/account'];
+const TABS = ['/', '/klanten', '/offertes', '/planning', '/ploeg', '/account'];
+const TAB_LABEL: Record<string, string> = { '/ploeg': 'Ploeg' };
+
+/** Waar "terug" naartoe gaat als er geen vorig scherm is (bv. na het openen van de app). */
+function parentOf(path: string) {
+  const k = path.match(/^\/klant\/([^/]+)\/.+/);
+  if (k) return `/klant/${k[1]}`;
+  if (path.startsWith('/klant/')) return '/klanten';
+  if (/^\/(instellingen|abonnement|beheer|leveranciers)/.test(path)) return '/account';
+  if (path.startsWith('/factuur/')) return '/betalingen';
+  if (path.startsWith('/maquette/')) return '/maquettes';
+  return '/';
+}
 
 function useOnline() {
   const [on, setOn] = useState(navigator.onLine);
@@ -54,6 +66,23 @@ export function Shell() {
     document.querySelectorAll('.main, main').forEach((el) => { (el as HTMLElement).scrollTop = 0; });
   }, [pathname]);
   const account = useStore((s) => s.account)!;
+  const nav = useNavigate();
+  const isTab = TABS.includes(pathname);
+  const back = () => { const idx = (history.state as { idx?: number } | null)?.idx ?? 0; if (idx > 0) nav(-1); else nav(parentOf(pathname)); };
+  // vegen vanaf de linkerrand naar rechts = terug (zoals in andere iPhone-apps)
+  const backRef = useRef(back); backRef.current = back;
+  const tabRef = useRef(isTab); tabRef.current = isTab;
+  useEffect(() => {
+    let sx = -1, sy = 0;
+    const start = (e: TouchEvent) => { const t0 = e.touches[0]; sx = t0.clientX < 30 && !tabRef.current ? t0.clientX : -1; sy = t0.clientY; };
+    const end = (e: TouchEvent) => {
+      if (sx < 0) return; const t1 = e.changedTouches[0];
+      if (t1.clientX - sx > 70 && Math.abs(t1.clientY - sy) < 60) backRef.current();
+      sx = -1;
+    };
+    addEventListener('touchstart', start, { passive: true }); addEventListener('touchend', end, { passive: true });
+    return () => { removeEventListener('touchstart', start); removeEventListener('touchend', end); };
+  }, []);
   const open = useStore((s) => s.customers.filter((c) => c.quote && !c.quote.signedAt).length);
   const late = useStore((s) => s.customers.flatMap((c) => c.invoices ?? []).filter((i) => !i.paidAt && i.due < Date.now()).length);
   const plan = useStore((s) => s.customers.filter((c) => c.quote?.signedAt && !c.job).length);
@@ -89,7 +118,7 @@ export function Shell() {
       </aside>
       <div className="page">
         <header className="topbar">
-          <div className="brand">A Y B</div>
+          {isTab ? <div className="brand">A Y B</div> : <button className="back-btn" onClick={back} aria-label={t('Terug')}><svg viewBox="0 0 24 24" width="22" height="22"><path d="M15 5l-7 7 7 7" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" /></svg><span>{t('Terug')}</span></button>}
           <div className="topbar-r">
             <ViewAs />
             <span className={'net' + (online ? '' : ' off')}><i />{online ? t('Online') : t('Offline')}</span>
@@ -101,8 +130,8 @@ export function Shell() {
         <div className="route" key={pathname}><Gate><Outlet /></Gate></div>
       </div>
       <nav className="tabbar">
-        {all.filter((n) => TABS.includes(n.to)).map((n) => (
-          <NavLink key={n.to} to={n.to} end={n.to === '/'}><n.icon />{t(n.label)}</NavLink>
+        {all.filter((n) => TABS.includes(n.to) && !shut(n.to)).map((n) => (
+          <NavLink key={n.to} to={n.to} end={n.to === '/'}><n.icon />{t(TAB_LABEL[n.to] ?? n.label)}</NavLink>
         ))}
       </nav>
     </div>

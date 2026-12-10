@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { SignaturePad } from './SignaturePad';
 import { tr, type Lang } from '../lib/i18n';
+import { nameOk } from '../lib/validate';
 
 /** Venster om iets te laten tekenen: handtekening, naam en akkoord. */
 export function SignModal({ eyebrow, title, agreeText, defaultName = '', onSign, onClose, children, lang = 'nl' }: {
@@ -10,7 +11,7 @@ export function SignModal({ eyebrow, title, agreeText, defaultName = '', onSign,
   const [sig, setSig] = useState<string | null>(null);
   const [name, setName] = useState(defaultName);
   const [agree, setAgree] = useState(false);
-  const ok = !!sig && !!name.trim() && agree;
+  const ok = !!sig && nameOk(name) && agree;
   return (
     <div className="modal" onClick={(e) => e.target === e.currentTarget && onClose()}>
       <div className="modal-box">
@@ -18,7 +19,7 @@ export function SignModal({ eyebrow, title, agreeText, defaultName = '', onSign,
         <h2>{title}</h2>
         {children}
         <SignaturePad onChange={setSig} lang={lang} />
-        <input className="input" placeholder={tr(lang, 'Naam')} value={name} onChange={(e) => setName(e.target.value)} />
+        <input className="input" placeholder={tr(lang, 'Voornaam en achternaam')} value={name} onChange={(e) => setName(e.target.value)} />
         <label className="row" style={{ gap: 10, alignItems: 'flex-start', fontSize: 14 }}>
           <input type="checkbox" checked={agree} onChange={(e) => setAgree(e.target.checked)} style={{ width: 22, height: 22, accentColor: 'var(--accent)' }} />
           <span>{agreeText}</span>
