@@ -20,7 +20,8 @@ export type Ev =
   | { t: 'report'; cid: string; report: Report }
   | { t: 'reminder'; cid: string; nr: string; at: number }
   | { t: 'sent'; cid: string; nr: string; at: number; via?: string }
-  | { t: 'paid'; cid: string; nr: string; at: number };
+  | { t: 'paid'; cid: string; nr: string; at: number }
+  | { t: 'closed'; cid: string; at: number; to: string }; // afrondingsrapport automatisch gemaild (server, via Resend)
 
 export interface State { account: Account; customers: Customer[] }
 export type LinesFor = (a: Account, c: Customer) => QuoteLine[];
@@ -58,6 +59,8 @@ export function applyEvent(s: State, ev: Ev, linesFor: LinesFor = signedLines): 
       return patch({ invoices: (c.invoices ?? []).map((i) => (i.nr === ev.nr ? { ...i, sentAt: i.sentAt ?? ev.at, via: ev.via ?? i.via } : i)) });
     case 'paid':
       return patch({ invoices: (c.invoices ?? []).map((i) => (i.nr === ev.nr ? { ...i, paidAt: i.paidAt ?? ev.at } : i)) });
+    case 'closed':
+      return patch({ closedMailAt: c.closedMailAt ?? ev.at, closedMailTo: ev.to });
   }
 }
 

@@ -3,7 +3,8 @@ import { useStore, type Account, type Customer } from '../store';
 import type { Ev } from '../sync/events';
 import { crewsOf, jobDays, midnight, DAY } from '../lib/planning';
 import { classify, fmtHM, newId, REPORT_LABEL, shiftMinutes, type Shift } from '../lib/werf';
-import { WeatherCard } from '../components/WeatherCard';
+import { WeatherCard, useWeather } from '../components/WeatherCard';
+import { crewAlerts, scheduleCrewAlerts } from '../lib/crewAlerts';
 import { ViewAs } from '../components/ViewAs';
 import { CrewOwnerBar } from '../components/OwnerBar';
 import { pauseMinutes } from '../lib/weekReport';
@@ -39,11 +40,11 @@ export function PloegView({ account, customers, send, crewFixed, onLogout }: { a
   const shift = site?.shifts?.find((s) => s.crewId === crew.id && !s.out);
   const paused = !!shift?.pauses.some((p) => !p.end);
 
-  /** De vakman kijkt mee (geen eigen ploeglogin): alleen bekijken, nooit iets wijzigen. */
+  /** De vakman kijkt mee (geen eigen ploeglogin): alleen bekijken. Uitzondering: klokken voor de ploeg als ze het vergeten. */
   const view = !crewFixed;
-  const setShift = (c: Customer, s: Shift) => { if (!view) send({ t: 'shift', cid: c.id, shift: s }); };
+  const setShift = (c: Customer, s: Shift) => send({ t: 'shift', cid: c.id, shift: s });
   const act = {
-    in: () => site && !shift && setShift(site, { id: newId(), crewId: crew.id, in: Date.now(), pauses: [] }),
+    in: () => site && !shift && setShift(site, { id: newId(), crewId: crew.id, in: Date.now(), pauses: [], ...(view ? { byOwner: true } : {}) }),
     pause: () => site && shift && !paused && setShift(site, { ...shift, pauses: [...shift.pauses, { start: Date.now() }] }),
     resume: () => site && shift && paused && setShift(site, { ...shift, pauses: shift.pauses.map((p) => (p.end ? p : { ...p, end: Date.now() })) }),
     out: () => site && shift && setShift(site, { ...shift, out: Date.now(), pauses: shift.pauses.map((p) => (p.end ? p : { ...p, end: Date.now() })) }),
@@ -67,6 +68,13 @@ export function PloegView({ account, customers, send, crewFixed, onLogout }: { a
   const todayShifts = customers.flatMap((c) => c.shifts ?? []).filter((s) => s.crewId === crew.id && midnight(s.in) === today).sort((a, b) => a.in - b.in);
   const todayPause = todayShifts.reduce((a, s) => a + pauseMinutes(s), 0);
   const hm = (t: number) => new Date(t).toLocaleTimeString(uiLocale(), { hour: '2-digit', minute: '2-digit' });
+
+  // weermeldingen voor deze ploeg, per vak; op de telefoon van de ploeg ingepland als melding
+  const { w } = useWeather(site?.lat, site?.lon);
+  const place = site ? `${site.address}, ${site.city}` : '';
+  const alerts = w && site ? crewAlerts(w, account.trade, place) : [];
+  const alertKey = alerts.map((a) => `${a.id}@${a.at}`).join(',');
+  useEffect(() => { if (crewFixed && w) scheduleCrewAlerts(alerts); }, [alertKey, crewFixed]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const myReports = site ? (site.reports ?? []).filter((r) => r.crewId === crew.id && midnight(r.at) === today) : [];
 
@@ -109,22 +117,29 @@ export function PloegView({ account, customers, send, crewFixed, onLogout }: { a
               <div><span>{tx('Pauzes')}</span><b>{fmtHM(todayPause)}</b><small>{todayShifts.reduce((a, s) => a + s.pauses.length, 0)} {tx('keer')}</small></div>
             </div>
             {todayShifts.length > 0 && <ol className="clock-log">{todayShifts.flatMap((s) => [
-              <li key={s.id + 'in'}><b>{hm(s.in)}</b>{tx('Ingeklokt')}</li>,
+              <li key={s.id + 'in'}><b>{hm(s.in)}</b>{tx('Ingeklokt')}{s.byOwner && <span className="muted">{' '}({tx('door {n}', { n: account.name })})</span>}</li>,
               ...s.pauses.map((p, k) => <li key={s.id + 'p' + k} className="p"><b>{hm(p.start)}{p.end ? `–${hm(p.end)}` : ''}</b>{tx('Pauze')}{' '}<span className="muted">({fmtHM(Math.round(((p.end ?? Date.now()) - p.start) / 60000))}{p.end ? '' : `, ${tx('loopt nog')}`})</span></li>),
               ...(s.out ? [<li key={s.id + 'out'}><b>{hm(s.out)}</b>{tx('Uitgeklokt')}</li>] : []),
             ])}</ol>}
-            {view ? <div className="view-note">{tx('U bekijkt wat de ploeg ziet. Alleen de ploeg zelf kan in- en uitklokken en meldingen doen.')}</div> : <div className="clock-btns">
+            {view && <div className="view-note">{tx('Vergeet de ploeg te klokken? Dan kunt u hier voor hen in- en uitklokken. Verder kunt u hier niets aanpassen.')}</div>}
+            <div className="clock-btns">
               {!shift && <button className="btn primary big" onClick={act.in}>{tx('Inklokken')}</button>}
               {shift && !paused && <button className="btn big" onClick={act.pause}>{tx('Pauze')}</button>}
               {shift && paused && <button className="btn primary big" onClick={act.resume}>{tx('Stop pauze')}</button>}
               {shift && <button className="btn big" onClick={act.out}>{tx('Uitklokken')}</button>}
-            </div>}
+            </div>
           </div>
 
           {!view && <Speak onText={said} />}
 
           {myReports.length > 0 && <div className="rl">{myReports.map((r) => (
             <div key={r.id} className="rr rep"><span className={`tag rk-${r.kind}`}>{REPORT_LABEL[r.kind]}</span><div>“{r.text}”<small>{new Date(r.at).toLocaleTimeString(uiLocale(), { hour: '2-digit', minute: '2-digit' })}{r.doneAt ? tx(' · gezien door ') + account.name : ''}</small></div><span /></div>))}</div>}
+
+          {alerts.length > 0 && <div className="card alerts">
+            <div className="lbl" style={{ margin: 0 }}>{tx('Meldingen voor de ploeg')}</div>
+            {alerts.map((a) => <div key={a.id} className={'alert al-' + a.kind}><b>{a.title}</b><span>{a.body}</span></div>)}
+            {crewFixed && <small className="muted">{tx('U krijgt deze meldingen ook op uw telefoon, een halfuur op voorhand.')}</small>}
+          </div>}
 
           <WeatherCard lat={site.lat} lon={site.lon} place={`${site.address}, ${site.city}`} roof={account.trade === 'dak'} />
         </>}

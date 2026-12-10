@@ -70,7 +70,7 @@ export function PortaalView({ account, c, send: emit, remote, preview }: { accou
         <nav className="ptabs">{tabs.map(([k, label, n]) => <button key={k} className={tab === k ? 'on' : ''} onClick={() => setTab(k)}>{label}{n ? <em className="cnt">{n}</em> : null}</button>)}</nav>
 
         <fieldset className="pv" disabled={preview}>
-        {tab === 'status' && <Status account={account} c={c} lines={lines} lang={lang} go={setTab} send={send} />}
+        {tab === 'status' && <Status account={account} c={c} lines={lines} lang={lang} go={setTab} send={send} preview={preview} />}
 
         {tab === 'offerte' && c.quote && t && (
           <div className="card" style={{ display: 'grid', gap: 12 }}>
@@ -123,7 +123,7 @@ export function PortaalView({ account, c, send: emit, remote, preview }: { accou
 
         </fieldset>
 
-        <p className="muted" style={{ fontSize: 12, margin: 0 }}>{T('Vragen? Bel {n} op {p} of mail naar {e}.', { n: account.name, p: account.phone || '–', e: account.email || '–' })}</p>
+        {!preview && <p className="muted" style={{ fontSize: 12, margin: 0 }}>{T('Vragen? Bel {n} op {p} of mail naar {e}.', { n: account.name, p: account.phone || '–', e: account.email || '–' })}</p>}
       </main>
 
       {!preview && sign === 'offerte' && c.quote && t && (
@@ -139,7 +139,7 @@ export function PortaalView({ account, c, send: emit, remote, preview }: { accou
   );
 }
 
-function Status({ account, c, lines, lang, go, send }: { account: Account; c: Customer; lines: QuoteLine[]; lang: Lang; go: (t: Tab) => void; send: (ev: Ev) => void }) {
+function Status({ account, c, lines, lang, go, send, preview }: { account: Account; c: Customer; lines: QuoteLine[]; lang: Lang; preview?: boolean; go: (t: Tab) => void; send: (ev: Ev) => void }) {
   const T = translator(lang);
   const j = c.job, today = midnight(Date.now());
   const dep = c.invoices?.find((i) => i.kind === 'voorschot'), fin = c.invoices?.find((i) => i.kind === 'eind');
@@ -163,13 +163,13 @@ function Status({ account, c, lines, lang, go, send }: { account: Account; c: Cu
         </div>
         <span className="muted" style={{ fontSize: 13 }}>{T('Belangrijk is: de offerte, de startdatum, het einde van de werken, de eindfactuur en het onderhoud na een jaar.')}</span>
       </div>
-      <div className="card row" style={{ gap: 10, flexWrap: 'wrap', justifyContent: 'space-between' }}>
+      {!preview && <div className="card row" style={{ gap: 10, flexWrap: 'wrap', justifyContent: 'space-between' }}>
         <div><b>{account.company}</b><div className="muted">{account.name}</div></div>
         <div className="row" style={{ gap: 8 }}>
           {account.phone && <a className="btn small" href={`tel:${account.phone}`}>{T('Bellen')}</a>}
           {account.email && <a className="btn small" href={`mailto:${account.email}`}>{T('Mailen')}</a>}
         </div>
-      </div>
+      </div>}
     </>
   );
 }

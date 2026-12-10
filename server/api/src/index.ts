@@ -3,6 +3,7 @@ import type { Account, Customer } from '../../../src/store';
 import { applyEvent, crewCustomer, publicAccount, publicCustomer, type Ev } from '../../../src/sync/events';
 import { demoAccount, demoCustomers } from '../../../src/lib/demo';
 import { crewLimit, planById } from '../../../src/lib/plans';
+import { completionMail } from './afronding';
 import { BooksError, mock, PROVIDERS, providerById, withEnv, type BooksEnv, type Conn } from './books';
 
 /**
@@ -218,10 +219,49 @@ async function syncBooks(env: Env, company: string, origin = '', checkPaid = fal
   }
 }
 
+/** Afrondingsrapporten: vanaf deze dag automatisch, alleen voor nieuwe betalingen (geen oude projecten bestoken). */
+const CLOSE_FROM = Date.UTC(2026, 11, 10, 22, 0);
+/**
+ * Eindfactuur betaald: het afrondingsrapport gaat automatisch naar de klant (via Resend, van noreply@getayb.io,
+ * antwoorden gaan naar de vakman). Eén keer per klant; de app hoort het via een 'closed'-gebeurtenis.
+ */
+async function closeProjects(env: Env, company: string, origin = '') {
+  if (!env.RESEND_API_KEY) return;
+  const s = await current(env, company);
+  if (!s) return;
+  const now = Date.now();
+  const todo = s.customers.filter((c) => !c.closedMailAt && c.email && emailOk(c.email) && !/@(voorbeeld|example)\./i.test(c.email)
+    && c.invoices?.some((i) => i.kind === 'eind' && i.paidAt && i.paidAt >= CLOSE_FROM && now - i.paidAt < 7 * 86400000));
+  if (!todo.length) return;
+  const base = origin || (await env.STATE.get('origin')) || '';
+  for (const c of todo) {
+    const key = `afr:${company}:${c.id}`;
+    if (await env.STATE.get(key)) continue;
+    await env.STATE.put(key, String(now), { expirationTtl: 60 * 86400 });
+    try {
+      let token = (await env.DB.prepare('SELECT token FROM links WHERE company = ? AND customer = ?').bind(company, c.id).first<{ token: string }>())?.token;
+      if (!token) { token = random(18); await env.DB.prepare('INSERT INTO links (token, company, customer, created) VALUES (?, ?, ?, ?)').bind(token, company, c.id, now).run(); }
+      const m = completionMail(s.account, c, { logo: base && s.account.logo ? `${base}/public/${token}/logo` : undefined, page: base ? `${base}/#/k/${token}` : undefined });
+      const from = `${s.account.company.replace(/["<>]/g, '').slice(0, 60) || 'AYB'} <${(env.MAIL_FROM || 'AYB <noreply@getayb.io>').match(/<([^>]+)>/)?.[1] ?? 'noreply@getayb.io'}>`;
+      const r = await fetch('https://api.resend.com/emails', {
+        method: 'POST', headers: { authorization: `Bearer ${env.RESEND_API_KEY}`, 'content-type': 'application/json' },
+        body: JSON.stringify({ from, to: [c.email], reply_to: emailOk(s.account.email ?? '') ? s.account.email : undefined, subject: m.subject, html: m.html, text: m.text }),
+      });
+      if (!r.ok) throw new Error(`mail ${r.status}`);
+      await addEvent(env, company, { t: 'closed', cid: c.id, at: Date.now(), to: c.email! }, 'server');
+    } catch { await env.STATE.delete(key); }
+  }
+}
+/** Na elke wijziging: facturen naar het programma, en afgeronde projecten afsluiten. */
+async function afterChange(env: Env, company: string, origin = '', checkPaid = false) {
+  await syncBooks(env, company, origin, checkPaid);
+  await closeProjects(env, company, origin);
+}
+
 /** Elke ochtend en elke paar uur: betalingen nakijken bij iedereen die een programma koppelde. */
 async function cron(env: Env) {
   const { results } = await env.DB.prepare('SELECT company FROM books').all<{ company: string }>();
-  for (const { company } of results) await syncBooks(env, company, '', true);
+  for (const { company } of results) await afterChange(env, company, '', true);
 }
 
 const page = (title: string, text: string) => new Response(`<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>AYB</title>
@@ -327,7 +367,7 @@ async function api(req: Request, env: Env, url: URL, ctx: ExecutionContext): Pro
   }
 
   // --- klant: via zijn link, zonder login
-  const pub = path.match(/^\/public\/([\w-]{20,})(\/event)?$/);
+  const pub = path.match(/^\/public\/([\w-]{20,})(\/event|\/logo)?$/);
   if (pub) {
     const l = await env.DB.prepare('SELECT company, customer FROM links WHERE token = ?').bind(pub[1]).first<{ company: string; customer: string }>();
     if (!l) return fail('Deze link werkt niet (meer).', 404);
@@ -335,6 +375,11 @@ async function api(req: Request, env: Env, url: URL, ctx: ExecutionContext): Pro
     const c = s?.customers.find((x) => x.id === l.customer);
     if (!s || !c) return fail('Deze link werkt niet (meer).', 404);
     if (!pub[2]) return json({ account: publicAccount(s.account), customer: publicCustomer(c) });
+    if (pub[2] === '/logo') { // logo van de vakman voor de afrondingsmail (mailprogramma's tonen geen data-URL's)
+      const m = s.account.logo?.match(/^data:(image\/(?:png|jpeg|webp|gif));base64,(.+)$/);
+      if (!m) return fail('Geen logo.', 404);
+      return new Response(Uint8Array.from(atob(m[2]), (ch) => ch.charCodeAt(0)), { headers: { 'content-type': m[1], 'cache-control': 'public, max-age=86400' } });
+    }
     if (req.method !== 'POST') return fail('Niet toegelaten.', 405);
     const ev = await body<Ev>();
     if (!['sign-quote', 'sign-extra', 'decline-extra', 'change', 'notify', 'lang'].includes(ev.t)) return fail('Niet toegelaten.', 403);
@@ -402,7 +447,8 @@ async function api(req: Request, env: Env, url: URL, ctx: ExecutionContext): Pro
     const old = await snapshot(env, me.company);
     if (old && b.rev < old.rev) return fail('Er is een nieuwere versie op de server. Haal die eerst op.', 409);
     await env.STATE.put(`state:${me.company}`, JSON.stringify({ rev: (old?.rev ?? 0) + 1, seen: b.seen ?? 0, account: b.account, customers: b.customers }));
-    ctx.waitUntil(syncBooks(env, me.company, url.origin));
+    ctx.waitUntil(afterChange(env, me.company, url.origin));
+    if ((await env.STATE.get('origin')) !== url.origin) ctx.waitUntil(env.STATE.put('origin', url.origin));
     return json({ rev: (old?.rev ?? 0) + 1 });
   }
   if (path === '/events' && req.method === 'GET') {
@@ -475,7 +521,7 @@ async function api(req: Request, env: Env, url: URL, ctx: ExecutionContext): Pro
     return json({ ok: true });
   }
   if (path === '/books/sync' && req.method === 'POST') {
-    await syncBooks(env, me.company, url.origin, true);
+    await afterChange(env, me.company, url.origin, true);
     const row = await booksRow(env, me.company);
     return row?.error ? fail(row.error, 502) : json({ ok: true });
   }

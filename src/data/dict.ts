@@ -135,4 +135,5 @@ export const DICT: Record<string, [string, string, string]> = {
   "tot {d}": ["jusqu'au {d}", "until {d}", "bis {d}"],
   "Uitgevoerde werken": ["Travaux réalisés", "Work done", "Ausgeführte Arbeiten"],
   "Uw afrondingsrapport met een overzicht van de werken en facturen:": ["Votre rapport de clôture avec un aperçu des travaux et des factures :", "Your completion report with an overview of the work and invoices:", "Ihr Abschlussbericht mit einer Übersicht der Arbeiten und Rechnungen:"],
+  "Bekijk uw rapport online": ["Voir votre rapport en ligne", "View your report online", "Ihren Bericht online ansehen"],
 };

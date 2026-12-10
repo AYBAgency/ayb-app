@@ -91,7 +91,8 @@ textarea.input { padding: 12px 14px; min-height: 90px; resize: vertical; }
   .side { display: none; }
   .page { padding: 24px 16px 96px; }
   .tabbar { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); position: fixed; left: 0; right: 0; bottom: 0; background: var(--paper); border-top: 1px solid var(--line); z-index: 10; }
-  .tabbar a { display: grid; justify-items: center; gap: 3px; padding: 10px 0 14px; color: var(--muted); text-decoration: none; font-size: 11px; font-weight: 600; }
+  .tabbar a { display: grid; justify-items: center; gap: 3px; min-width: 0; padding: 10px 1px 14px; color: var(--muted); text-decoration: none; font-size: 10px; font-weight: 600; letter-spacing: 0; }
+  .tabbar a span { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; -webkit-text-size-adjust: none; }
   .tabbar a.active { color: var(--accent); }
   .tabbar svg { width: 20px; height: 20px; }
 }
@@ -908,3 +909,9 @@ fieldset.pv:disabled button, fieldset.pv:disabled input, fieldset.pv:disabled te
 .afr-review { justify-self: start; display: inline-block; padding: 12px 18px; background: #121A2A; color: #E6C887; text-decoration: none; font-weight: 600; letter-spacing: .02em; }
 .afr-foot { justify-content: center !important; border-top: 1px solid #ece7dc; color: #8b909b; font-size: 10px; letter-spacing: .12em; text-transform: uppercase; }
 .afr-foot b { color: #8A6A2E; letter-spacing: .3em; }
+
+/* Weermeldingen voor de ploeg */
+.alerts { display: grid; gap: 10px; }
+.alert { display: grid; gap: 2px; padding: 10px 12px; border-left: 3px solid var(--accent); background: var(--accent-soft); }
+.alert span { color: var(--muted); font-size: 14px; }
+.al-regen { border-color: #6FA8DC; } .al-wind, .al-onweer { border-color: #E07A5F; } .al-vorst { border-color: #A8D0E6; } .al-hitte { border-color: #F2A65A; }
