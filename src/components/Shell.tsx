@@ -131,7 +131,7 @@ export function Shell() {
       </div>
       <nav className="tabbar">
         {all.filter((n) => TABS.includes(n.to) && !shut(n.to)).map((n) => (
-          <NavLink key={n.to} to={n.to} end={n.to === '/'}><n.icon />{t(TAB_LABEL[n.to] ?? n.label)}</NavLink>
+          <NavLink key={n.to} to={n.to} end={n.to === '/'}><n.icon /><span>{t(TAB_LABEL[n.to] ?? n.label)}</span></NavLink>
         ))}
       </nav>
     </div>

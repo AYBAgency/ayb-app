@@ -71,6 +71,7 @@ function message(evs: Ev[]) {
   const name = (cid: string) => useStore.getState().customers.find((c) => c.id === cid)?.name ?? tx('een klant');
   if (evs.length > 1) return tx('{length} nieuwe meldingen', { length: evs.length });
   const e = evs[0];
+  if (e.t === 'closed') return tx('Afrondingsrapport gemaild naar {v}', { v: name(e.cid) });
   if (e.t === 'paid') return tx('{v} heeft factuur {nr} betaald', { v: name(e.cid), nr: e.nr });
   if (e.t === 'sent') return tx('Factuur {nr} verstuurd{v}', { nr: e.nr, v: e.via ? tx(' via {via}', { via: e.via }) : '' });
   if (e.t === 'sign-quote') return tx('{v} heeft de offerte getekend', { v: name(e.cid) });

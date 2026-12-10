@@ -6,7 +6,7 @@ import { completionMail } from '../lib/invoice';
 import { quoteLines } from '../lib/stats';
 import { langOf } from '../lib/i18n';
 import { cloudOn, customerLink, owner } from '../sync/cloud';
-import { t } from '../lib/ui';
+import { t, uiLocale } from '../lib/ui';
 
 /** Afrondingsrapport in de app van de vakman: bekijken, als PDF bewaren en naar de klant mailen. */
 export function Afronding() {
@@ -31,9 +31,13 @@ export function Afronding() {
       <div className="row no-print" style={{ justifyContent: 'space-between', flexWrap: 'wrap', gap: 10 }}>
         <div><div className="lbl">{t('Project afgerond')}</div><h1>{t('Afrondingsrapport')} <em>{c.name}</em></h1></div>
       </div>
+      <p className="note no-print" style={{ margin: 0 }}>{c.closedMailTo
+        ? t('Automatisch gemaild naar {e} op {d}.', { e: c.closedMailTo, d: new Date(c.closedMailAt!).toLocaleString(uiLocale(), { day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' }) })
+        : cloudOn && c.email ? t('Dit rapport gaat automatisch naar {e} zodra de betaling bewaard is (enkele seconden).', { e: c.email })
+        : t('Mail dit rapport zelf naar de klant met de knop hieronder.')}</p>
       <AfrondingSheet account={account} c={c} lines={lines} lang={langOf(account, c)} />
       <div className="row no-print" style={{ gap: 8, flexWrap: 'wrap' }}>
-        <button className="btn primary" disabled={busy} onClick={mail}>{c.closedMailAt ? t('Opnieuw mailen naar klant') : t('Mailen naar klant')}</button>
+        <button className="btn primary" disabled={busy} onClick={mail}>{c.closedMailAt ? t('Zelf nog eens mailen') : t('Zelf mailen naar klant')}</button>
         <button className="btn" onClick={() => window.print()}>{t('Afdrukken / PDF')}</button>
         <Link className="btn ghost" to={`/klant/${c.id}/profiel`}>{t('Naar de klant')}</Link>
       </div>

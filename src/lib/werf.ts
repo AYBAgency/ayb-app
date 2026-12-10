@@ -27,6 +27,7 @@ export interface Shift {
   in: number;
   out?: number;
   pauses: { start: number; end?: number }[];
+  byOwner?: boolean; // ingeklokt door de vakman (de ploeg was het vergeten)
 }
 
 export type ReportKind = 'probleem' | 'vertraging' | 'materiaal' | 'meerwerk' | 'info';

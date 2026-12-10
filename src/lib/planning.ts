@@ -48,7 +48,7 @@ export async function fetchWeather(lat: number, lon: number): Promise<Weather> {
   const u = `https://api.open-meteo.com/v1/forecast?latitude=${lat.toFixed(3)}&longitude=${lon.toFixed(3)}&current=temperature_2m,weather_code,wind_speed_10m,wind_gusts_10m,precipitation&hourly=temperature_2m,weather_code,precipitation_probability,wind_gusts_10m&daily=temperature_2m_max,weather_code,precipitation_probability_max&forecast_days=16&timezone=auto`;
   const r = await fetch(u);
   if (!r.ok) throw new Error('weer');
-  const j = await r.json();
+  const j = (await r.json()) as any; // eslint-disable-line @typescript-eslint/no-explicit-any
   const now = Date.now();
   const hours = (j.hourly.time as string[]).map((t, i) => ({ t: Date.parse(t), temp: j.hourly.temperature_2m[i], code: j.hourly.weather_code[i], pop: j.hourly.precipitation_probability[i], gust: j.hourly.wind_gusts_10m[i] }))
     .filter((h) => h.t >= now - 3600000).slice(0, 12);
