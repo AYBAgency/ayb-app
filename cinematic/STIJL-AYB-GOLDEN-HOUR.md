@@ -14,3 +14,9 @@ Gebaseerd op storyboard shot 1 (dronebeeld bij zonsopgang) en shot 4 (koffie op 
 
 ## Per beroep (zelfde stijl)
 dakdekker (nok/pannen), elektricien (werf bij zonsopgang, kabels, kijkt over stad), logistiek (magazijnpoort/vrachtwagen in tegenlicht), ramen en deuren (plaatst raam, zon valt door het glas), kantoor (bureau aan raam met zonsondergang over stad).
+
+## Tekst altijd leesbaar (10 dec, Boss: "tekst is soms helemaal niet zichtbaar")
+- Gebruik `tekst.py`: wit, 92 px (nooit kleiner dan 64), zachte donkere gloed erachter, geen blok.
+- Binnen de veilige zone van TikTok/Reels: niets in de bovenste 270, onderste 480 en rechtse 140 px.
+- Eén tekst tegelijk, maximaal 3 korte regels, minstens 1,5 s in beeld, geen overlap.
+- Contrast minstens 4,5:1 (`controle=True` meet dit). Bekijk elke tekst ook op gsm-grootte.
