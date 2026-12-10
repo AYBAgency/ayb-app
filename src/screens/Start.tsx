@@ -11,7 +11,7 @@ export function Start() {
   const o = overview(account, customers);
   const trade = tradeById(account.trade)!;
   const hour = new Date().getHours();
-  const hello = hour < 12 ? t('Goedemorgen') : hour < 18 ? t('Goedemiddag') : t('Goedenavond');
+  const hello = hour < 6 ? t('Goedenacht') : hour < 12 ? t('Goedemorgen') : hour < 18 ? t('Goedemiddag') : t('Goedenavond');
   const recent = [...customers].sort((a, b) => (b.quote?.createdAt ?? b.createdAt) - (a.quote?.createdAt ?? a.createdAt)).slice(0, 6);
   const jobs = customers.filter((c) => c.job && !c.job.doneAt).sort((a, b) => a.job!.start - b.job!.start);
   const toPlan = customers.filter((c) => c.quote?.signedAt && !c.job);
