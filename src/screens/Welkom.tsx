@@ -90,7 +90,9 @@ export function Welkom({ onCrew }: { onCrew: () => void }) {
         <div className="welkom-or"><span>{t('Nieuw bij AYB?')}</span></div>
         {SIGNUP_IN_APP
           ? <button className="btn" onClick={() => setMode('nieuw')}>{t('Account aanmaken')}</button>
-          : <p className="muted" style={{ margin: 0, fontSize: 14, textAlign: 'center' }}>{t('Nog geen account? Vraag uw toegang aan bij AYB.')}</p>}
+          : <p className="muted" style={{ margin: 0, fontSize: 14, textAlign: 'center' }}>{t('Nog geen account? Alles over AYB vindt u op')}{' '}
+              {/* bewust naar de gewone website, niet rechtstreeks naar een betaalpagina (regels van Apple) */}
+              <a className="linkbtn" href="https://getayb.io" target="_blank" rel="noopener noreferrer">getayb.io</a></p>}
 
         <div className="welkom-extra">
           {cloudOn && <button className="linkbtn" onClick={() => setMode('ploeg')}>{t('Ik werk in een ploeg')}</button>}

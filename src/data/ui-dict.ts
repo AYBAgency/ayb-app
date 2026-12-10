@@ -1120,4 +1120,5 @@ export const UI: Record<string, [string, string]> = {
   'Daarna vraagt de app de lengte.': ['Ensuite, l\'app demande la longueur.', 'Then the app asks for the length.'],
   'Daarna bewaart de app het vlak en gaat naar het volgende.': ['Ensuite, l\'app enregistre le pan et passe au suivant.', 'Then the app saves the face and moves to the next one.'],
   'Goedenacht': ['Bonne nuit', 'Good night'],
+  'Nog geen account? Alles over AYB vindt u op': ['Pas encore de compte ? Tout sur AYB sur', 'No account yet? Everything about AYB at'],
 };
