@@ -90,7 +90,7 @@ textarea.input { padding: 12px 14px; min-height: 90px; resize: vertical; }
   .shell { grid-template-columns: 1fr; }
   .side { display: none; }
   .page { padding: 24px 16px 96px; }
-  .tabbar { display: grid; grid-template-columns: repeat(5, 1fr); position: fixed; left: 0; right: 0; bottom: 0; background: var(--paper); border-top: 1px solid var(--line); z-index: 10; }
+  .tabbar { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); position: fixed; left: 0; right: 0; bottom: 0; background: var(--paper); border-top: 1px solid var(--line); z-index: 10; }
   .tabbar a { display: grid; justify-items: center; gap: 3px; padding: 10px 0 14px; color: var(--muted); text-decoration: none; font-size: 11px; font-weight: 600; }
   .tabbar a.active { color: var(--accent); }
   .tabbar svg { width: 20px; height: 20px; }
@@ -854,3 +854,38 @@ h1 { line-height: 1.14; padding-block: .06em; overflow: visible; }
 .msteps li.done::before { content: '✓'; color: var(--ok); border-color: var(--ok); }
 .msteps .laser-status { padding: 8px 10px; }
 .msteps .linkbtn { justify-self: start; }
+.input.bad { border-color: var(--bad, #e07a6a); }
+.err-line { color: var(--bad, #e07a6a); font-size: 12px; }
+/* ploeg: klok met duidelijke status, pauzes en netto uren */
+.clock { display: grid; gap: 16px; }
+.clock-state { display: flex; align-items: center; gap: 10px; font-weight: 700; font-size: 15px; letter-spacing: .08em; text-transform: uppercase; padding: 12px 14px; border: 1px solid var(--line2); }
+.clock-state i { width: 12px; height: 12px; border-radius: 50%; background: var(--muted); flex: none; }
+.clock.st-in .clock-state { border-color: var(--ok); color: var(--ok); background: rgba(127,199,154,.1); }
+.clock.st-in .clock-state i { background: var(--ok); box-shadow: 0 0 0 5px rgba(127,199,154,.2); animation: pulse 1.6s infinite; }
+.clock.st-pauze .clock-state { border-color: var(--warn); color: var(--warn); background: rgba(230,179,90,.1); }
+.clock.st-pauze .clock-state i { background: var(--warn); }
+.clock-sum { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.clock-sum > div { display: grid; gap: 2px; padding: 10px 12px; border: 1px solid var(--line); background: var(--paper); }
+.clock-sum span { font-size: 12px; color: var(--muted); text-transform: uppercase; letter-spacing: .1em; }
+.clock-sum b { font: 500 40px/1.05 var(--display); color: var(--accent); font-variant-numeric: lining-nums; }
+.clock-sum small { color: var(--muted); font-size: 12px; }
+.clock-log { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; font-size: 14px; }
+.clock-log li { display: flex; gap: 10px; align-items: baseline; flex-wrap: wrap; }
+.clock-log li b { font-family: var(--mono); font-weight: 600; min-width: 96px; }
+.clock-log li.p { color: var(--warn); }
+/* weekrapport */
+.week-rep { display: grid; gap: 14px; }
+.wr-crew { display: grid; gap: 8px; border-top: 1px solid var(--line); padding-top: 12px; }
+.wr-days { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 4px; }
+.wr-days > div { display: grid; gap: 2px; text-align: center; padding: 6px 2px; border: 1px solid var(--line); min-width: 0; }
+.wr-days > div.on { border-color: var(--accent); }
+.wr-days span { font-size: 11px; color: var(--muted); text-transform: uppercase; }
+.wr-days b { font-family: var(--mono); font-size: 13px; }
+.wr-days small { font-size: 10px; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.back-btn { display: inline-flex; align-items: center; gap: 2px; background: none; border: 0; color: var(--accent); font: 600 15px var(--body); padding: 6px 8px 6px 0; margin-left: -6px; cursor: pointer; }
+.back-btn svg { flex: none; }
+.mic-under { display: grid; gap: 6px; }
+/* venster open: onderste balk weg, en het venster kan scrollen (knoppen nooit onder de balk) */
+body:has(.modal) .tabbar { display: none; }
+.modal { overflow-y: auto; align-items: start; padding-bottom: calc(24px + env(safe-area-inset-bottom)); }
+.modal-box { margin: auto 0; }

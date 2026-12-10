@@ -3,6 +3,9 @@ import { useStore, euro, euro0 } from '../store';
 import { tradeById } from '../data/trades';
 import { addressFor } from '../lib/inbox';
 import { overview, quoteState, fmtDate } from '../lib/stats';
+import { monday, weekReport } from '../lib/weekReport';
+import { DAY } from '../lib/planning';
+import { fmtHM } from '../lib/werf';
 import { t } from '../lib/ui';
 
 export function Start() {
@@ -15,6 +18,11 @@ export function Start() {
   const recent = [...customers].sort((a, b) => (b.quote?.createdAt ?? b.createdAt) - (a.quote?.createdAt ?? a.createdAt)).slice(0, 6);
   const jobs = customers.filter((c) => c.job && !c.job.doneAt).sort((a, b) => a.job!.start - b.job!.start);
   const toPlan = customers.filter((c) => c.quote?.signedAt && !c.job);
+  // weekrapport van de ploegen: van vrijdagmiddag tot en met maandag op het startscherm
+  const now = new Date(), wd = now.getDay();
+  const repTime = (wd === 5 && now.getHours() >= 14) || wd === 6 || wd === 0 || wd === 1;
+  const repMon = monday(wd === 1 ? Date.now() - 3 * DAY : Date.now());
+  const repMin = repTime ? weekReport(account, customers, repMon).reduce((a, c) => a + c.min, 0) : 0;
   const noPrices = !(account.suppliers ?? []).some((s) => s.articles.length);
 
   return (
@@ -34,6 +42,13 @@ export function Start() {
         <div className="kpi"><b>{customers.length}</b><span>{t('Klanten')}</span><small>{t('{length} opgemeten', { length: customers.filter((c) => c.survey).length })}</small></div>
         <div className="kpi"><b>{customers.filter((c) => c.survey).length}</b><span>{t('3D-maquettes')}</span><small>{t('bij elke opmeting')}</small></div>
       </div>
+
+      {repMin > 0 && (
+        <Link to="/uren" className="note" style={{ gap: 6, textDecoration: 'none' }}>
+          <b>{t('Het weekrapport van uw ploegen staat klaar: {v} gewerkt.', { v: fmtHM(repMin) })}</b>
+          <span className="muted">{t('Bekijk de uren per ploeg en per dag, na aftrek van de pauzes.')} →</span>
+        </Link>
+      )}
 
       {!account.pricesSetAt && (
         <div className="note" style={{ gap: 8 }}>

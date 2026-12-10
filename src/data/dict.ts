@@ -31,6 +31,7 @@ export const DICT: Record<string, [string, string, string]> = {
   'Mailen': ['E-mail', 'Email', 'E-Mail'],
   'Meerwerk': ['Travaux supplémentaires', 'Extra work', 'Zusatzarbeiten'],
   'Naam': ['Nom', 'Name', 'Name'],
+  'Voornaam en achternaam': ['Prénom et nom', 'First and last name', 'Vor- und Nachname'],
   'Annuleren': ['Annuler', 'Cancel', 'Abbrechen'],
   'Ondertekenen': ['Signer', 'Sign', 'Unterschreiben'],
   'Opnieuw': ['Effacer', 'Clear', 'Löschen'],

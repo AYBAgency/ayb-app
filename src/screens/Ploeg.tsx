@@ -6,6 +6,7 @@ import { classify, fmtHM, newId, REPORT_LABEL, shiftMinutes, type Shift } from '
 import { WeatherCard } from '../components/WeatherCard';
 import { ViewAs } from '../components/ViewAs';
 import { CrewOwnerBar } from '../components/OwnerBar';
+import { pauseMinutes } from '../lib/weekReport';
 import { fmtM } from '../lib/survey';
 import { t as tx, uiLocale, uiLang, SPEECH_LOCALE } from '../lib/ui';
 
@@ -61,6 +62,10 @@ export function PloegView({ account, customers, send, crewFixed, onLogout }: { a
   const mon = today - ((new Date(today).getDay() + 6) % 7) * DAY;
   const week = [0, 1, 2, 3, 4, 5].map((i) => mon + i * DAY).map((d) => ({ d, min: customers.flatMap((c) => c.shifts ?? []).filter((s) => s.crewId === crew.id && midnight(s.in) === d).reduce((a, s) => a + shiftMinutes(s), 0) }));
   const todayMin = week.find((x) => x.d === today)?.min ?? 0;
+  const todayShifts = customers.flatMap((c) => c.shifts ?? []).filter((s) => s.crewId === crew.id && midnight(s.in) === today).sort((a, b) => a.in - b.in);
+  const todayPause = todayShifts.reduce((a, s) => a + pauseMinutes(s), 0);
+  const hm = (t: number) => new Date(t).toLocaleTimeString(uiLocale(), { hour: '2-digit', minute: '2-digit' });
+
   const myReports = site ? (site.reports ?? []).filter((r) => r.crewId === crew.id && midnight(r.at) === today) : [];
 
   return (
@@ -93,8 +98,19 @@ export function PloegView({ account, customers, send, crewFixed, onLogout }: { a
               <li key={l.id}><b>{l.label}</b><span className="muted">{l.group} · {l.unit === 'forfait' ? tx('forfait') : `${l.unit === 'stuk' ? l.qty : fmtM(l.qty)} ${l.unit}`}</span></li>))}</ul>
           </div>
 
-          <div className="clock">
-            <div className="clock-time"><b>{fmtHM(todayMin)}</b><span>{!shift ? tx('Niet ingeklokt') : paused ? tx('Pauze') : tx('Ingeklokt sinds {v}', { v: new Date(shift.in).toLocaleTimeString(uiLocale(), { hour: '2-digit', minute: '2-digit' }) })}</span></div>
+          <div className={'clock ' + (!shift ? 'st-uit' : paused ? 'st-pauze' : 'st-in')}>
+            <div className="clock-state"><i />{!shift ? tx('Niet ingeklokt') : paused
+              ? tx('Pauze sinds {v}', { v: hm(shift.pauses.find((p) => !p.end)!.start) })
+              : tx('Ingeklokt sinds {v}', { v: hm(shift.in) })}</div>
+            <div className="clock-sum">
+              <div><span>{tx('Gewerkt vandaag')}</span><b>{fmtHM(todayMin)}</b><small>{tx('na aftrek van pauzes')}</small></div>
+              <div><span>{tx('Pauzes')}</span><b>{fmtHM(todayPause)}</b><small>{todayShifts.reduce((a, s) => a + s.pauses.length, 0)} {tx('keer')}</small></div>
+            </div>
+            {todayShifts.length > 0 && <ol className="clock-log">{todayShifts.flatMap((s) => [
+              <li key={s.id + 'in'}><b>{hm(s.in)}</b>{tx('Ingeklokt')}</li>,
+              ...s.pauses.map((p, k) => <li key={s.id + 'p' + k} className="p"><b>{hm(p.start)}{p.end ? `–${hm(p.end)}` : ''}</b>{tx('Pauze')}{' '}<span className="muted">({fmtHM(Math.round(((p.end ?? Date.now()) - p.start) / 60000))}{p.end ? '' : `, ${tx('loopt nog')}`})</span></li>),
+              ...(s.out ? [<li key={s.id + 'out'}><b>{hm(s.out)}</b>{tx('Uitgeklokt')}</li>] : []),
+            ])}</ol>}
             <div className="clock-btns">
               {!shift && <button className="btn primary big" onClick={act.in}>{tx('Inklokken')}</button>}
               {shift && !paused && <button className="btn big" onClick={act.pause}>{tx('Pauze')}</button>}

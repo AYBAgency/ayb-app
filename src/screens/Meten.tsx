@@ -430,6 +430,11 @@ function DakMeten({ survey, save, customer }: { survey: Survey; save: (s: Survey
             </div>
           </div>
         )}
+        {/* inspreken meteen onder de foto van het dak */}
+        <div className="mic-under">
+          <MicButton auto onText={voice} onPartial={setHeard} label={tx('Maten inspreken')} />
+          <span className="muted" style={{ fontSize: 12 }}>{heard ? `"${heard}"` : note || tx('Spreek gewoon: "breedte acht meter twintig", "lengte vijf meter", "35 graden, leien" en daarna "toevoegen".')}</span>
+        </div>
         {faces.length > 0 && (
             <svg className="plan roof-plan" viewBox={`-1.2 -1.6 ${rowW + 2.4} ${totalH + 1.8}`}>
               {placed.map(({ f, x, y, no }) => {
@@ -497,8 +502,6 @@ function DakMeten({ survey, save, customer }: { survey: Survey; save: (s: Survey
           <LaserButton simulate={laser.simulate} busy={laser.busy} />
           <button className="btn primary" disabled={!w || !l} onClick={add}>{editId ? tx('Dakvlak {n} bewaren', { n: curNo }) : tx('Dakvlak toevoegen')}</button>
         </div>
-        <MicButton auto onText={voice} onPartial={setHeard} label={tx('Maten inspreken')} />
-        <span className="muted" style={{ fontSize: 12 }}>{heard ? `"${heard}"` : note || tx('Spreek gewoon: "breedte acht meter twintig", "lengte vijf meter", "35 graden, leien" en daarna "toevoegen".')}</span>
         {survey.roof.length > 0 && (
           <div className="list walls faces">{survey.roof.map((f, i) => (
             <div key={f.id} className={f.id === editId ? 'sel' : ''} onClick={() => (f.id === editId ? fresh() : pick(f))}>
