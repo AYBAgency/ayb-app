@@ -7,8 +7,10 @@ import { t as tx } from '../lib/ui';
  * Met `auto` luistert hij vanzelf zolang het scherm open is (bij het meten),
  * tot de vakman hem uitzet. Dat onthoudt de app.
  */
-export function MicButton({ onText, onPartial, label = tx('Inspreken'), small, auto }: {
+export function MicButton({ onText, onPartial, label = tx('Inspreken'), small, auto, icon }: {
   onText: (text: string) => void; onPartial?: (text: string) => void; label?: string; small?: boolean; auto?: boolean;
+  /** Alleen een microfoontje, binnen in het tekstvak (zoals op het toetsenbord). */
+  icon?: boolean;
 }) {
   const [readyTick, ready] = useState(0);
   const [on, setOn] = useState(false);
@@ -71,6 +73,14 @@ export function MicButton({ onText, onPartial, label = tx('Inspreken'), small, a
   }
 
   const click = () => { if (on) stop(); else start(); };
+  if (icon) return (
+    <>
+      <button type="button" className={'mic-icon' + (on ? ' on' : '')} onClick={click} aria-label={on ? tx('Stoppen') : label} title={label}>
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><rect x="9" y="3" width="6" height="11" rx="3" /><path d="M5 11a7 7 0 0 0 14 0M12 18v3" /></svg>
+      </button>
+      {err && <span className="mic-err">{err}</span>}
+    </>
+  );
   return (
     <span className="mic-wrap">
       <button type="button" className={'btn mic' + (small ? ' small' : '') + (on ? ' on' : '')} onClick={click} aria-label={label} title={label}>

@@ -21,6 +21,7 @@ export type Ev =
   | { t: 'reminder'; cid: string; nr: string; at: number }
   | { t: 'sent'; cid: string; nr: string; at: number; via?: string }
   | { t: 'paid'; cid: string; nr: string; at: number }
+  | { t: 'crew'; cid: string; crewId: string; members: string; size?: number } // de ploeg vult zelf in wie erin zit
   | { t: 'closed'; cid: string; at: number; to: string }; // afrondingsrapport automatisch gemaild (server, via Resend)
 
 export interface State { account: Account; customers: Customer[] }
@@ -29,6 +30,12 @@ const signedLines: LinesFor = (_a, c) => c.quote?.lines ?? [];
 
 /** Eén gebeurtenis toepassen. Wat niet (meer) kan, wordt stil genegeerd: zo is twee keer toepassen onschadelijk. */
 export function applyEvent(s: State, ev: Ev, linesFor: LinesFor = signedLines): State {
+  if (ev.t === 'crew') {
+    const all = s.account.crews?.length ? s.account.crews : [{ id: 'p1', name: 'Ploeg 1', members: '' }];
+    if (!all.some((x) => x.id === ev.crewId)) return s;
+    const size = ev.size && ev.size > 0 && ev.size < 100 ? Math.round(ev.size) : undefined;
+    return { ...s, account: { ...s.account, crews: all.map((x) => (x.id === ev.crewId ? { ...x, members: ev.members.slice(0, 300), size } : x)) } };
+  }
   const c = s.customers.find((x) => x.id === ev.cid);
   if (!c) return s;
   const patch = (p: Partial<Customer>): State => ({ ...s, customers: s.customers.map((x) => (x.id === c.id ? { ...x, ...p } : x)) });
@@ -71,7 +78,7 @@ export function publicAccount(a: Account): Account {
   return {
     name: a.name, company: a.company, vat: a.vat, email: a.email, phone: a.phone, country: a.country, trade: a.trade,
     street: a.street, postcode: a.postcode, city: a.city, iban: a.iban, deposit: a.deposit, paymentDays: a.paymentDays,
-    reminderDays: a.reminderDays, lang: a.lang, reviewUrl: a.reviewUrl, crews: a.crews?.map((c) => ({ id: c.id, name: c.name, members: c.members })),
+    reminderDays: a.reminderDays, lang: a.lang, reviewUrl: a.reviewUrl, crews: a.crews?.map((c) => ({ id: c.id, name: c.name, members: c.members, size: c.size })),
     // niet zichtbaar maar nodig om de app te laten werken
     service: a.service, labourMode: a.labourMode, hourly: 0, rates: [], marginMaterial: 0, marginLabour: 0, travel: 0, deviceId: '', createdAt: a.createdAt,
   };

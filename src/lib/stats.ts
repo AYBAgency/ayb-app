@@ -66,3 +66,21 @@ export function cheaper(account: Account) {
   }
   return out.sort((a, b) => b.pct - a.pct);
 }
+
+/** Geld voor het startscherm: wat binnen is, wat openstaat en hoe lang al. */
+export function money(customers: Customer[], now = Date.now()) {
+  const invs = customers.flatMap((c) => (c.invoices ?? []).map((inv) => ({ c, inv })));
+  const d = new Date(now), m0 = new Date(d.getFullYear(), d.getMonth(), 1).getTime(), y0 = new Date(d.getFullYear(), 0, 1).getTime();
+  const paid = invs.filter((x) => x.inv.paidAt);
+  const open = invs.filter((x) => !x.inv.paidAt);
+  const late = open.filter((x) => x.inv.due < now);
+  const days = (t: number) => Math.max(0, Math.floor((now - t) / 86400000));
+  const sum = (l: typeof invs) => l.reduce((a, x) => a + x.inv.incl, 0);
+  const oldest = open.reduce<(typeof invs)[0] | null>((a, x) => (!a || x.inv.at < a.inv.at ? x : a), null);
+  return {
+    month: sum(paid.filter((x) => x.inv.paidAt! >= m0)), year: sum(paid.filter((x) => x.inv.paidAt! >= y0)),
+    open: sum(open), openN: open.length, late: sum(late), lateN: late.length,
+    oldest: oldest ? { name: oldest.c.name, nr: oldest.inv.nr, days: days(oldest.inv.at) } : null,
+    avgDays: paid.length ? Math.round(paid.reduce((a, x) => a + (x.inv.paidAt! - x.inv.at), 0) / paid.length / 86400000) : null,
+  };
+}

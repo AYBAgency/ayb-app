@@ -16,6 +16,7 @@ export type Country = 'BE' | 'NL';
 export interface Account {
   name: string;
   company: string;
+  morning?: boolean; // ochtendmelding om 7 uur met de dag (standaard aan)
   reviewUrl?: string; // link waar klanten een review achterlaten (bv. Google), in de afrondingsmail
   logo?: string; // eigen bedrijfslogo (klein data-URL-beeld), op offertes en tijdens het laden
   vat: string;
@@ -58,7 +59,7 @@ export interface Account {
   createdAt: number;
 }
 
-export interface Crew { id: string; name: string; members: string }
+export interface Crew { id: string; name: string; members: string; size?: number } // members: namen, gescheiden door komma's
 export interface Job { start: number; days: number; crewId: string; smsAt?: number; doneAt?: number }
 
 import type { RidgeAnswer } from './lib/roofSketch';

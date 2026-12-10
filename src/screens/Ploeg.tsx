@@ -1,20 +1,16 @@
-import { useEffect, useRef, useState } from 'react';
-import { useStore, type Account, type Customer } from '../store';
+import { useEffect, useState } from 'react';
+import { useStore, type Account, type Crew, type Customer } from '../store';
 import type { Ev } from '../sync/events';
-import { crewsOf, jobDays, midnight, DAY } from '../lib/planning';
+import { crewSize, crewsOf, jobDays, midnight, DAY } from '../lib/planning';
 import { classify, fmtHM, newId, REPORT_LABEL, shiftMinutes, type Shift } from '../lib/werf';
+import { MicButton } from '../components/MicButton';
 import { WeatherCard, useWeather } from '../components/WeatherCard';
 import { crewAlerts, scheduleCrewAlerts } from '../lib/crewAlerts';
 import { ViewAs } from '../components/ViewAs';
 import { CrewOwnerBar } from '../components/OwnerBar';
 import { pauseMinutes } from '../lib/weekReport';
 import { fmtM } from '../lib/survey';
-import { t as tx, uiLocale, uiLang, SPEECH_LOCALE } from '../lib/ui';
-
-/* Spraak (Web Speech API): werkt in Chrome/Android en Safari/iPad; anders typt de ploeg. */
-type Rec = { lang: string; continuous: boolean; interimResults: boolean; start: () => void; stop: () => void; onresult: (e: { results: ArrayLike<ArrayLike<{ transcript: string }>> }) => void; onend: () => void; onerror: () => void };
-const SR = (window as unknown as { SpeechRecognition?: new () => Rec; webkitSpeechRecognition?: new () => Rec }).SpeechRecognition
-  ?? (window as unknown as { webkitSpeechRecognition?: new () => Rec }).webkitSpeechRecognition;
+import { t as tx, uiLocale } from '../lib/ui';
 
 /** Lichte versie voor de ploeg: werf van vandaag, in- en uitklokken, pauzes en meldingen. Geen prijzen. */
 /** In de app van de vakman ("Bekijk als: Ploeg"). */
@@ -30,6 +26,7 @@ export function PloegView({ account, customers, send, crewFixed, onLogout }: { a
   const crews = crewsOf(account);
   const [crewId, setCrew] = useState(() => { if (crewFixed) return crewFixed; try { return localStorage.getItem('ayb-ploeg') ?? crews[0].id; } catch { return crews[0].id; } });
   const crew = crews.find((c) => c.id === crewId) ?? crews[0];
+  const pickCrew = (id: string) => { setCrew(id); try { localStorage.setItem('ayb-ploeg', id); } catch { /* */ } };
   const [, tick] = useState(0);
   useEffect(() => { const id = setInterval(() => tick((x) => x + 1), 30000); return () => clearInterval(id); }, []);
   const today = midnight(Date.now());
@@ -85,12 +82,12 @@ export function PloegView({ account, customers, send, crewFixed, onLogout }: { a
         {onLogout ? <button className="btn small" onClick={onLogout}>{tx('Afmelden')}</button> : <ViewAs />}
       </header>
       <main className="portal-main">
-        {!crewFixed && <CrewOwnerBar crewId={crew.id} onCrew={(id) => { setCrew(id); try { localStorage.setItem('ayb-ploeg', id); } catch { /* */ } }} />}
+        {!crewFixed && <CrewOwnerBar part="kies" crewId={crew.id} onCrew={pickCrew} />}
         <div className="row" style={{ justifyContent: 'space-between', flexWrap: 'wrap', gap: 10 }}>
           <div>
             <div className="lbl">{new Date().toLocaleDateString(uiLocale(), { weekday: 'long', day: 'numeric', month: 'long' })}</div>
             <h1>{tx('Goeiedag,')}{' '}<em>{crew.name}</em></h1>
-            {crew.members && <span className="muted">{crew.members}</span>}
+            <CrewPeople crew={crew} edit={!!crewFixed} onSave={(members, size) => send({ t: 'crew', cid: '', crewId: crew.id, members, size })} />
           </div>
         </div>
 
@@ -150,32 +147,50 @@ export function PloegView({ account, customers, send, crewFixed, onLogout }: { a
             <div key={x.d} className={x.d === today ? 'on' : ''}><span>{new Date(x.d).toLocaleDateString(uiLocale(), { weekday: 'short' })}</span><b>{x.min ? fmtHM(x.min) : '–'}</b></div>))}
             <div className="tot"><span>{tx('Totaal')}</span><b>{fmtHM(week.reduce((a, x) => a + x.min, 0))}</b></div></div>
         </div>
+
+        {!crewFixed && <CrewOwnerBar part="code" crewId={crew.id} onCrew={pickCrew} />}
       </main>
+    </div>
+  );
+}
+
+/** Wie zit in de ploeg en hoeveel man. De ploeg past het zelf aan; de vakman doet het bij Instellingen › Ploegen. */
+function CrewPeople({ crew, edit, onSave }: { crew: Crew; edit: boolean; onSave: (members: string, size?: number) => void }) {
+  const [open, setOpen] = useState(false);
+  const [names, setNames] = useState(crew.members);
+  const [size, setSize] = useState(crew.size ? String(crew.size) : '');
+  const n = crewSize(crew);
+  if (open) return (
+    <div className="crew-edit">
+      <input className="input" autoFocus value={names} onChange={(e) => setNames(e.target.value)} placeholder={tx('Namen, bv. Tom, Yannick')} />
+      <label className="row" style={{ gap: 6 }}><input className="input mono" style={{ width: 70 }} type="number" min={1} max={99} inputMode="numeric" value={size} onChange={(e) => setSize(e.target.value)} />{tx('man')}</label>
+      <div className="row" style={{ gap: 6 }}>
+        <button className="btn small primary" onClick={() => { onSave(names.trim(), +size || undefined); setOpen(false); }}>{tx('Bewaren')}</button>
+        <button className="btn small" onClick={() => setOpen(false)}>{tx('Annuleren')}</button>
+      </div>
+    </div>
+  );
+  return (
+    <div className="row" style={{ gap: 8, flexWrap: 'wrap' }}>
+      <span className="muted">{n ? `${n} ${tx('man')}${crew.members ? ` · ${crew.members}` : ''}` : tx('Nog niet ingevuld wie in de ploeg zit.')}</span>
+      {edit && <button className="btn small ghost" onClick={() => { setNames(crew.members); setSize(crew.size ? String(crew.size) : ''); setOpen(true); }}>{tx('Ploeg aanpassen')}</button>}
     </div>
   );
 }
 
 function Speak({ onText }: { onText: (t: string) => string }) {
   const [txt, setTxt] = useState('');
-  const [on, setOn] = useState(false);
   const [msg, setMsg] = useState('');
-  const rec = useRef<Rec | null>(null);
   const send = (t: string) => { if (!t.trim()) return; setMsg(onText(t)); setTxt(''); setTimeout(() => setMsg(''), 3000); };
-  const listen = () => {
-    if (!SR) return;
-    if (on) { rec.current?.stop(); return; }
-    const r = new SR(); r.lang = SPEECH_LOCALE[uiLang()]; r.continuous = false; r.interimResults = false;
-    r.onresult = (e) => send(e.results[0][0].transcript);
-    r.onend = () => setOn(false); r.onerror = () => setOn(false);
-    rec.current = r; setOn(true); r.start();
-  };
   return (
     <div className="card speak">
       <div className="lbl" style={{ margin: 0 }}>{tx('Melden of zeggen')}</div>
       <p className="muted" style={{ margin: 0, fontSize: 13 }}>{tx('Zeg "pauze", "stop pauze" of "uitklokken". Of meld iets: een probleem, vertraging, materiaal dat op is of meerwerk. De baas ziet het meteen.')}</p>
       <div className="row" style={{ gap: 8 }}>
-        {SR && <button className={'btn mic' + (on ? ' on' : '')} onClick={listen} aria-label={tx('Inspreken')}>{on ? tx('Luistert…') : tx('🎤 Inspreken')}</button>}
-        <input className="input" value={txt} onChange={(e) => setTxt(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && send(txt)} placeholder={tx('Bv. twee panlatten zijn rot, klant wil ze vervangen')} />
+        <div className="mic-field" style={{ flex: 1 }}>
+          <input className="input" value={txt} onChange={(e) => setTxt(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && send(txt)} placeholder={tx('Bv. twee panlatten zijn rot, klant wil ze vervangen')} />
+          <MicButton icon label={tx('Inspreken')} onText={send} />
+        </div>
         <button className="btn primary" disabled={!txt.trim()} onClick={() => send(txt)}>{tx('Melden')}</button>
       </div>
       {msg && <div className="toast">{msg}</div>}

@@ -60,7 +60,7 @@ export function PortaalView({ account, c, send: emit, remote, preview }: { accou
         {!remote && <CustomerOwnerBar id={c.id} />}
         <div className="row" style={{ justifyContent: 'space-between', flexWrap: 'wrap', gap: 10 }}>
           <div>
-            <div className="lbl">{T('Uw werf')} · {c.address}, {c.city}</div>
+            <div className="lbl">{c.name} · {c.address}, {c.city}</div>
             <h1>{T('Dag')} <em>{c.name}</em></h1>
           </div>
           <select className="input" style={{ maxWidth: 160 }} disabled={preview} value={lang} onChange={(e) => send({ t: 'lang', cid: c.id, lang: e.target.value as Lang })} aria-label={tx('Taal')}>
