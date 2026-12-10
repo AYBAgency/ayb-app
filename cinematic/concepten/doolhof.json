@@ -1,2 +1,33 @@
-{"omslag": 7.6, "teksten": [[0.3, 2.6, "Every day|the same maze.", "wit"], [2.9, 5.8, "Dead ends.|Lost hours.", "wit"], [7.9, 11.2, "AYB plans|the route.", "goud"]],
- "eind": ["You drive.", "Your agent", "takes it over."]}
+{
+ "omslag": 7.6,
+ "teksten": [
+  [
+   0.3,
+   2.6,
+   "Every day|the same maze.",
+   "wit"
+  ],
+  [
+   2.9,
+   5.8,
+   "Dead ends.|Lost hours.",
+   "wit"
+  ]
+ ],
+ "kop": [
+  "YOUR AI AGENT TAKES OVER",
+  "Your route, planned."
+ ],
+ "taken": [
+  "Trip planned: 14 stops",
+  "Clients: arrival time sent",
+  "Quotes: made and sent",
+  "Keeping you company"
+ ],
+ "eind": [
+  "You drive.",
+  "Your agent",
+  "takes it over."
+ ],
+ "kaart_start": 9.0
+}

@@ -1,2 +1,33 @@
-{"omslag": 9.3, "teksten": [[0.5, 3.4, "Every missed call...", "wit"], [3.9, 7.6, "...is money|down the drain.", "wit"], [10.0, 13.0, "AYB answers|every call.", "goud"], [13.5, 16.8, "Every call answered.|Every euro kept.", "goud"]],
- "eind": ["You work.", "Your agent", "takes it over."]}
+{
+ "omslag": 9.3,
+ "teksten": [
+  [
+   0.5,
+   3.4,
+   "Every missed call...",
+   "wit"
+  ],
+  [
+   3.9,
+   7.6,
+   "...is money|down the drain.",
+   "wit"
+  ]
+ ],
+ "kop": [
+  "YOUR AI AGENT TAKES OVER",
+  "Every call answered."
+ ],
+ "taken": [
+  "Missed call: called back",
+  "Quote: made and sent",
+  "Appointment: booked",
+  "Invoice: reminder sent"
+ ],
+ "eind": [
+  "You work.",
+  "Your agent",
+  "takes it over."
+ ],
+ "kaart_start": 11.0
+}
