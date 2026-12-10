@@ -4,7 +4,7 @@ import { useStore, euro, type Account } from '../store';
 import { tradeById } from '../data/trades';
 import { DeviceStep } from '../components/DeviceStep';
 import { payDays } from '../lib/invoice';
-import { crewsOf } from '../lib/planning';
+import { crewSize, crewsOf } from '../lib/planning';
 import { LANGS, type Lang } from '../lib/i18n';
 import { LangPicker } from '../components/LangPicker';
 import { call, cloudOn, owner } from '../sync/cloud';
@@ -76,6 +76,7 @@ export function Instellingen() {
         <label className="field"><span>{t('Telefoon')}</span><input className="input" type="tel" value={account.phone} onChange={txt('phone')} /></label>
         <label className="field"><span>{t('Link voor reviews')}</span><input className="input" type="url" inputMode="url" value={account.reviewUrl ?? ''} onChange={(e) => set({ reviewUrl: e.target.value.trim() || undefined })} placeholder="https://g.page/r/..." />
           <small className="muted">{t('Bv. uw Google-reviewlink. Na betaling van de eindfactuur krijgt de klant een afrondingsmail met deze link, en ziet hij een knop op zijn pagina.')}</small></label>
+        <label className="row" style={{ gap: 10 }}><input type="checkbox" checked={account.morning !== false} onChange={(e) => set({ morning: e.target.checked })} />{t('Elke werkdag om 7 uur een melding met wat u die dag te wachten staat')}</label>
       </div>
 
       </>}
@@ -144,7 +145,8 @@ export function Instellingen() {
         {crewsOf(account).map((c, i, all) => (
           <div key={c.id} className="row" style={{ gap: 8 }}>
             <input className="input" style={{ maxWidth: 160 }} value={c.name} onChange={(e) => set({ crews: all.map((x, j) => (j === i ? { ...x, name: e.target.value } : x)) })} />
-            <input className="input" placeholder={t('Wie zit in deze ploeg?')} value={c.members} onChange={(e) => set({ crews: all.map((x, j) => (j === i ? { ...x, members: e.target.value } : x)) })} />
+            <input className="input" placeholder={t('Namen, bv. Tom, Yannick')} value={c.members} onChange={(e) => set({ crews: all.map((x, j) => (j === i ? { ...x, members: e.target.value } : x)) })} />
+            <label className="row" style={{ gap: 4, whiteSpace: 'nowrap' }}><input className="input mono" style={{ width: 64 }} type="number" min={1} max={99} inputMode="numeric" value={c.size ?? ''} placeholder={String(crewSize(c) || '')} onChange={(e) => set({ crews: all.map((x, j) => (j === i ? { ...x, size: +e.target.value || undefined } : x)) })} />{t('man')}</label>
             {all.length > 1 && <button className="x" title={t('Verwijderen')} onClick={() => set({ crews: all.filter((_, j) => j !== i) })}>✕</button>}
           </div>))}
         <button className="btn small" style={{ justifySelf: 'start' }} onClick={() => { const all = crewsOf(account); set({ crews: [...all, { id: crypto.randomUUID(), name: t('Ploeg {v}', { v: all.length + 1 }), members: '' }] }); }}>{t('Ploeg toevoegen')}</button>

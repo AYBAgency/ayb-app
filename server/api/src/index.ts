@@ -425,6 +425,10 @@ async function api(req: Request, env: Env, url: URL, ctx: ExecutionContext): Pro
     }
     if (path === '/crew/event' && req.method === 'POST') {
       const ev = await body<Ev>();
+      if (ev.t === 'crew') { // de ploeg past haar eigen samenstelling aan
+        await addEvent(env, me.company, { t: 'crew', cid: '', crewId: me.crew!, members: clip(ev.members, 300), size: Number(ev.size) || undefined }, 'ploeg');
+        return json({ ok: true });
+      }
       if (ev.t !== 'shift' && ev.t !== 'report') return fail('Niet toegelaten.', 403);
       const c = s?.customers.find((x) => x.id === ev.cid);
       if (!c || c.job?.crewId !== me.crew) return fail('Deze werf is niet van uw ploeg.', 403);

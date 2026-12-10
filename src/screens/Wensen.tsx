@@ -122,14 +122,16 @@ export function Wensen() {
       {relevant.length > 0 && (
         <section className="wish note-box">
           <div><div className="eyebrow">{tx('In eigen woorden')}</div><h2>{tx('Andere wensen of afspraken')}</h2></div>
+          <div className="mic-field">
           <textarea className="input" style={{ minHeight: 90 }} value={customer.note ?? ''} disabled={signed}
             onChange={(e) => update(customer.id, { note: e.target.value })}
             placeholder={tx('Bv. klant wil de oude dakgoot behouden, steiger aan de achterkant, werken na de zomervakantie')} />
-          {!signed && <MicButton label={tx('Inspreken')} onText={(t) => {
+          {!signed && <MicButton icon label={tx('Inspreken')} onText={(t) => {
             const cur = useStore.getState().customers.find((c) => c.id === customer.id)?.note?.trim() ?? '';
             const add = t.charAt(0).toUpperCase() + t.slice(1) + (/[.!?]$/.test(t) ? '' : '.');
             update(customer.id, { note: cur ? `${cur} ${add}` : add });
           }} />}
+          </div>
           <span className="muted" style={{ fontSize: 13 }}>{tx('Komt op de offerte onder "Afspraken".')}</span>
         </section>
       )}

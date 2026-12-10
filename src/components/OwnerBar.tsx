@@ -9,7 +9,7 @@ import { t } from '../lib/ui';
  * Balk voor de vakman bovenaan het ploegportaal: ploeg kiezen, pincode meteen wijzigen, ploeg aanpassen.
  * De ploeg zelf (met eigen login) ziet deze balk niet.
  */
-export function CrewOwnerBar({ crewId, onCrew }: { crewId: string; onCrew: (id: string) => void }) {
+export function CrewOwnerBar({ crewId, onCrew, part }: { crewId: string; onCrew: (id: string) => void; part: 'kies' | 'code' }) {
   const account = useStore((s) => s.account)!;
   const crews = crewsOf(account);
   const sess = cloudOn ? owner.get() : null;
@@ -30,12 +30,18 @@ export function CrewOwnerBar({ crewId, onCrew }: { crewId: string; onCrew: (id: 
     finally { setBusy(false); }
   };
   const set = has?.includes(crewId);
-  return (
+  if (part === 'kies') return (
     <section className="owner-bar">
       <div className="owner-row">
         <span className="lbl" style={{ margin: 0 }}>{t('Ploeg')}</span>
         <select className="input" value={crewId} onChange={(e) => onCrew(e.target.value)}>{crews.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}</select>
       </div>
+      <span className="muted" style={{ fontSize: 13 }}>{t('Zo ziet de ploeg haar app. U kunt hier voor hen klokken; onderaan maakt u een nieuwe code.')}</span>
+    </section>
+  );
+  return (
+    <section className="owner-bar">
+      <div className="lbl" style={{ margin: 0 }}>{t('Aanmelden voor de ploeg')}</div>
       {sess ? <>
         <div className="owner-row">
           <span className="muted" style={{ fontSize: 13 }}>{t('Aanmelden met bedrijfscode')} <b className="mono" style={{ color: 'var(--accent)' }}>{sess.code}</b> · {set ? t('pincode ingesteld') : t('nog geen pincode')}</span>
@@ -44,7 +50,6 @@ export function CrewOwnerBar({ crewId, onCrew }: { crewId: string; onCrew: (id: 
         {fresh && <div className="owner-row"><span style={{ fontSize: 14 }}>{t('Nieuwe pincode:')} <b className="mono" style={{ fontSize: 20, letterSpacing: 2, color: 'var(--accent)' }}>{fresh}</b></span><span className="muted" style={{ fontSize: 13 }}>{t('Geef deze code door aan de ploeg. De oude code werkt niet meer.')}</span></div>}
         {msg && <span className="muted" style={{ fontSize: 13 }}>{msg}</span>}
       </> : <div className="owner-row"><span className="muted" style={{ fontSize: 13 }}>{t('Pincodes voor de ploeg maakt u zodra u online aangemeld bent (Account).')}</span></div>}
-      <span className="muted" style={{ fontSize: 13 }}>{t('Alleen bekijken: hier kunt u niets aanpassen, alleen een nieuwe code maken.')}</span>
     </section>
   );
 }

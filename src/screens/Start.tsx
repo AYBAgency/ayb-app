@@ -2,7 +2,7 @@ import { Link } from 'react-router-dom';
 import { useStore, euro, euro0 } from '../store';
 import { tradeById } from '../data/trades';
 import { addressFor } from '../lib/inbox';
-import { overview, quoteState, fmtDate } from '../lib/stats';
+import { money, overview, quoteState, fmtDate } from '../lib/stats';
 import { monday, weekReport } from '../lib/weekReport';
 import { DAY } from '../lib/planning';
 import { fmtHM } from '../lib/werf';
@@ -25,6 +25,7 @@ export function Start() {
   const repMon = monday(wd === 1 ? Date.now() - 3 * DAY : Date.now());
   const repMin = repTime ? weekReport(account, customers, repMon).reduce((a, c) => a + c.min, 0) : 0;
   const closing = needsClosing(customers);
+  const cash = money(customers);
   const noPrices = !(account.suppliers ?? []).some((s) => s.articles.length);
 
   return (
@@ -44,6 +45,17 @@ export function Start() {
         <div className="kpi"><b>{customers.length}</b><span>{t('Klanten')}</span><small>{t('{length} opgemeten', { length: customers.filter((c) => c.survey).length })}</small></div>
         <div className="kpi"><b>{customers.filter((c) => c.survey).length}</b><span>{t('3D-maquettes')}</span><small>{t('bij elke opmeting')}</small></div>
       </div>
+
+      <Link to="/betalingen" className="money" style={{ textDecoration: 'none', color: 'inherit' }}>
+        <div className="lbl" style={{ margin: 0 }}>{t('Uw geld')}</div>
+        <div className="money-grid">
+          <div><span>{t('Binnen deze maand')}</span><b className="ok">{euro0(cash.month)}</b><small>{t('{v} dit jaar', { v: euro0(cash.year) })}</small></div>
+          <div><span>{t('Staat open')}</span><b>{euro0(cash.open)}</b><small>{t('{n} facturen', { n: cash.openN })}{cash.oldest ? ` · ${t('oudste {d} d', { d: cash.oldest.days })}` : ''}</small></div>
+          <div><span>{t('Te laat')}</span><b className={cash.lateN ? 'bad' : ''}>{euro0(cash.late)}</b><small>{cash.lateN ? t('{n} facturen over de vervaldag', { n: cash.lateN }) : t('niets te laat')}</small></div>
+          <div><span>{t('Betaald na')}</span><b>{cash.avgDays == null ? '–' : t('{d} dagen', { d: cash.avgDays })}</b><small>{t('gemiddeld')}</small></div>
+        </div>
+        {cash.oldest && <small className="muted">{t('Langst open: {n}, factuur {nr}, {d} dagen.', { n: cash.oldest.name, nr: cash.oldest.nr, d: cash.oldest.days })} →</small>}
+      </Link>
 
       {repMin > 0 && (
         <Link to="/uren" className="note" style={{ gap: 6, textDecoration: 'none' }}>

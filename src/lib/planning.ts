@@ -2,7 +2,9 @@ import type { Account, Crew, Customer, Job } from '../store';
 import { langOf, LOCALE, translator } from './i18n';
 
 export const DAY = 86400000;
-export const crewsOf = (a: Account): Crew[] => (a.crews?.length ? a.crews : [{ id: 'p1', name: 'Ploeg 1', members: a.name }]);
+/** Aantal man: wat de ploeg invulde, anders het aantal namen. */
+export const crewSize = (c: Crew) => c.size ?? c.members.split(/[,;&]| en /).map((x) => x.trim()).filter(Boolean).length;
+export const crewsOf = (a: Account): Crew[] => (a.crews?.length ? a.crews : [{ id: 'p1', name: 'Ploeg 1', members: '' }]);
 export const leadDays = (a: Account) => a.leadDays ?? 10;
 
 export const midnight = (t: number) => { const d = new Date(t); d.setHours(0, 0, 0, 0); return d.getTime(); };
