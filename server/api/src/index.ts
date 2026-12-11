@@ -7,7 +7,6 @@ import { allows, crewLimit, effective, planById } from '../../../src/lib/plans';
 import { invoiceState } from '../../../src/lib/invoice';
 import { openTasks, setupSteps } from '../../../src/lib/setup';
 import { assist, assistReady, type AssistEnv, type Item, type Msg } from './assistant';
-import { logChanges, readLog } from './changelog';
 import { completionMail, reminderMail } from './afronding';
 import { shiftMsg } from './alerts';
 import { push, pushCompanies, pushReady, register, type PushEnv } from './push';
@@ -710,7 +709,7 @@ async function api(req: Request, env: Env, url: URL, ctx: ExecutionContext): Pro
     await env.STATE.put(`state:${me.company}`, JSON.stringify({ rev: (old?.rev ?? 0) + 1, seen: b.seen ?? 0, account: b.account, customers: b.customers }));
     ctx.waitUntil(afterChange(env, me.company, url.origin));
     ctx.waitUntil(notifyPlanning(env, me.company, old, b));
-    ctx.waitUntil(logChanges(env.STATE, me.company, old, b).catch(() => {}));
+    ctx.waitUntil(env.STATE.delete(`log:${me.company}`).catch(() => {})); // oud activiteitenlog (Beheer toont geen klantactiviteit meer)
     if ((await env.STATE.get('origin')) !== url.origin) ctx.waitUntil(env.STATE.put('origin', url.origin));
     return json({ rev: (old?.rev ?? 0) + 1 });
   }
@@ -858,32 +857,24 @@ async function api(req: Request, env: Env, url: URL, ctx: ExecutionContext): Pro
       return json({ accounts: list });
     }
     if (path === '/admin/account' && req.method === 'GET') {
-      // profiel van één vakman: gegevens, cijfers, startlijst en recente aanpassingen
+      // profiel van één vakman: gegevens, aantallen en startlijst. Geen klantactiviteit, bedragen, prijzen of facturen (privé van de vakman).
       const u = await env.DB.prepare('SELECT u.email, c.id, c.code, c.created FROM users u JOIN companies c ON c.id = u.company WHERE u.email = ?')
         .bind((url.searchParams.get('email') ?? '').trim().toLowerCase()).first<{ email: string; id: string; code: string; created: number }>();
       if (!u) return fail('Dit account bestaat niet.', 404);
       const s = await current(env, u.id);
       const plan = await planOf(env, u.id);
       const { results: pins } = await env.DB.prepare('SELECT id FROM crews WHERE company = ?').bind(u.id).all<{ id: string }>();
-      const { results: evs } = await env.DB.prepare('SELECT body, source, at FROM events WHERE company = ? ORDER BY id DESC LIMIT 25').bind(u.id).all<{ body: string; source: string; at: number }>();
       const seen = await env.DB.prepare('SELECT MAX(created) AS at, COUNT(*) AS n FROM sessions WHERE company = ?').bind(u.id).first<{ at: number | null; n: number }>();
       const a = s?.account, cs = s?.customers ?? [];
-      const names = new Map(cs.map((c) => [c.id, c.name]));
-      const inv = cs.flatMap((c) => c.invoices ?? []);
-      const sum = (l: { incl: number }[]) => Math.round(l.reduce((x, i) => x + i.incl, 0));
       return json({
         email: u.email, code: u.code, created: u.created, plan, seen: seen?.at ?? null, devices: seen?.n ?? 0, rev: s?.rev ?? 0,
         profile: a ? { name: a.name, company: a.company, vat: a.vat, email: a.email, phone: a.phone, address: [a.street, [a.postcode, a.city].filter(Boolean).join(' ')].filter(Boolean).join(', '),
           trade: a.trade, country: a.country, lang: a.lang ?? 'nl', logo: !!a.logo, reviewUrl: a.reviewUrl ?? '', books: a.books?.name ?? '', device: a.deviceId,
-          hourly: a.hourly, marginMaterial: a.marginMaterial, marginLabour: a.marginLabour, deposit: a.deposit, paymentDays: a.paymentDays ?? 14,
           suppliers: (a.suppliers ?? []).length, articles: (a.suppliers ?? []).reduce((x, p) => x + p.articles.length, 0), orderEmail: a.orderEmail ?? '',
           crews: (a.crews ?? []).map((c) => ({ name: c.name, members: c.members, size: c.size ?? null, pin: pins.some((p) => p.id === c.id) })) } : null,
         stats: { customers: cs.length, measured: cs.filter((c) => c.survey).length, quotes: cs.filter((c) => c.quote).length, signed: cs.filter((c) => c.quote?.signedAt).length,
-          jobs: cs.filter((c) => c.job && !c.job.doneAt).length, done: cs.filter((c) => c.job?.doneAt).length,
-          invoiced: sum(inv), paid: sum(inv.filter((i) => i.paidAt)), open: sum(inv.filter((i) => !i.paidAt)), late: inv.filter((i) => !i.paidAt && i.due < Date.now()).length },
+          jobs: cs.filter((c) => c.job && !c.job.doneAt).length, done: cs.filter((c) => c.job?.doneAt).length },
         setup: a ? setupSteps(a, plan, pins.map((p) => p.id)).map((x) => ({ id: x.id, text: x.text, done: x.done })) : [],
-        log: (await readLog(env.STATE, u.id)).slice(0, 30),
-        events: evs.map((r) => { const ev = JSON.parse(r.body) as Ev; return { t: ev.t, who: r.source, at: r.at, name: names.get(ev.cid) ?? '' }; }),
       });
     }
     if (path === '/admin/demo' && req.method === 'GET') {
