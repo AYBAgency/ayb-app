@@ -549,10 +549,10 @@ async function api(req: Request, env: Env, url: URL, ctx: ExecutionContext): Pro
   if (key && req.method === 'POST') {
     const p = providerById(key[1]);
     if (!p?.connectKey) return fail('Dit programma koppelt u niet met een sleutel.', 400);
-    const b = await body<{ url: string; db?: string; login: string; key: string }>();
-    if (!b.url || !b.key) return fail('Vul het adres en de sleutel in.');
+    const b = await body<{ url?: string; db?: string; login: string; key: string }>();
+    if (!b.key || !b.login) return fail('Vul alle gegevens in.');
     await aesKey(env);
-    const c = await p.connectKey(b);
+    const c = await p.connectKey({ ...b, url: b.url ?? '' }, env);
     c.extra = { ...c.extra, ...(await p.setup(c)) };
     await env.DB.prepare('INSERT OR REPLACE INTO books (company, provider, data, since, error) VALUES (?, ?, ?, ?, NULL)').bind(me.company, p.id, await seal(env, c), Date.now()).run();
     return json({ ok: true });

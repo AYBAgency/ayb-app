@@ -14,6 +14,8 @@ export interface BooksEnv {
   TEAMLEADER_ID?: string; TEAMLEADER_SECRET?: string;
   MONEYBIRD_ID?: string; MONEYBIRD_SECRET?: string;
   BILLIT_ID?: string; BILLIT_SECRET?: string; BILLIT_SANDBOX?: string;
+  EXACT_BE_ID?: string; EXACT_BE_SECRET?: string; EXACT_NL_ID?: string; EXACT_NL_SECRET?: string;
+  OCTOPUS_SOFTWARE_HOUSE?: string;
   BOOKS_MOCK?: string;
 }
 type Tokens = { access: string; refresh: string; expires: number };
@@ -24,7 +26,7 @@ export interface Provider {
   countries: ('BE' | 'NL')[];
   /** 'key': de vakman geeft zelf het adres en een sleutel uit zijn programma (geen partnerregistratie nodig). */
   kind?: 'oauth' | 'key';
-  connectKey?(input: KeyInput): Promise<Conn>;
+  connectKey?(input: KeyInput, env: BooksEnv): Promise<Conn>;
   creds(env: BooksEnv): { id: string; secret: string } | null;
   authUrl(env: BooksEnv, state: string, redirect: string): string;
   token(env: BooksEnv, grant: { code: string } | { refresh: string }, redirect: string): Promise<Tokens>;
@@ -190,6 +192,7 @@ const odoo: Provider = {
   authUrl: () => { throw new BooksError('Odoo koppelt u met een sleutel.', 400); },
   token: () => { throw new BooksError('Odoo koppelt u met een sleutel.', 400); },
   async connectKey(i) {
+    if (!i.url.trim()) throw new BooksError('Vul het adres van uw Odoo in.', 400);
     let url = i.url.trim().replace(/\/+$/, '');
     if (!/^https?:\/\//.test(url)) url = `https://${url}`;
     if (!/\./.test(new URL(url).hostname)) url = `https://${new URL(url).hostname}.odoo.com`; // enkel "bedrijf" ingetypt
@@ -282,6 +285,222 @@ const billit: Provider = {
     return r.OrderStatus === 'Paid' || !!r.Paid || !!r.IsPaid;
   },
 };
+/* ---------------- Exact Online (België en Nederland: elk land heeft zijn eigen Exact en eigen app-registratie) ---------------- */
+type ExactList<T> = { d: { results: T[] } | T[] };
+const exactRows = <T>(r: ExactList<T>): T[] => (Array.isArray(r.d) ? r.d : r.d.results);
+function exact(country: 'BE' | 'NL'): Provider {
+  const base = `https://start.exactonline.${country.toLowerCase()}`;
+  const ids = (e: BooksEnv) => (country === 'BE' ? { id: e.EXACT_BE_ID, secret: e.EXACT_BE_SECRET } : { id: e.EXACT_NL_ID, secret: e.EXACT_NL_SECRET });
+  const api = (c: Conn, path: string) => `${base}/api/v1/${c.extra.division}${path}`;
+  return {
+    id: `exact${country.toLowerCase()}`, name: 'Exact Online', countries: [country],
+    creds: (e) => { const x = ids(e); return x.id && x.secret ? { id: x.id, secret: x.secret } : null; },
+    authUrl: (e, state, redirect) => `${base}/api/oauth2/auth?${new URLSearchParams({ client_id: ids(e).id!, redirect_uri: redirect, response_type: 'code', state, force_login: '0' })}`,
+    async token(e, g, redirect) {
+      const x = ids(e);
+      const body = 'code' in g
+        ? { grant_type: 'authorization_code', code: g.code, redirect_uri: redirect, client_id: x.id!, client_secret: x.secret! }
+        : { grant_type: 'refresh_token', refresh_token: g.refresh, client_id: x.id!, client_secret: x.secret! };
+      return toTokens(await req('POST', `${base}/api/oauth2/token`, null, body, true));
+    },
+    async setup(c) {
+      const me = exactRows(await req<ExactList<{ CurrentDivision: number }>>('GET', `${base}/api/v1/current/Me?$select=CurrentDivision`, c.access));
+      const division = String(me[0]?.CurrentDivision ?? '');
+      if (!division) throw new BooksError('Exact Online: geen administratie gevonden.', 400);
+      const x: Conn = { ...c, extra: { division } };
+      const out: Record<string, string> = { division };
+      // verkoopdagboek (type 20)
+      const j = exactRows(await req<ExactList<{ Code: string }>>('GET', api(x, `/financial/Journals?$filter=Type eq 20&$select=Code`), c.access));
+      if (!j[0]) throw new BooksError('Exact Online: geen verkoopdagboek gevonden.', 400);
+      out.journal = j[0].Code;
+      // btw-codes per percentage: eerst "exclusief" (B), niet geblokkeerd
+      const v = exactRows(await req<ExactList<{ Code: string; Percentage: number; Type: string; IsBlocked: boolean }>>('GET', api(x, `/vat/VATCodes?$select=Code,Percentage,Type,IsBlocked`), c.access));
+      for (const t of [...v].filter((t) => !t.IsBlocked && t.Type !== 'I').sort((a, b) => Number(b.Type === 'B') - Number(a.Type === 'B'))) {
+        const k = `tax${Math.round(t.Percentage * 100)}`;
+        if (!out[k]) out[k] = t.Code.trim();
+      }
+      // één artikel "AYB" waarop elke factuurlijn komt (Exact vraagt een artikel per lijn)
+      const it = exactRows(await req<ExactList<{ ID: string }>>('GET', api(x, `/logistics/Items?$filter=Code eq 'AYB'&$select=ID`), c.access));
+      out.item = it[0]?.ID ?? (await req<{ d: { ID: string } }>('POST', api(x, '/logistics/Items'), c.access, { Code: 'AYB', Description: 'Werken (via AYB)', IsSalesItem: true })).d.ID;
+      return out;
+    },
+    async contact(c, a, cu) {
+      const r = await req<{ d: { ID: string } }>('POST', api(c, '/crm/Accounts'), c.access, {
+        Name: cu.name.slice(0, 50), Status: 'C', Email: cu.email || undefined, Phone: cu.phone || undefined,
+        AddressLine1: cu.address, Postcode: cu.postcode, City: cu.city, Country: cu.country, Language: lang(a, cu),
+      });
+      return r.d.ID;
+    },
+    async invoice(c, a, cu, inv, contactId) {
+      const vat = c.extra[`tax${inv.vat}`];
+      if (!vat) throw new BooksError(`Btw-tarief ${inv.vat}% niet gevonden in Exact Online.`, 400);
+      const r = await req<{ d: { InvoiceID: string } }>('POST', api(c, '/salesinvoice/SalesInvoices'), c.access, {
+        Journal: c.extra.journal, OrderedBy: contactId, InvoiceDate: day(inv.at), Description: `${inv.kind === 'voorschot' ? 'Voorschot' : 'Factuur'} ${inv.nr}`.slice(0, 60), YourRef: inv.nr,
+        SalesInvoiceLines: invoiceRows(a, cu, inv).map((x) => ({ Item: c.extra.item, Description: x.description.slice(0, 60), Notes: x.description, Quantity: 1, NetPrice: x.amount, VATCode: vat })),
+      });
+      const id = r.d.InvoiceID;
+      // verwerken (zo krijgt de factuur haar nummer) en meteen mailen als de klant een e-mailadres heeft
+      const p = await req<{ d: { EmailCreationError?: string } }>('POST', api(c, '/salesinvoice/PrintedSalesInvoices'), c.access, {
+        InvoiceID: id, InvoiceDate: day(inv.at), SendEmailToCustomer: !!cu.email, ...(a.email ? { SenderEmailAddress: a.email } : {}),
+      });
+      return { id, sent: !!cu.email && !p.d?.EmailCreationError };
+    },
+    async paid(c, id) {
+      const r = exactRows(await req<ExactList<{ InvoiceNumber: number; Status: number }>>('GET', api(c, `/salesinvoice/SalesInvoices?$filter=InvoiceID eq guid'${id}'&$select=InvoiceNumber,Status`), c.access));
+      if (!r[0] || r[0].Status !== 50 || !r[0].InvoiceNumber) return false;
+      const open = exactRows(await req<ExactList<{ Amount: number }>>('GET', api(c, `/read/financial/ReceivablesList?$filter=InvoiceNumber eq ${r[0].InvoiceNumber}&$select=Amount`), c.access));
+      return open.length === 0;
+    },
+  };
+}
+
+/* ---------------- Robaws (België): de vakman maakt zelf een gratis API-gebruiker met sleutel ---------------- */
+const RB = 'https://app.robaws.com/api/v2';
+const rb = <T>(c: Conn, method: string, path: string, body?: unknown) => reqH<T>(method, `${RB}${path}`, null, body, { authorization: `Basic ${btoa(`${c.extra.login}:${c.access}`)}` });
+const robaws: Provider = {
+  id: 'robaws', name: 'Robaws', countries: ['BE', 'NL'], kind: 'key',
+  creds: () => ({ id: '', secret: '' }),
+  authUrl: () => { throw new BooksError('Robaws koppelt u met een sleutel.', 400); },
+  token: () => { throw new BooksError('Robaws koppelt u met een sleutel.', 400); },
+  async connectKey(i) {
+    const c: Conn = { access: i.key.trim(), refresh: '', expires: 8.64e15, extra: { login: i.login.trim() } };
+    try { await rb(c, 'GET', '/vat-tariffs?size=1'); } catch (e) {
+      if ([401, 403].includes((e as BooksError).status)) throw new BooksError('Robaws aanvaardt deze sleutel niet. Kijk de access key en de secret na, en of de gebruiker API-toegang heeft.', 401);
+      throw e;
+    }
+    return c;
+  },
+  async setup(c) {
+    const r = await rb<{ items: { id: string; percentage: number; category?: string; inclusive?: boolean; archivedAt?: string; deletedAt?: string }[] }>(c, 'GET', '/vat-tariffs?size=100');
+    const out: Record<string, string> = {};
+    for (const t of r.items.filter((t) => !t.inclusive && !t.archivedAt && !t.deletedAt && ['STANDARD_RATE', 'ZERO_RATED', undefined].includes(t.category))) {
+      const k = `tax${Math.round(t.percentage)}`;
+      if (!out[k]) out[k] = t.id;
+    }
+    return out;
+  },
+  async contact(c, _a, cu) {
+    const r = await rb<{ id: string }>(c, 'POST', '/clients', {
+      name: cu.name, email: cu.email || undefined, invoiceEmail: cu.email || undefined, tel: cu.phone || undefined,
+      address: { addressLine1: cu.address, postalCode: cu.postcode, city: cu.city, country: cu.country },
+    });
+    return r.id;
+  },
+  async invoice(c, a, cu, inv, contactId) {
+    const vat = c.extra[`tax${inv.vat}`];
+    if (!vat) throw new BooksError(`Btw-tarief ${inv.vat}% niet gevonden in Robaws.`, 400);
+    const r = await rb<{ id: string }>(c, 'POST', '/sales-invoices', {
+      clientId: contactId, type: 'INVOICE', date: day(inv.at), expireDate: day(inv.due), clientReference: inv.nr, advanceInvoice: inv.kind === 'voorschot',
+      lineItems: invoiceRows(a, cu, inv).map((x) => ({ type: 'LINE', description: x.description, quantity: 1, price: x.amount, vatTariffId: vat })),
+    });
+    await rb(c, 'POST', `/sales-invoices/${r.id}/book`);
+    if (!cu.email) return { id: r.id, sent: false };
+    const m = mailText(a, cu, inv);
+    await rb(c, 'POST', `/sales-invoices/${r.id}/emails`, { recipients: { to: [cu.email] }, subject: m.subject, body: m.body.replace(/\n/g, '<br>'), send: true });
+    return { id: r.id, sent: true };
+  },
+  async paid(c, id) {
+    const r = await rb<{ openTotal?: number; paidTotal?: number; totalInclVat?: number }>(c, 'GET', `/sales-invoices/${id}`);
+    return (r.totalInclVat ?? 0) > 0 && ((r.openTotal ?? 1) <= 0.005 || (r.paidTotal ?? 0) >= (r.totalInclVat ?? 0) - 0.005);
+  },
+};
+
+/* ---------------- Octopus (België): AYB als "software house" + de login van de vakman ---------------- */
+const OC = 'https://service.inaras.be/octopus-rest-api/v1';
+/** Tokens van Octopus gelden 10 minuten: per ronde opnieuw aanmelden en het dossier openen. Lijsten met daglimiet onthouden we per ronde. */
+type OctoYear = { bookyearKey: { id: number }; startDate: string; endDate: string; closed: boolean };
+const octoCache = new WeakMap<Conn, { token: string; at: number; years?: OctoYear[]; journals?: Record<string, number>; open?: Set<string> }>();
+async function octo<T>(c: Conn, method: string, path: string, body?: unknown): Promise<T> {
+  let s = octoCache.get(c);
+  if (!s || Date.now() - s.at > 8 * 60000) {
+    const auth = await reqH<{ token: string }>('POST', `${OC}/authentication`, null, { user: c.extra.login, password: c.access }, { softwareHouseUuid: c.extra.house });
+    const d = await reqH<{ Dossiertoken: string }>('POST', `${OC}/dossiers?dossierId=${c.extra.dossier}`, null, undefined, { Token: auth.token });
+    s = { ...(s ?? {}), token: d.Dossiertoken, at: Date.now() };
+    octoCache.set(c, s);
+  }
+  return reqH<T>(method, `${OC}/dossiers/${c.extra.dossier}${path}`, null, body, { dossierToken: s.token });
+}
+/** Vaste getal-id voor een klant van AYB (Octopus wil een getal als eigen klantnummer). */
+const extId = (id: string) => { let h = 7; for (const ch of id) h = (h * 31 + ch.charCodeAt(0)) >>> 0; return (h % 2000000000) + 1; };
+const octopus: Provider = {
+  id: 'octopus', name: 'Octopus', countries: ['BE'], kind: 'key',
+  creds: (e) => (e.OCTOPUS_SOFTWARE_HOUSE ? { id: e.OCTOPUS_SOFTWARE_HOUSE, secret: '' } : null),
+  authUrl: () => { throw new BooksError('Octopus koppelt u met uw login.', 400); },
+  token: () => { throw new BooksError('Octopus koppelt u met uw login.', 400); },
+  async connectKey(i, env) {
+    if (!env.OCTOPUS_SOFTWARE_HOUSE) throw new BooksError('Octopus kan nog niet gekoppeld worden.', 400);
+    const house = env.OCTOPUS_SOFTWARE_HOUSE;
+    let auth: { token: string };
+    try { auth = await reqH('POST', `${OC}/authentication`, null, { user: i.login.trim(), password: i.key }, { softwareHouseUuid: house }); } catch (e) {
+      if ([400, 401, 403].includes((e as BooksError).status)) throw new BooksError('Octopus aanvaardt deze login niet. Kijk uw e-mail en wachtwoord na.', 401);
+      throw e;
+    }
+    const list = await reqH<{ dossierKey: { id: number }; dossierDescription?: string }[]>('GET', `${OC}/dossiers`, null, undefined, { Token: auth.token });
+    const want = (i.db ?? '').trim();
+    const d = want ? list.find((x) => String(x.dossierKey.id) === want || x.dossierDescription?.toLowerCase() === want.toLowerCase()) : list[0];
+    if (!d) throw new BooksError(want ? `Dossier "${want}" niet gevonden in Octopus.` : 'Geen dossier gevonden in Octopus.', 400);
+    return { access: i.key, refresh: '', expires: 8.64e15, extra: { login: i.login.trim(), house, dossier: String(d.dossierKey.id) } };
+  },
+  async setup(c) {
+    // btw-codes mogen maar 2 keer per dag opgevraagd worden: één keer bij het koppelen
+    const v = await octo<{ code: string; basePercentage: number; defaultSellBookingAccountNr?: number }[]>(c, 'GET', '/vatcodes');
+    const out: Record<string, string> = {};
+    for (const t of [...v].sort((a, b) => Number(!!b.defaultSellBookingAccountNr) - Number(!!a.defaultSellBookingAccountNr))) {
+      const k = `tax${Math.round(t.basePercentage)}`;
+      if (!out[k]) { out[k] = t.code; if (t.defaultSellBookingAccountNr) out[`acc${Math.round(t.basePercentage)}`] = String(t.defaultSellBookingAccountNr); }
+    }
+    return out;
+  },
+  async contact(c, _a, cu) {
+    const ext = extId(cu.id);
+    const s = split(cu.name);
+    await octo(c, 'PUT', '/relations', {
+      relationIdentificationServiceData: { externalRelationId: ext }, name: s.last || cu.name, firstName: s.first, client: true, currencyCode: 'EUR',
+      streetAndNr: cu.address, postalCode: cu.postcode, city: cu.city, country: cu.country, email: cu.email || undefined, telephone: cu.phone || undefined,
+    });
+    return String(ext);
+  },
+  async invoice(c, a, cu, inv, contactId) {
+    const vat = c.extra[`tax${inv.vat}`];
+    if (!vat) throw new BooksError(`Btw-tarief ${inv.vat}% niet gevonden in Octopus.`, 400);
+    const date = day(inv.at);
+    if (!octoCache.get(c)?.years) { const ys = await octo<OctoYear[]>(c, 'GET', '/bookyears'); octoCache.get(c)!.years = ys; }
+    const y = octoCache.get(c)!.years!.find((x) => !x.closed && x.startDate.slice(0, 10) <= date && date <= x.endDate.slice(0, 10));
+    if (!y) throw new BooksError(`Octopus: geen open boekjaar voor ${date}.`, 400);
+    const s = octoCache.get(c)!;
+    if (!s.journals) {
+      const js = await octo<{ journalKey: string; closed: boolean; lastBookedDocumentNr?: number }[]>(c, 'GET', `/bookyears/${y.bookyearKey.id}/journals`);
+      const sell = js.filter((j) => !j.closed && /^V/i.test(j.journalKey));
+      if (!sell[0]) throw new BooksError('Octopus: geen open verkoopdagboek gevonden.', 400);
+      s.journals = { [sell[0].journalKey]: sell[0].lastBookedDocumentNr ?? 0 };
+    }
+    const journal = Object.keys(s.journals)[0];
+    const nr = ++s.journals[journal];
+    const start = new Date(y.startDate), d = new Date(inv.at);
+    const period = (d.getFullYear() - start.getFullYear()) * 12 + d.getMonth() - start.getMonth() + 1;
+    await octo(c, 'POST', '/invoices', {
+      bookyearKey: { id: y.bookyearKey.id }, journalKey: journal, documentSequenceNr: nr, bookyearPeriodeNr: period,
+      documentDate: date, expiryDate: day(inv.due), currencyCode: 'EUR', exchangeRate: 1,
+      relationIdentificationServiceData: { externalRelationId: Number(contactId) }, reference: inv.nr, comment: `${inv.kind === 'voorschot' ? 'Voorschot' : 'Factuur'} ${inv.nr}`,
+      invoiceLines: invoiceRows(a, cu, inv).map((x) => ({ description: x.description, count: 1, unitPrice: x.amount, vatCodeKey: vat, ...(c.extra[`acc${inv.vat}`] ? { bookingAccountNr: Number(c.extra[`acc${inv.vat}`]) } : {}) })),
+    });
+    const id = `${y.bookyearKey.id}|${journal}|${nr}`;
+    if (!cu.email || !a.email) return { id, sent: false };
+    const r = await octo<{ success?: boolean; sendInvoiceStatusList?: { sendMethod?: string }[] }>(c, 'POST', '/invoices/send', {
+      bookyearKey: { id: y.bookyearKey.id }, journal, documentSequenceNr: nr, toDocumentSequenceNr: nr, fromMailAddress: a.email,
+    });
+    return { id, sent: !!r.success && r.sendInvoiceStatusList?.[0]?.sendMethod !== 'NOT_SENT' };
+  },
+  async paid(c, id) {
+    // de lijst met openstaande facturen mag 48 keer per dag: één keer per ronde
+    if (!octoCache.get(c)?.open) {
+      const list = await octo<{ bookyearKey: { id: number }; journalKey: string; documentSequenceNr: number }[]>(c, 'GET', '/bank/invoices');
+      octoCache.get(c)!.open = new Set(list.map((x) => `${x.bookyearKey.id}|${x.journalKey}|${x.documentSequenceNr}`));
+    }
+    return !octoCache.get(c)!.open!.has(id);
+  },
+};
+
 // Billit: welke server (proef of echt) hoort bij deze koppeling
 const billitSetup = billit.setup;
 export function withEnv(p: Provider, env: BooksEnv): Provider {
@@ -289,5 +508,5 @@ export function withEnv(p: Provider, env: BooksEnv): Provider {
 }
 
 // volgorde in de app: wat de vakmannen het meest gebruiken eerst (Boss, 2026-12-03: Odoo en Billit)
-export const PROVIDERS: Provider[] = [odoo, billit, teamleader, moneybird];
+export const PROVIDERS: Provider[] = [odoo, billit, teamleader, exact('BE'), exact('NL'), robaws, octopus, moneybird];
 export const providerById = (id: string) => PROVIDERS.find((p) => p.id === id);
