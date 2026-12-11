@@ -68,6 +68,7 @@ export function Beheer() {
       <div><div className="eyebrow">Oprichter</div><h1>Beheer</h1></div>
       <p className="muted" style={{ margin: 0 }}>Demo-aanvragen van de website en alle vakmannen en bedrijven die AYB gebruiken. Vergat iemand het wachtwoord, maak dan een tijdelijk wachtwoord en geef het door (bv. telefonisch). Wachtwoorden zelf kan niemand zien, ook u niet.</p>
       {err && <div className="err">{err}</div>}
+      {!err && <SectorPicker />}
       {!rows && !err && <p className="muted">Even geduld…</p>}
       {made && (
         <div className="card" style={{ display: 'grid', gap: 8, borderColor: 'var(--accent)' }}>
@@ -77,7 +78,6 @@ export function Beheer() {
           <button className="btn small" style={{ justifySelf: 'start' }} onClick={() => setMade(null)}>Sluiten</button>
         </div>
       )}
-      {rows && <SectorPicker />}
       {rows && <>
         <div className="row" style={{ justifyContent: 'space-between', flexWrap: 'wrap', gap: 10, marginTop: 6 }}>
           <div className="lbl" style={{ margin: 0 }}>Demo-aanvragen {open.length ? `(${open.length} nieuw)` : ''}</div>
@@ -190,19 +190,12 @@ function Kpis({ rows }: { rows: Row[] }) {
 interface Detail {
   email: string; code: string; created: number; plan: string | null; seen: number | null; devices: number;
   profile: null | { name: string; company: string; vat: string; email: string; phone: string; address: string; trade: string; country: string; lang: string; logo: boolean; reviewUrl: string; books: string; device: string;
-    hourly: number; marginMaterial: number; marginLabour: number; deposit: number; paymentDays: number; suppliers: number; articles: number; orderEmail: string; crews: { name: string; members: string; size: number | null; pin: boolean }[] };
-  stats: { customers: number; measured: number; quotes: number; signed: number; jobs: number; done: number; invoiced: number; paid: number; open: number; late: number };
+    suppliers: number; articles: number; orderEmail: string; crews: { name: string; members: string; size: number | null; pin: boolean }[] };
+  stats: { customers: number; measured: number; quotes: number; signed: number; jobs: number; done: number };
   setup: { id: string; text: string; done: boolean }[];
-  log: { at: number; what: string }[];
-  events: { t: string; who: string; at: number; name: string }[];
 }
-const EV: Record<string, string> = { 'sign-quote': 'Klant tekende de offerte', 'sign-extra': 'Klant tekende meerwerk', 'decline-extra': 'Klant weigerde meerwerk', change: 'Klant vroeg een wijziging',
-  notify: 'Klant koos meldingen', lang: 'Klant koos een taal', shift: 'Ploeg klokte in of uit', report: 'Ploeg stuurde een melding', reminder: 'Herinnering verstuurd', sent: 'Factuur verstuurd',
-  paid: 'Factuur betaald', crew: 'Ploeg paste haar samenstelling aan', closed: 'Afrondingsrapport gemaild' };
-const when = (ms: number) => new Date(ms).toLocaleString('nl-BE', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
-const eur = (n: number) => `€${n.toLocaleString('nl-BE')}`;
 
-/** Profiel van één vakman, alleen lezen: gegevens, cijfers, startlijst en wat er recent veranderde. */
+/** Profiel van één vakman, alleen lezen: gegevens, aantallen en startlijst. Nooit klantactiviteit, bedragen of facturen. */
 function Profiel({ email, token }: { email: string; token: string }) {
   const [d, setD] = useState<Detail | null>(null);
   const [err, setErr] = useState('');
@@ -211,31 +204,24 @@ function Profiel({ email, token }: { email: string; token: string }) {
   if (!d) return <p className="muted" style={{ margin: 0 }}>Even geduld…</p>;
   const p = d.profile, st = d.stats;
   const line = (l: string, v: React.ReactNode) => <div className="prof-row"><span className="muted">{l}</span><span>{v || '—'}</span></div>;
-  const feed = [...d.log.map((x) => ({ at: x.at, what: x.what, who: 'vakman' })), ...d.events.map((x) => ({ at: x.at, what: `${EV[x.t] ?? x.t}${x.name ? `: ${x.name}` : ''}`, who: x.who }))]
-    .sort((a, b) => b.at - a.at).slice(0, 25);
   return (
     <div className="prof">
       <div className="lbl" style={{ margin: 0 }}>Gegevens</div>
       {p ? <div className="prof-grid">
         {line('Bedrijf', p.company)}{line('Naam', p.name)}{line('Btw', p.vat)}{line('E-mail', p.email)}{line('Telefoon', p.phone)}{line('Adres', p.address)}
         {line('Vak', tradeById(p.trade as TradeId)?.name ?? p.trade)}{line('Taal klanten', p.lang.toUpperCase())}{line('Logo', p.logo ? 'ja' : 'nee')}{line('Reviewlink', p.reviewUrl)}
-        {line('Facturatieprogramma', p.books)}{line('Meettoestel', p.device)}{line('Uurloon', eur(p.hourly))}{line('Marges', `${p.marginMaterial}% materiaal · ${p.marginLabour}% arbeid`)}
-        {line('Voorschot', `${p.deposit}%`)}{line('Betaaltermijn', `${p.paymentDays} dagen`)}{line('Prijslijsten', `${p.suppliers} (${p.articles} artikels)`)}{line('Bestelmail', p.orderEmail)}
+        {line('Facturatieprogramma', p.books)}{line('Meettoestel', p.device)}{line('Prijslijsten', `${p.suppliers} (${p.articles} artikels)`)}{line('Bestelmail', p.orderEmail)}
         {line('Ploegen', p.crews.map((c) => `${c.name}${c.size ? ` (${c.size} man)` : ''}${c.pin ? ' · pincode' : ''}`).join(', '))}
         {line('Toestellen aangemeld', d.devices)}
       </div> : <p className="muted" style={{ margin: 0 }}>Nog geen gegevens bewaard (nooit online gegaan).</p>}
-      <div className="lbl" style={{ margin: '8px 0 0' }}>Cijfers</div>
+      <div className="lbl" style={{ margin: '8px 0 0' }}>Gebruik</div>
       <div className="prof-grid">
         {line('Klanten', `${st.customers} (${st.measured} opgemeten)`)}{line('Offertes', `${st.quotes} (${st.signed} getekend)`)}{line('Werven', `${st.jobs} bezig · ${st.done} klaar`)}
-        {line('Gefactureerd', eur(st.invoiced))}{line('Betaald', eur(st.paid))}{line('Staat open', `${eur(st.open)}${st.late ? ` · ${st.late} te laat` : ''}`)}
       </div>
       {!!d.setup.length && <>
         <div className="lbl" style={{ margin: '8px 0 0' }}>Startlijst ({d.setup.filter((x) => x.done).length}/{d.setup.length})</div>
         <ul className="prof-setup">{d.setup.map((x) => <li key={x.id} className={x.done ? 'done' : ''}>{x.done ? '✓' : '○'} {x.text}</li>)}</ul>
       </>}
-      <div className="lbl" style={{ margin: '8px 0 0' }}>Aanpassingen</div>
-      {feed.length ? <ul className="prof-feed">{feed.map((x, i) => <li key={i}><span className="muted">{when(x.at)}</span><span>{x.what}</span><span className="muted">{x.who}</span></li>)}</ul>
-        : <p className="muted" style={{ margin: 0 }}>Nog geen aanpassingen.</p>}
     </div>
   );
 }

@@ -1,7 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { setupSteps } from './setup';
-import { changes } from '../../server/api/src/changelog';
-import { demoAccount, demoCustomers } from './demo';
+import { demoAccount } from './demo';
 import type { Account } from '../store';
 
 const bare = { ...demoAccount(), vat: '', logo: undefined, pricesSetAt: undefined, deviceId: 'sim-laser', suppliers: [], orderEmail: '', books: undefined, reviewUrl: '', crews: [] } as Account;
@@ -25,14 +24,3 @@ describe('startlijst', () => {
   });
 });
 
-describe('aanpassingen voor Beheer', () => {
-  it('beschrijft wat veranderde', () => {
-    const cs = demoCustomers();
-    const old = { account: bare, customers: cs.slice(1) };
-    const cur = { account: { ...bare, vat: 'BE1', logo: 'data:x' }, customers: cs };
-    const l = changes(old, cur);
-    expect(l[0]).toBe('Instellingen gewijzigd: btw-nummer, logo');
-    expect(l).toContain(`Nieuwe klant: ${cs[0].name}`);
-    expect(changes(cur, cur)).toEqual([]);
-  });
-});
