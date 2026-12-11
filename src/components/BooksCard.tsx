@@ -2,6 +2,10 @@ import { useEffect, useState } from 'react';
 import { useStore } from '../store';
 import { call, cloudOn, owner, ApiError } from '../sync/cloud';
 import { t, uiLocale } from '../lib/ui';
+import { odooUrl, robawsKeys, singleKey } from '../lib/pasteKeys';
+
+const ROBAWS_HELP = 'https://support.robaws.com/en/article/giving-a-user-access-to-the-api-1uwkuga/';
+const readClip = async () => { try { return await navigator.clipboard.readText(); } catch { return ''; } };
 
 interface Provider { id: string; name: string; countries: string[]; kind: 'oauth' | 'key'; ready: boolean }
 interface Books { providers: Provider[]; connected?: { id: string; name: string; since: number; error?: string; sent: number; paid: number } }
@@ -19,6 +23,8 @@ export function BooksCard() {
   const [form, setForm] = useState<Provider | null>(null);
   const [kf, setKf] = useState({ url: '', login: a.email, key: '', db: '' });
   const [busy, setBusy] = useState(false);
+  const [paste, setPaste] = useState('');
+  const [apart, setApart] = useState(false);
   const s = owner.get();
 
   const load = async () => {
@@ -43,18 +49,38 @@ export function BooksCard() {
 
   const start = async (p: Provider) => {
     setErr('');
-    if (p.kind === 'key') { setForm(p); setKf({ url: '', db: '', key: '', login: p.id === 'robaws' ? '' : a.email }); return; }
+    if (p.kind === 'key') { setForm(p); setKf({ url: '', db: '', key: '', login: p.id === 'robaws' ? '' : a.email }); setPaste(''); setApart(false); return; }
     try {
       const { url } = await call<{ url: string }>(`/books/${p.id}/start`, { method: 'POST', token: s!.token });
       window.open(url, '_blank');
       setWait(p.name);
     } catch (e) { setErr((e as ApiError).message); }
   };
-  const sendKey = async () => {
+  const sendKey = async (body = kf) => {
     setErr(''); setBusy(true);
-    try { await call(`/books/${form!.id}/key`, { body: kf, token: s!.token }); setForm(null); setKf({ ...kf, key: '' }); await load(); }
+    const send = form!.id === 'odoo' ? { ...body, url: odooUrl(body.url), key: singleKey(body.key) } : body;
+    try { await call(`/books/${form!.id}/key`, { body: send, token: s!.token }); setForm(null); setKf({ ...kf, key: '' }); await load(); }
     catch (e) { setErr((e as ApiError).message); }
     setBusy(false);
+  };
+  // Robaws: alles wat de vakman plakt, wordt herkend; lukt het, dan koppelen we meteen
+  const onRobawsPaste = (text: string) => {
+    setPaste(text);
+    const k = robawsKeys(text);
+    if (!k) return;
+    const body = { ...kf, login: k.key, key: k.secret };
+    setKf(body);
+    if (!busy) sendKey(body);
+  };
+  const mailSteps = () => {
+    const body = [
+      t('Kan jij dit even doen in Robaws? Dan koppel ik AYB aan onze facturatie.'), '',
+      `1. ${t('Gebruikers > Nieuwe gebruiker "AYB", rol met klanten en verkoopfacturen, vink "API-only" aan (gratis).')}`,
+      `2. ${t('Zet bij die gebruiker de API-toegang aan en klik op "Nieuwe access key".')}`,
+      `3. ${t('Stuur mij de access key en de secret (ze worden maar één keer getoond).')}`, '',
+      `${t('Uitleg van Robaws')}: ${ROBAWS_HELP}`,
+    ].join('\n');
+    window.open(`mailto:?subject=${encodeURIComponent(t('Robaws koppelen aan AYB'))}&body=${encodeURIComponent(body)}`, '_blank');
   };
   const stop = async () => { await call('/books', { method: 'DELETE', token: s!.token }).catch(() => {}); update({ books: undefined }); load(); };
   const sync = async () => { await call('/books/sync', { method: 'POST', token: s!.token }).catch((e) => setErr((e as ApiError).message)); load(); };
@@ -80,14 +106,24 @@ export function BooksCard() {
             <b>{t('{name} koppelen', { name: form.name })}</b>
             {form.id === 'robaws' ? <>
               <ol className="muted" style={{ margin: 0, paddingLeft: 18, fontSize: 14, lineHeight: 1.6 }}>
-                <li>{t('Maak in Robaws een nieuwe gebruiker "AYB" met een rol die klanten en verkoopfacturen mag beheren, en vink')}{' '}<i>{t('API-only')}</i>{' '}{t('aan (zo een gebruiker is gratis).')}</li>
-                <li>{t('Open het profiel van die gebruiker, zet de API-toegang aan en klik op')}{' '}<i>{t('Nieuwe access key')}</i>.</li>
-                <li>{t('Kopieer de access key en de secret (die ziet u maar één keer) en plak ze hieronder.')}</li>
+                <li>{t('Open Robaws en ga naar')}{' '}<i>{t('Gebruikers')}</i>{'. '}{t('Maak een gebruiker "AYB" en vink')}{' '}<i>{t('API-only')}</i>{' '}{t('aan (gratis).')}</li>
+                <li>{t('Zet bij die gebruiker de API-toegang aan en klik op')}{' '}<i>{t('Nieuwe access key')}</i>.</li>
+                <li>{t('Kopieer alles wat Robaws dan toont en tik hieronder op Plakken. AYB haalt er zelf de juiste stukken uit en koppelt meteen.')}</li>
               </ol>
-              <div className="grid2">
-                <label className="field"><span>{t('Access key')}</span><input className="input mono" value={kf.login} onChange={(e) => setKf({ ...kf, login: e.target.value })} autoComplete="off" /></label>
-                <label className="field"><span>{t('Secret')}</span><input className="input mono" value={kf.key} onChange={(e) => setKf({ ...kf, key: e.target.value })} autoComplete="off" /></label>
+              <div className="row" style={{ gap: 8, flexWrap: 'wrap' }}>
+                <button className="btn small" onClick={() => window.open('https://app.robaws.com', '_blank')}>{t('Robaws openen')}</button>
+                <button className="btn small" onClick={() => window.open(ROBAWS_HELP, '_blank')}>{t('Uitleg met afbeeldingen')}</button>
+                <button className="btn small" onClick={mailSteps}>{t('Stuur naar wie Robaws beheert')}</button>
               </div>
+              {apart ? <div className="grid2">
+                <label className="field"><span>{t('Access key')}</span><input className="input mono" value={kf.login} onChange={(e) => setKf({ ...kf, login: e.target.value.trim() })} autoComplete="off" /></label>
+                <label className="field"><span>{t('Secret')}</span><input className="input mono" value={kf.key} onChange={(e) => setKf({ ...kf, key: e.target.value.trim() })} autoComplete="off" /></label>
+              </div> : <>
+                <button className="btn primary" disabled={busy} onClick={async () => { const c = await readClip(); if (c) onRobawsPaste(c); }}>{t('Plakken')}</button>
+                <label className="field"><span>{t('Of plak het hier zelf')}</span><textarea className="input mono" rows={3} value={paste} onChange={(e) => onRobawsPaste(e.target.value)} autoComplete="off" /></label>
+                {paste && !robawsKeys(paste) && <p className="muted" style={{ margin: 0, fontSize: 13 }}>{t('Nog niet compleet: plak zowel de access key als de secret.')}</p>}
+              </>}
+              <button className="linkbtn" style={{ justifySelf: 'start' }} onClick={() => setApart(!apart)}>{apart ? t('Liever alles in één keer plakken') : t('Liever apart invullen')}</button>
             </> : form.id === 'octopus' ? <>
               <p className="muted" style={{ margin: 0, fontSize: 14 }}>{t('Meld u aan met uw Octopus-login. Tip: maak in Octopus een aparte gebruiker voor AYB, dan kan u die later gewoon uitschakelen. Uw wachtwoord wordt versleuteld bewaard.')}</p>
               <div className="grid2">
@@ -102,14 +138,15 @@ export function BooksCard() {
               <li>{t('Kopieer de sleutel en plak ze hieronder.')}</li>
             </ol>
             <div className="grid2">
-              <label className="field"><span>{t('Adres van uw Odoo')}</span><input className="input" placeholder={t('uwbedrijf.odoo.com')} value={kf.url} onChange={(e) => setKf({ ...kf, url: e.target.value })} /></label>
+              <label className="field"><span>{t('Adres van uw Odoo')}</span><input className="input" placeholder={t('uwbedrijf.odoo.com')} value={kf.url} onChange={(e) => setKf({ ...kf, url: e.target.value })} onBlur={() => kf.url && setKf({ ...kf, url: odooUrl(kf.url) })} /></label>
               <label className="field"><span>{t('Uw e-mail in Odoo')}</span><input className="input" type="email" value={kf.login} onChange={(e) => setKf({ ...kf, login: e.target.value })} /></label>
-              <label className="field"><span>{t('API-sleutel')}</span><input className="input mono" value={kf.key} onChange={(e) => setKf({ ...kf, key: e.target.value })} autoComplete="off" /></label>
+              <label className="field"><span>{t('API-sleutel')}</span><div className="row" style={{ gap: 6 }}><input className="input mono" style={{ flex: 1, minWidth: 0 }} value={kf.key} onChange={(e) => setKf({ ...kf, key: singleKey(e.target.value) })} autoComplete="off" /><button className="btn small" onClick={async () => { const c = await readClip(); if (c) setKf({ ...kf, key: singleKey(c) }); }}>{t('Plakken')}</button></div></label>
               <label className="field"><span>{t('Database (alleen als u die kent)')}</span><input className="input" value={kf.db} onChange={(e) => setKf({ ...kf, db: e.target.value })} /></label>
             </div>
+            {kf.url && <button className="btn small" style={{ justifySelf: 'start' }} onClick={() => window.open(`${odooUrl(kf.url)}/web`, '_blank')}>{t('Mijn Odoo openen')}</button>}
             <p className="muted" style={{ margin: 0, fontSize: 13 }}>{t('Odoo laat koppelen alleen toe met het abonnement "Custom", niet met "Standard" of de gratis versie.')}</p>
             </>}
-            <div className="row" style={{ gap: 8 }}><button className="btn primary" disabled={(form.id === 'odoo' && !kf.url) || !kf.key || !kf.login || busy} onClick={sendKey}>{busy ? t('Even geduld…') : t('Koppelen')}</button><button className="btn" onClick={() => setForm(null)}>{t('Terug')}</button></div>
+            <div className="row" style={{ gap: 8 }}><button className="btn primary" disabled={(form.id === 'odoo' && !kf.url) || !kf.key || !kf.login || busy} onClick={() => sendKey()}>{busy ? t('Even geduld…') : t('Koppelen')}</button><button className="btn" onClick={() => setForm(null)}>{t('Terug')}</button></div>
           </div>
           : <div className="grid2">{list.map((p) => (
             <button key={p.id} className="choice" disabled={!p.ready || !!wait} onClick={() => start(p)}>
