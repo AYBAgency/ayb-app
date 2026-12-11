@@ -38,6 +38,7 @@ export function Instellingen() {
   const show = (k: string) => !sec || sec === k;
   const [devices, setDevices] = useState(!!sec && sec === 'toestellen');
   const flash = () => { setSaved(true); setTimeout(() => setSaved(false), 1400); };
+  const plan = usePlan(), maxCrews = Math.max(1, crewLimit(plan)); // aantal ploegen volgens het pakket (proefperiode: onbeperkt)
   const set = (p: Partial<Account>) => { update({ ...p, pricesSetAt: account.pricesSetAt ?? Date.now() }); flash(); };
   useEffect(() => { if (!account.pricesSetAt) update({ pricesSetAt: Date.now() }); }, []); // eslint-disable-line react-hooks/exhaustive-deps
   const num = (k: 'hourly' | 'marginMaterial' | 'marginLabour' | 'deposit' | 'travel' | 'paymentDays') =>
@@ -143,13 +144,16 @@ export function Instellingen() {
       <div className="lbl">{t('Ploegen')}</div>
       <div style={{ display: 'grid', gap: 8 }}>
         {crewsOf(account).map((c, i, all) => (
-          <div key={c.id} className="row" style={{ gap: 8 }}>
-            <input className="input" style={{ maxWidth: 160 }} value={c.name} onChange={(e) => set({ crews: all.map((x, j) => (j === i ? { ...x, name: e.target.value } : x)) })} />
-            <input className="input" placeholder={t('Namen, bv. Tom, Yannick')} value={c.members} onChange={(e) => set({ crews: all.map((x, j) => (j === i ? { ...x, members: e.target.value } : x)) })} />
-            <label className="row" style={{ gap: 4, whiteSpace: 'nowrap' }}><input className="input mono" style={{ width: 64 }} type="number" min={1} max={99} inputMode="numeric" value={c.size ?? ''} placeholder={String(crewSize(c) || '')} onChange={(e) => set({ crews: all.map((x, j) => (j === i ? { ...x, size: +e.target.value || undefined } : x)) })} />{t('man')}</label>
-            {all.length > 1 && <button className="x" title={t('Verwijderen')} onClick={() => set({ crews: all.filter((_, j) => j !== i) })}>✕</button>}
+          <div key={c.id} className="crew-row">
+            <input className="input" value={c.name} onChange={(e) => set({ crews: all.map((x, j) => (j === i ? { ...x, name: e.target.value } : x)) })} aria-label={t('Naam van de ploeg')} />
+            <label className="row" style={{ gap: 6, whiteSpace: 'nowrap' }}><input className="input mono" style={{ width: 64 }} type="number" min={1} max={99} inputMode="numeric" value={c.size ?? ''} placeholder={String(crewSize(c) || '')} onChange={(e) => set({ crews: all.map((x, j) => (j === i ? { ...x, size: +e.target.value || undefined } : x)) })} />{t('man')}</label>
+            {all.length > 1 ? <button className="x" title={t('Verwijderen')} onClick={() => set({ crews: all.filter((_, j) => j !== i) })}>✕</button> : <span />}
+            <input className="input crew-names" placeholder={t('Namen, bv. Tom, Yannick')} value={c.members} onChange={(e) => set({ crews: all.map((x, j) => (j === i ? { ...x, members: e.target.value } : x)) })} />
+            {i >= maxCrews && <span className="note-warn crew-names" style={{ fontSize: 13 }}>{t('Deze ploeg valt buiten uw pakket: ze kan geen ploeglogin krijgen.')}</span>}
           </div>))}
-        <button className="btn small" style={{ justifySelf: 'start' }} onClick={() => { const all = crewsOf(account); set({ crews: [...all, { id: crypto.randomUUID(), name: t('Ploeg {v}', { v: all.length + 1 }), members: '' }] }); }}>{t('Ploeg toevoegen')}</button>
+        {crewsOf(account).length < maxCrews
+          ? <button className="btn small" style={{ justifySelf: 'start' }} onClick={() => { const all = crewsOf(account); set({ crews: [...all, { id: crypto.randomUUID(), name: t('Ploeg {v}', { v: all.length + 1 }), members: '' }] }); }}>{t('Ploeg toevoegen')}</button>
+          : <p className="muted" style={{ margin: 0, fontSize: 13 }}>{maxCrews === 1 ? t('Uw pakket {p} heeft 1 ploeg. Meer ploegen kan met een groter pakket op de website.', { p: planById(plan)?.name ?? '' }) : t('Uw pakket {p} heeft tot {n} ploegen. Meer ploegen kan met een groter pakket op de website.', { p: planById(plan)?.name ?? '', n: maxCrews })}</p>}
       </div>
 
       {show('ploegen') && cloudOn && owner.get() && <CrewPins />}

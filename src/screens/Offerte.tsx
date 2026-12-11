@@ -139,6 +139,7 @@ export function Offerte() {
       </article>
       <div className="quote-actions no-print">
         {!signed && <button className="btn primary big" disabled={!lines.length} onClick={() => setSigning(true)}>{tx('Laten tekenen')}</button>}
+        {!signed && <p className="muted" style={{ margin: 0, fontSize: 13 }}>{tx('Bij het tekenen gaat de klant akkoord met een voorschot van {p}% ({b}). Dat percentage stelt u zelf in bij', { p: account.deposit, b: euro(t.deposit) })}{' '}<Link to="/instellingen?sectie=facturatie">{tx('Account › Facturatie')}</Link>.</p>}
         <div className="quote-actions-row">
           <ClientLink account={account} c={customer} />
           <button className="btn small" onClick={() => window.print()}>{tx('Afdrukken / PDF')}</button>
