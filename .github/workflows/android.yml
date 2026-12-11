@@ -39,6 +39,8 @@ jobs:
           MONEYBIRD_ID: ${{ secrets.MONEYBIRD_ID }}
           MONEYBIRD_SECRET: ${{ secrets.MONEYBIRD_SECRET }}
           RESEND_API_KEY: ${{ secrets.RESEND_API_KEY }}
+          APNS_KEY_P8: ${{ secrets.APNS_KEY_P8 }}
+          APNS_KEY_ID: ${{ vars.APNS_KEY_ID || secrets.APNS_KEY_ID }}
           MAIL_FROM: ${{ vars.MAIL_FROM }}
         run: bash server/api/deploy.sh
       # Met VITE_API_URL (na de vorige stap) krijgt de app ploeglogin, klantlink en de koppeling met het facturatieprogramma

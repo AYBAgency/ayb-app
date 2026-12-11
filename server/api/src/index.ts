@@ -4,6 +4,7 @@ import { applyEvent, crewCustomer, publicAccount, publicCustomer, type Ev } from
 import { demoAccount, demoCustomers } from '../../../src/lib/demo';
 import { crewLimit, planById } from '../../../src/lib/plans';
 import { completionMail } from './afronding';
+import { push, pushReady, register, type PushEnv } from './push';
 import { BooksError, mock, PROVIDERS, providerById, withEnv, type BooksEnv, type Conn } from './books';
 
 /**
@@ -15,7 +16,7 @@ import { BooksError, mock, PROVIDERS, providerById, withEnv, type BooksEnv, type
  * AYB verstuurt zelf geen mails of sms, behalve de bevestigingscode bij een nieuw account
  * (van noreply@getayb.io via Resend, alleen als RESEND_API_KEY is ingesteld).
  */
-export interface Env extends BooksEnv {
+export interface Env extends BooksEnv, PushEnv {
   DB: D1Database;
   STATE: KVNamespace;
   ASSETS?: Fetcher;
@@ -139,6 +140,33 @@ async function current(env: Env, company: string): Promise<Snapshot | null> {
 }
 async function addEvent(env: Env, company: string, ev: Ev, source: string) {
   await env.DB.prepare('INSERT INTO events (company, body, source, at) VALUES (?, ?, ?, ?)').bind(company, JSON.stringify(ev), source, Date.now()).run();
+  if (pushReady(env)) { try { await notify(env, company, ev); } catch { /* melding is bijzaak */ } }
+}
+
+/** Pushmelding naar de vakman voor wat de klant, de ploeg of het facturatieprogramma deed. */
+async function notify(env: Env, company: string, ev: Ev) {
+  const s = await snapshot(env, company);
+  const name = s?.customers.find((c) => c.id === ev.cid)?.name ?? 'Een klant';
+  const msg = ev.t === 'sign-quote' ? { title: 'Offerte getekend', body: `${name} heeft de offerte getekend.` }
+    : ev.t === 'sign-extra' ? { title: 'Meerwerk goedgekeurd', body: `${name} keurde meerwerk goed.` }
+    : ev.t === 'decline-extra' ? { title: 'Meerwerk geweigerd', body: `${name} wil het meerwerk liever niet.` }
+    : ev.t === 'change' ? { title: 'Aanpassing gevraagd', body: `${name} vraagt een aanpassing${ev.change.note ? `: ${ev.change.note}` : '.'}` }
+    : ev.t === 'report' ? { title: `Melding van de ploeg · ${name}`, body: ev.report.text }
+    : ev.t === 'paid' ? { title: 'Factuur betaald', body: `${name} betaalde factuur ${ev.nr}.` }
+    : null;
+  if (msg) await push(env, company, { role: 'owner' }, msg);
+}
+
+/** Na een nieuwe versie van de vakman: elke ploeg met een nieuwe of verschoven werf krijgt een melding. */
+async function notifyPlanning(env: Env, company: string, old: Snapshot | null, now: { customers: Customer[] }) {
+  if (!pushReady(env) || !old) return;
+  const fmt = (t: number) => new Date(t).toLocaleDateString('nl-BE', { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'Europe/Brussels' });
+  for (const c of now.customers) {
+    const j = c.job, o = old.customers.find((x) => x.id === c.id)?.job;
+    if (!j || j.doneAt || (o && o.crewId === j.crewId && o.start === j.start && o.days === j.days)) continue;
+    const moved = o && o.crewId === j.crewId;
+    await push(env, company, { role: 'crew', crew: j.crewId }, { title: moved ? 'Planning gewijzigd' : 'Nieuwe werf ingepland', body: `${c.address}, ${c.city}: start ${fmt(j.start)}, ${j.days} werkdag${j.days === 1 ? '' : 'en'}.` });
+  }
 }
 
 /* ---------------- facturatieprogramma ---------------- */
@@ -415,6 +443,14 @@ async function api(req: Request, env: Env, url: URL, ctx: ExecutionContext): Pro
   const me = await who(env, req);
   if (!me) return fail('Meld u eerst aan.', 401);
 
+  // --- pushmeldingen: dit toestel aanmelden (vakman of ploeg)
+  if (path === '/push/register' && req.method === 'POST') {
+    const b = await body<{ token?: string }>();
+    if (!b.token || !/^[0-9a-f]{32,200}$/i.test(b.token)) return fail('Ongeldig toestel.');
+    await register(env, me.company, { token: b.token, role: me.role, crew: me.crew, at: Date.now() });
+    return json({ ok: true, ready: pushReady(env) });
+  }
+
   // --- ploeg
   if (me.role === 'crew') {
     const s = await current(env, me.company);
@@ -452,6 +488,7 @@ async function api(req: Request, env: Env, url: URL, ctx: ExecutionContext): Pro
     if (old && b.rev < old.rev) return fail('Er is een nieuwere versie op de server. Haal die eerst op.', 409);
     await env.STATE.put(`state:${me.company}`, JSON.stringify({ rev: (old?.rev ?? 0) + 1, seen: b.seen ?? 0, account: b.account, customers: b.customers }));
     ctx.waitUntil(afterChange(env, me.company, url.origin));
+    ctx.waitUntil(notifyPlanning(env, me.company, old, b));
     if ((await env.STATE.get('origin')) !== url.origin) ctx.waitUntil(env.STATE.put('origin', url.origin));
     return json({ rev: (old?.rev ?? 0) + 1 });
   }
