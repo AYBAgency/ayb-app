@@ -34,6 +34,7 @@ import { Ploeg } from './screens/Ploeg';
 import { Portaal } from './screens/Portaal';
 import { Boekhouding } from './screens/Boekhouding';
 import { Profiel } from './screens/Profiel';
+import { Instellen } from './screens/Instellen';
 
 export default function App() {
   const account = useStore((s) => s.account);
@@ -77,6 +78,7 @@ export default function App() {
           <Route path="maquette/:id" element={<Maquette />} />
           <Route path="leveranciers" element={<Leveranciers />} />
           <Route path="instellingen" element={<Instellingen />} />
+          <Route path="instellen" element={<Instellen />} />
           <Route path="account" element={<Account />} />
           <Route path="abonnement" element={<Abonnement />} />
           <Route path="beheer" element={<Beheer />} />
