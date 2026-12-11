@@ -978,3 +978,32 @@ fieldset.pv:disabled button, fieldset.pv:disabled input, fieldset.pv:disabled te
 .trade-grid .choice h3 { font-size: 19px; margin: 2px 0 0; }
 .trade-grid .choice .muted { font-size: 13px; line-height: 1.35; }
 .trade-grid .choice .tag { font-size: 9px; }
+
+/* Instellen: account in stappen, met % en vinkjes */
+.ring { flex: none; }
+.ring-bg { fill: none; stroke: var(--line2); stroke-width: 6; }
+.ring-fg { fill: none; stroke: var(--accent); stroke-width: 6; stroke-linecap: round; transition: stroke-dashoffset .4s ease; }
+.ring text { fill: var(--ink); font: 600 15px var(--mono); }
+.setup-card { display: grid; gap: 12px; }
+.setup-top { display: flex; gap: 14px; align-items: center; min-width: 0; }
+.setup-top > div { display: grid; gap: 3px; min-width: 0; }
+.setup-card > .btn { justify-self: stretch; text-align: center; }
+.instellen { display: grid; gap: 14px; max-width: 640px; overflow-x: hidden; }
+.inst-head { display: flex; gap: 16px; align-items: center; }
+.inst-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.inst-list > li { border: 1px solid var(--line); border-radius: 12px; background: var(--accent-soft); overflow: hidden; }
+.inst-list > li.done { background: transparent; }
+.inst-list > li.open { border-color: var(--accent); }
+.inst-row { display: flex; align-items: center; gap: 12px; width: 100%; padding: 14px; background: none; border: 0; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.inst-row b { flex: 1; min-width: 0; font-weight: 600; }
+.inst-row em { font-style: normal; color: var(--accent); font-size: 20px; line-height: 1; }
+.inst-list > li.done .inst-row b { opacity: .7; }
+.inst-mark { flex: none; width: 24px; height: 24px; border-radius: 50%; border: 2px solid var(--line2); display: grid; place-items: center; font-style: normal; font-size: 14px; font-weight: 700; }
+.inst-list > li.done .inst-mark { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
+.inst-body { padding: 0 14px 14px; }
+.inst-step { display: grid; gap: 12px; min-width: 0; }
+.inst-step .input { width: 100%; min-width: 0; }
+.inst-dots { display: flex; align-items: center; gap: 6px; font-size: 12px; }
+.inst-dots i { width: 22px; height: 4px; border-radius: 2px; background: var(--line2); }
+.inst-dots i.on { background: var(--accent); }
+.inst-dots span { margin-left: 6px; }
