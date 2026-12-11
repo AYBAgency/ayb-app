@@ -1,7 +1,6 @@
 import { Link } from 'react-router-dom';
 import { useStore, euro, euro0 } from '../store';
 import { tradeById } from '../data/trades';
-import { addressFor } from '../lib/inbox';
 import { money, overview, quoteState, fmtDate } from '../lib/stats';
 import { monday, weekReport } from '../lib/weekReport';
 import { DAY } from '../lib/planning';
@@ -11,6 +10,8 @@ import { needsClosing } from '../lib/invoice';
 import { todos } from '../lib/todo';
 import { cloudOn, owner } from '../sync/cloud';
 import { useState } from 'react';
+import { SetupCard } from '../components/SetupCard';
+import { Assistant } from '../components/Assistant';
 
 export function Start() {
   const account = useStore((s) => s.account)!;
@@ -31,7 +32,6 @@ export function Start() {
   const cash = money(customers);
   const todo = todos(account, customers, cloudOn && !!owner.get());
   const [all, setAll] = useState(false);
-  const noPrices = !(account.suppliers ?? []).some((s) => s.articles.length);
 
   return (
     <section className="panel">
@@ -50,6 +50,9 @@ export function Start() {
         <div className="kpi"><b>{customers.length}</b><span>{t('Klanten')}</span><small>{t('{length} opgemeten', { length: customers.filter((c) => c.survey).length })}</small></div>
         <div className="kpi"><b>{customers.filter((c) => c.survey).length}</b><span>{t('3D-maquettes')}</span><small>{t('bij elke opmeting')}</small></div>
       </div>
+
+      <SetupCard />
+      <Assistant todo={todo.open} />
 
       {(todo.open.length > 0 || todo.done.length > 0) && <section className="todo-card">
         <div className="lbl" style={{ margin: 0 }}>{t('Nog te doen')} {todo.open.length > 0 && <em className="cnt">{todo.open.length}</em>}</div>
@@ -86,22 +89,6 @@ export function Start() {
           <Link className="btn small primary" style={{ justifySelf: 'start' }} to={`/afronding/${c.id}`}>{t('Afrondingsrapport bekijken en mailen')}</Link>
         </div>
       ))}
-
-      {!account.pricesSetAt && (
-        <div className="note" style={{ gap: 8 }}>
-          <b>{t('Uw arbeidsprijzen en percentages staan op gangbare waarden voor {v}.', { v: tradeById(account.trade)?.name.toLowerCase() })}</b>
-          <span className="muted">{t('Uurloon {v}, {marginMaterial}% op materiaal, {deposit}% voorschot. Kloppen die niet, pas ze dan één keer aan bij Instellingen.', { v: euro0(account.hourly), marginMaterial: account.marginMaterial, deposit: account.deposit })}</span>
-          <Link to="/instellingen" className="btn small" style={{ justifySelf: 'start' }}>{t('Prijzen nakijken')}</Link>
-        </div>
-      )}
-
-      {noPrices && (
-        <div className="note" style={{ gap: 8 }}>
-          <b>{t('Eén keer instellen: laat uw offertes rekenen met de prijzen van uw leverancier.')}</b>
-          <span className="muted">{t('Laad de prijslijst op (Excel, CSV of PDF), of stuur die mail door naar')}{' '}{account.inboxCode ? <b className="mono">{addressFor(account.inboxCode)}</b> : t('uw AYB-adres')}.</span>
-          <Link to="/leveranciers" className="btn small" style={{ justifySelf: 'start' }}>{t('Prijslijst opladen')}</Link>
-        </div>
-      )}
 
       <div className="two">
         <div>

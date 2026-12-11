@@ -2,7 +2,10 @@
 import type { Account, Customer } from '../../../src/store';
 import { applyEvent, crewCustomer, publicAccount, publicCustomer, type Ev } from '../../../src/sync/events';
 import { demoAccount, demoCustomers } from '../../../src/lib/demo';
-import { crewLimit, planById } from '../../../src/lib/plans';
+import { crewLimit, effective, planById } from '../../../src/lib/plans';
+import { setupSteps } from '../../../src/lib/setup';
+import { assist, assistReady, type AssistEnv, type Item, type Msg } from './assistant';
+import { logChanges, readLog } from './changelog';
 import { completionMail } from './afronding';
 import { push, pushReady, register, type PushEnv } from './push';
 import { BooksError, mock, PROVIDERS, providerById, withEnv, type BooksEnv, type Conn } from './books';
@@ -16,7 +19,7 @@ import { BooksError, mock, PROVIDERS, providerById, withEnv, type BooksEnv, type
  * AYB verstuurt zelf geen mails of sms, behalve de bevestigingscode bij een nieuw account
  * (van noreply@getayb.io via Resend, alleen als RESEND_API_KEY is ingesteld).
  */
-export interface Env extends BooksEnv, PushEnv {
+export interface Env extends BooksEnv, PushEnv, AssistEnv {
   DB: D1Database;
   STATE: KVNamespace;
   ASSETS?: Fetcher;
@@ -489,6 +492,7 @@ async function api(req: Request, env: Env, url: URL, ctx: ExecutionContext): Pro
     await env.STATE.put(`state:${me.company}`, JSON.stringify({ rev: (old?.rev ?? 0) + 1, seen: b.seen ?? 0, account: b.account, customers: b.customers }));
     ctx.waitUntil(afterChange(env, me.company, url.origin));
     ctx.waitUntil(notifyPlanning(env, me.company, old, b));
+    ctx.waitUntil(logChanges(env.STATE, me.company, old, b).catch(() => {}));
     if ((await env.STATE.get('origin')) !== url.origin) ctx.waitUntil(env.STATE.put('origin', url.origin));
     return json({ rev: (old?.rev ?? 0) + 1 });
   }
@@ -583,6 +587,24 @@ async function api(req: Request, env: Env, url: URL, ctx: ExecutionContext): Pro
     return json({ ok: true });
   }
 
+  // --- AYB-assistent (alleen pakket Bedrijf; tijdens de proefperiode staat alles open)
+  if (path === '/assistant' && req.method === 'POST') {
+    if (effective(await planOf(env, me.company)) !== 'bedrijf') return fail('De assistent zit in het pakket Bedrijf.', 403);
+    if (!assistReady(env)) return fail('De assistent staat nog niet aan.', 503);
+    const day = new Date().toISOString().slice(0, 10), key = `ai:${me.company}:${day}`;
+    const used = Number((await env.STATE.get(key)) ?? 0);
+    if (used >= 60) return fail('Genoeg gevraagd voor vandaag. Morgen kan het weer.', 429);
+    await env.STATE.put(key, String(used + 1), { expirationTtl: 2 * 86400 });
+    const b = await body<{ messages: Msg[]; todo?: Item[]; setup?: Item[]; lang?: string }>();
+    const items = (l?: Item[]) => (Array.isArray(l) ? l : []).slice(0, 40).map((x) => ({ text: clip(x.text, 160), sub: clip(x.sub, 200), to: clip(x.to, 200) }));
+    const msgs = (Array.isArray(b.messages) ? b.messages : []).slice(-12).map((m) => ({ role: m.role === 'assistant' ? 'assistant' as const : 'user' as const, text: clip(m.text, 3000) })).filter((m) => m.text);
+    if (!msgs.length || msgs[msgs.length - 1].role !== 'user') return fail('Geen vraag.');
+    const s = await current(env, me.company);
+    if (!s) return fail('Bewaar eerst uw gegevens (even online gaan).', 409);
+    try { return json(await assist(env, s.account, s.customers, msgs, items(b.todo), items(b.setup), clip(b.lang, 5) || 'nl')); }
+    catch { return fail('De assistent is even niet bereikbaar. Probeer het straks opnieuw.', 502); }
+  }
+
   // --- abonnement van de vakman (betalen gebeurt op de website; facturen komen later van daar)
   if (path === '/abonnement' && req.method === 'GET') {
     const c = await env.DB.prepare('SELECT created FROM companies WHERE id = ?').bind(me.company).first<{ created: number }>();
@@ -602,13 +624,45 @@ async function api(req: Request, env: Env, url: URL, ctx: ExecutionContext): Pro
           EXISTS (SELECT 1 FROM demo_requests d WHERE d.company = c.id) AS demo,
           (SELECT p.plan FROM plans p WHERE p.company = c.id) AS plan
         FROM users u JOIN companies c ON c.id = u.company ORDER BY c.created DESC`).all<{ email: string; name: string; id: string; code: string; created: number; seen: number | null; crews: number; demo: number; plan: string | null }>();
+      const { results: pins } = await env.DB.prepare('SELECT company, id FROM crews').all<{ company: string; id: string }>();
       const list = await Promise.all(results.map(async (r) => {
         const s = await snapshot(env, r.id);
         const a = s?.account;
+        const steps = a ? setupSteps(a, r.plan, pins.filter((p) => p.company === r.id).map((p) => p.id)) : [];
         return { email: r.email, name: a?.name || r.name || '', company: a?.company ?? '', phone: a?.phone ?? '', trade: a?.trade ?? '', country: a?.country ?? '',
-          code: r.code, created: r.created, seen: r.seen ?? undefined, crews: r.crews, demo: !!r.demo, plan: r.plan ?? null, customers: s?.customers.length ?? 0 };
+          code: r.code, created: r.created, seen: r.seen ?? undefined, crews: r.crews, demo: !!r.demo, plan: r.plan ?? null, customers: s?.customers.length ?? 0,
+          setup: { done: steps.filter((x) => x.done).length, total: steps.length } };
       }));
       return json({ accounts: list });
+    }
+    if (path === '/admin/account' && req.method === 'GET') {
+      // profiel van één vakman: gegevens, cijfers, startlijst en recente aanpassingen
+      const u = await env.DB.prepare('SELECT u.email, c.id, c.code, c.created FROM users u JOIN companies c ON c.id = u.company WHERE u.email = ?')
+        .bind((url.searchParams.get('email') ?? '').trim().toLowerCase()).first<{ email: string; id: string; code: string; created: number }>();
+      if (!u) return fail('Dit account bestaat niet.', 404);
+      const s = await current(env, u.id);
+      const plan = await planOf(env, u.id);
+      const { results: pins } = await env.DB.prepare('SELECT id FROM crews WHERE company = ?').bind(u.id).all<{ id: string }>();
+      const { results: evs } = await env.DB.prepare('SELECT body, source, at FROM events WHERE company = ? ORDER BY id DESC LIMIT 25').bind(u.id).all<{ body: string; source: string; at: number }>();
+      const seen = await env.DB.prepare('SELECT MAX(created) AS at, COUNT(*) AS n FROM sessions WHERE company = ?').bind(u.id).first<{ at: number | null; n: number }>();
+      const a = s?.account, cs = s?.customers ?? [];
+      const names = new Map(cs.map((c) => [c.id, c.name]));
+      const inv = cs.flatMap((c) => c.invoices ?? []);
+      const sum = (l: { incl: number }[]) => Math.round(l.reduce((x, i) => x + i.incl, 0));
+      return json({
+        email: u.email, code: u.code, created: u.created, plan, seen: seen?.at ?? null, devices: seen?.n ?? 0, rev: s?.rev ?? 0,
+        profile: a ? { name: a.name, company: a.company, vat: a.vat, email: a.email, phone: a.phone, address: [a.street, [a.postcode, a.city].filter(Boolean).join(' ')].filter(Boolean).join(', '),
+          trade: a.trade, country: a.country, lang: a.lang ?? 'nl', logo: !!a.logo, reviewUrl: a.reviewUrl ?? '', books: a.books?.name ?? '', device: a.deviceId,
+          hourly: a.hourly, marginMaterial: a.marginMaterial, marginLabour: a.marginLabour, deposit: a.deposit, paymentDays: a.paymentDays ?? 14,
+          suppliers: (a.suppliers ?? []).length, articles: (a.suppliers ?? []).reduce((x, p) => x + p.articles.length, 0), orderEmail: a.orderEmail ?? '',
+          crews: (a.crews ?? []).map((c) => ({ name: c.name, members: c.members, size: c.size ?? null, pin: pins.some((p) => p.id === c.id) })) } : null,
+        stats: { customers: cs.length, measured: cs.filter((c) => c.survey).length, quotes: cs.filter((c) => c.quote).length, signed: cs.filter((c) => c.quote?.signedAt).length,
+          jobs: cs.filter((c) => c.job && !c.job.doneAt).length, done: cs.filter((c) => c.job?.doneAt).length,
+          invoiced: sum(inv), paid: sum(inv.filter((i) => i.paidAt)), open: sum(inv.filter((i) => !i.paidAt)), late: inv.filter((i) => !i.paidAt && i.due < Date.now()).length },
+        setup: a ? setupSteps(a, plan, pins.map((p) => p.id)).map((x) => ({ id: x.id, text: x.text, done: x.done })) : [],
+        log: (await readLog(env.STATE, u.id)).slice(0, 30),
+        events: evs.map((r) => { const ev = JSON.parse(r.body) as Ev; return { t: ev.t, who: r.source, at: r.at, name: names.get(ev.cid) ?? '' }; }),
+      });
     }
     if (path === '/admin/demo' && req.method === 'GET') {
       const { results } = await env.DB.prepare('SELECT id, naam, email, telefoon, bedrijf, vak, land, bericht, ref, bron, status, created, decided FROM demo_requests ORDER BY id DESC LIMIT 300').all();

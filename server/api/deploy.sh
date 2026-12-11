@@ -4,6 +4,7 @@
 # Optioneel, per facturatieprogramma: TEAMLEADER_ID/_SECRET, BILLIT_ID/_SECRET, MONEYBIRD_ID/_SECRET, EXACT_BE_ID/_SECRET, EXACT_NL_ID/_SECRET, OCTOPUS_SOFTWARE_HOUSE.
 # Optioneel: RESEND_API_KEY (+ MAIL_FROM) om de bevestigingscode bij een nieuw account te mailen.
 # Optioneel: APNS_KEY_P8 + APNS_KEY_ID (Apple-pushsleutel) voor pushmeldingen naar de iPhones.
+# Optioneel: ANTHROPIC_API_KEY voor de AYB-assistent (pakket Bedrijf).
 # Schrijft het serveradres naar $GITHUB_ENV (VITE_API_URL), zodat de app ermee gebouwd wordt.
 set -euo pipefail
 cd "$(dirname "$0")"
@@ -33,7 +34,7 @@ fi
 [ -n "$URL" ] || { echo "Geen serveradres gevonden"; exit 1; }
 
 # 4. Sleutels van de facturatieprogramma's (alleen wat er is; de rest staat in de app als "binnenkort")
-for k in TEAMLEADER_ID TEAMLEADER_SECRET BILLIT_ID BILLIT_SECRET BILLIT_SANDBOX MONEYBIRD_ID MONEYBIRD_SECRET EXACT_BE_ID EXACT_BE_SECRET EXACT_NL_ID EXACT_NL_SECRET OCTOPUS_SOFTWARE_HOUSE RESEND_API_KEY MAIL_FROM APNS_KEY_P8 APNS_KEY_ID; do
+for k in TEAMLEADER_ID TEAMLEADER_SECRET BILLIT_ID BILLIT_SECRET BILLIT_SANDBOX MONEYBIRD_ID MONEYBIRD_SECRET EXACT_BE_ID EXACT_BE_SECRET EXACT_NL_ID EXACT_NL_SECRET OCTOPUS_SOFTWARE_HOUSE RESEND_API_KEY MAIL_FROM APNS_KEY_P8 APNS_KEY_ID ANTHROPIC_API_KEY; do
   if [ -n "${!k:-}" ]; then printf '%s' "${!k}" | $W secret put "$k" >/dev/null; fi
 done
 # eigen sleutel om de toegang tot die programma's versleuteld te bewaren: één keer aanmaken, nooit vervangen
