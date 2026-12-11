@@ -1,6 +1,6 @@
 import { HashRouter, Route, Routes, Navigate } from 'react-router-dom';
 import { useEffect, useState } from 'react';
-import { crewSess } from './sync/cloud';
+import { cloudOn, crewSess, owner } from './sync/cloud';
 import { CrewApp, PublicPortal } from './screens/Remote';
 import { Gate } from './components/Gate';
 import { CloudSync } from './components/CloudSync';
@@ -43,7 +43,8 @@ export default function App() {
   const link = hash.match(/^#\/k\/([\w-]+)/);
   if (link) return <PublicPortal token={link[1]} />; // klant via zijn link
   if (crew) return <CrewApp onLogout={() => setCrew(false)} />; // ploeg met eigen login
-  if (!account) return <Welkom onCrew={() => setCrew(true)} />;
+  // de echte app werkt alleen aangemeld: oude gegevens zonder online account (bv. de vroegere demo) tonen het aanmeldscherm
+  if (!account || (cloudOn && !import.meta.env.VITE_DEMO && !owner.get())) return <Welkom onCrew={() => setCrew(true)} />;
   return (
     <HashRouter>
       <div className="safe-top" aria-hidden />

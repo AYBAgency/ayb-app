@@ -30,6 +30,10 @@ async function jwt(env: PushEnv) {
 export const pushReady = (env: PushEnv) => !!(env.APNS_KEY_P8 && env.APNS_KEY_ID);
 const key = (company: string) => `push:${company}`;
 
+export async function pushCompanies(env: PushEnv) {
+  const l = await env.STATE.list({ prefix: 'push:' });
+  return l.keys.map((k) => k.name.slice(5));
+}
 export async function devices(env: PushEnv, company: string) {
   return (await env.STATE.get<Device[]>(key(company), 'json')) ?? [];
 }
@@ -39,7 +43,7 @@ export async function register(env: PushEnv, company: string, d: Device) {
 }
 
 /** Stuurt een melding naar de toestellen die passen (vakman, of één ploeg). Kapotte tokens vallen eruit. */
-export async function push(env: PushEnv, company: string, to: { role: 'owner' } | { role: 'crew'; crew: string }, msg: { title: string; body: string }) {
+export async function push(env: PushEnv, company: string, to: { role: 'owner' } | { role: 'crew'; crew: string }, msg: { title: string; body: string; to?: string }) {
   if (!pushReady(env)) return;
   const all = await devices(env, company);
   const targets = all.filter((d) => d.role === to.role && (to.role === 'owner' || d.crew === (to as { crew: string }).crew));
@@ -51,7 +55,7 @@ export async function push(env: PushEnv, company: string, to: { role: 'owner' } 
       const r = await fetch(`https://api.push.apple.com/3/device/${d.token}`, {
         method: 'POST',
         headers: { authorization: `bearer ${auth}`, 'apns-topic': TOPIC, 'apns-push-type': 'alert', 'apns-priority': '10', 'content-type': 'application/json' },
-        body: JSON.stringify({ aps: { alert: { title: msg.title.slice(0, 120), body: msg.body.slice(0, 400) }, sound: 'default' } }),
+        body: JSON.stringify({ aps: { alert: { title: msg.title.slice(0, 120), body: msg.body.slice(0, 400) }, sound: 'default' }, ...(msg.to ? { to: msg.to } : {}) }),
       });
       if (r.status === 410 || r.status === 400) dead.push(d.token);
     } catch { /* volgende keer */ }

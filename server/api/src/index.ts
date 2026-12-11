@@ -3,11 +3,11 @@ import type { Account, Customer } from '../../../src/store';
 import { applyEvent, crewCustomer, publicAccount, publicCustomer, type Ev } from '../../../src/sync/events';
 import { demoAccount, demoCustomers } from '../../../src/lib/demo';
 import { crewLimit, effective, planById } from '../../../src/lib/plans';
-import { setupSteps } from '../../../src/lib/setup';
+import { openTasks, setupSteps } from '../../../src/lib/setup';
 import { assist, assistReady, type AssistEnv, type Item, type Msg } from './assistant';
 import { logChanges, readLog } from './changelog';
 import { completionMail } from './afronding';
-import { push, pushReady, register, type PushEnv } from './push';
+import { push, pushCompanies, pushReady, register, type PushEnv } from './push';
 import { BooksError, mock, PROVIDERS, providerById, withEnv, type BooksEnv, type Conn } from './books';
 
 /**
@@ -293,6 +293,27 @@ async function afterChange(env: Env, company: string, origin = '', checkPaid = f
 async function cron(env: Env) {
   const { results } = await env.DB.prepare('SELECT company FROM books').all<{ company: string }>();
   for (const { company } of results) await afterChange(env, company, '', true);
+  await morningPush(env);
+}
+
+/** Werkdagen, eerste ronde van de dag (6 uur UTC = 7 of 8 uur in België): "u heeft X taken open". In Bedrijf met de assistent. */
+async function morningPush(env: Env, now = new Date()) {
+  if (!pushReady(env) || now.getUTCHours() !== 6 || now.getUTCDay() === 0 || now.getUTCDay() === 6) return;
+  for (const company of await pushCompanies(env)) {
+    try {
+      const s = await current(env, company);
+      if (!s || s.account.morning === false) continue;
+      const plan = await planOf(env, company);
+      const n = openTasks(s.account, s.customers, plan, now.getTime());
+      if (!n) continue;
+      const ai = effective(plan) === 'bedrijf';
+      await push(env, company, { role: 'owner' }, {
+        title: n === 1 ? 'U heeft 1 taak open' : `U heeft ${n} taken open`,
+        body: ai ? 'Tik hier en laat de AYB-assistent alles in orde zetten.' : 'Bekijk ze op het startscherm van AYB.',
+        to: ai ? '/?assistent=1' : '/',
+      });
+    } catch { /* volgende keer */ }
+  }
 }
 
 const page = (title: string, text: string) => new Response(`<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>AYB</title>

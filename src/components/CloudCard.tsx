@@ -60,7 +60,7 @@ export function CloudCard() {
         <div><div className="lbl" style={{ margin: 0 }}>{t('Online account')}</div><b>{s.email}</b><div className="muted" style={{ fontSize: 13 }}>{s.savedAt ? t('Laatst bewaard om {v}', { v: new Date(s.savedAt).toLocaleTimeString(uiLocale(), { hour: '2-digit', minute: '2-digit' }) }) : t('Wordt bewaard…')}</div></div>
         <div className="code-box"><span>{t('Bedrijfscode voor uw ploeg')}</span><b className="mono">{s.code}</b></div>
       </div>
-      <button className="btn small" style={{ justifySelf: 'start' }} onClick={async () => { await call('/logout', { method: 'POST', token: s.token }).catch(() => {}); owner.set(null); setS(null); }}>{t('Afmelden op dit toestel')}</button>
+      <button className="btn small" style={{ justifySelf: 'start' }} onClick={async () => { await call('/logout', { method: 'POST', token: s.token }).catch(() => {}); owner.set(null); setS(null); useStore.getState().reset(); }}>{t('Afmelden op dit toestel')}</button>
     </div>
   );
 }

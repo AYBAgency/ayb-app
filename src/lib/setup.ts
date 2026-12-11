@@ -1,4 +1,4 @@
-import type { Account } from '../store';
+import type { Account, Customer } from '../store';
 import { allows, type Feature } from './plans';
 
 /**
@@ -31,4 +31,16 @@ export function setupSteps(a: Account, plan: string | null | undefined, crewPins
   if (crewPins) out.push({ id: 'pincodes', need: 'ploeg', text: 'Pincode per ploeg instellen', sub: 'Zo meldt uw ploeg zich aan in de app', to: '/instellingen?sectie=ploegen',
     done: crews.length > 0 && crews.every((c) => crewPins.includes(c.id)) });
   return out.filter((s) => !s.need || has(s.need)).map(({ need: _n, ...s }) => ({ ...s, done: s.done || (!!s.optional && skip.has(s.id)) })); // eslint-disable-line @typescript-eslint/no-unused-vars
+}
+
+/** Aantal openstaande taken voor de ochtendmelding (ook op de server): startlijst, op te volgen offertes, te plannen werven, te late facturen. */
+export function openTasks(a: Account, customers: Customer[], plan: string | null | undefined, now = Date.now()) {
+  const DAY = 86400000;
+  let n = setupSteps(a, plan).filter((s) => !s.done).length;
+  for (const c of customers) {
+    if (c.quote && !c.quote.signedAt && now - c.quote.createdAt > 7 * DAY) n++;
+    if (c.quote?.signedAt && !c.job && now - c.quote.signedAt < 45 * DAY) n++;
+    n += (c.invoices ?? []).filter((i) => !i.paidAt && i.due < now).length;
+  }
+  return n;
 }
