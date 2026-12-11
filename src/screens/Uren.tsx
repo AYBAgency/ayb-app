@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { DateField } from '../components/DateField';
 import { Link } from 'react-router-dom';
 import { useStore, euro0, type Customer } from '../store';
 import { costHour, fmtHM, hoursProfit, newId, shiftMinutes } from '../lib/werf';
@@ -77,7 +78,7 @@ function Shifts({ c }: { c: Customer }) {
           })}</tbody></table>}
       <div className="row" style={{ gap: 8, flexWrap: 'wrap' }}>
         <span className="muted" style={{ fontSize: 13 }}>{tx('Uren vergeten?')}</span>
-        <input className="input sm" type="date" value={day} onChange={(e) => setDay(e.target.value)} />
+        <DateField small value={day} onChange={setDay} />
         {crews.length > 1 && <select className="input sm" value={crewId} onChange={(e) => setCrew(e.target.value)}>{crews.map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}</select>}
         <input className="input sm mono" style={{ width: 70 }} type="number" min={0.5} step={0.5} value={hours} onChange={(e) => setHours(+e.target.value)} /><span className="muted">{tx('uur')}</span>
         <button className="btn small" onClick={add}>{tx('Toevoegen')}</button>

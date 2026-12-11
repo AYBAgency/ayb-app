@@ -12,6 +12,8 @@ import { cloudOn, owner } from '../sync/cloud';
 import { useState } from 'react';
 import { SetupCard } from '../components/SetupCard';
 import { Assistant } from '../components/Assistant';
+import { usePlan } from '../components/Gate';
+import { allows } from '../lib/plans';
 
 export function Start() {
   const account = useStore((s) => s.account)!;
@@ -30,7 +32,9 @@ export function Start() {
   const repMin = repTime ? weekReport(account, customers, repMon).reduce((a, c) => a + c.min, 0) : 0;
   const closing = needsClosing(customers);
   const cash = money(customers);
-  const todo = todos(account, customers, cloudOn && !!owner.get());
+  const plan = usePlan();
+  const autoRemind = allows(plan, 'opvolgen') && cloudOn && !!owner.get() && !account.books && account.autoRemind !== false;
+  const todo = todos(account, customers, cloudOn && !!owner.get(), Date.now(), autoRemind);
   const [all, setAll] = useState(false);
 
   return (
@@ -69,7 +73,7 @@ export function Start() {
         <div className="money-grid">
           <div><span>{t('Binnen deze maand')}</span><b className="ok">{euro0(cash.month)}</b><small>{t('{v} dit jaar', { v: euro0(cash.year) })}</small></div>
           <div><span>{t('Staat open')}</span><b>{euro0(cash.open)}</b><small>{t('{n} facturen', { n: cash.openN })}{cash.oldest ? ` · ${t('oudste {d} d', { d: cash.oldest.days })}` : ''}</small></div>
-          <div><span>{t('Te laat')}</span><b className={cash.lateN ? 'bad' : ''}>{euro0(cash.late)}</b><small>{cash.lateN ? t('{n} facturen over de vervaldag', { n: cash.lateN }) : t('niets te laat')}</small></div>
+          <div><span>{t('Te laat')}</span><b className={cash.lateN ? 'bad' : ''}>{euro0(cash.late)}</b><small>{cash.lateN ? t('{n} facturen over de vervaldag', { n: cash.lateN }) : t('niets te laat')}</small>{autoRemind && <small className="auto-tag">✓ {t('AYB volgt automatisch op')}</small>}</div>
           <div><span>{t('Betaald na')}</span><b>{cash.avgDays == null ? '–' : t('{d} dagen', { d: cash.avgDays })}</b><small>{t('gemiddeld')}</small></div>
         </div>
         {cash.oldest && <small className="muted">{t('Langst open: {n}, factuur {nr}, {d} dagen.', { n: cash.oldest.name, nr: cash.oldest.nr, d: cash.oldest.days })} →</small>}

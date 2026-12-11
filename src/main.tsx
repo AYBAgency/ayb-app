@@ -7,7 +7,9 @@ import { startLaserDetection } from './devices/detect';
 import { useStore } from './store';
 import { setBundledSites } from './lib/site';
 import { justSwitchedLang, uiLang } from './lib/ui';
+import { initTheme } from './lib/theme';
 
+initTheme();
 startLaserDetection();
 // demo: elke keer opnieuw van bij het begin (animatie, aanmelden, dashboard)
 const langSwitch = justSwitchedLang(); // na het wisselen van taal: gewoon verder waar men was

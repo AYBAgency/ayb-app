@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { getTheme, setTheme, type Theme } from '../lib/theme';
 import { Link, useSearchParams } from 'react-router-dom';
 import { useStore, euro, type Account } from '../store';
 import { tradeById } from '../data/trades';
@@ -27,6 +28,7 @@ export const SECTIONS: { id: string; label: string; sub: string; to?: string }[]
   { id: 'klantportaal', label: t('Klantenpagina bekijken'), sub: t('Zo ziet uw klant zijn pagina'), to: '/portaal' },
   { id: 'planning', label: t('Planning en opvolging'), sub: t('Levertijd, loonkost, nazorg') },
   { id: 'taal', label: t('Taal'), sub: t('App en klanten') },
+  { id: 'weergave', label: t('Weergave'), sub: t('Licht of donker') },
 ];
 
 export function Instellingen() {
@@ -96,6 +98,7 @@ export function Instellingen() {
       <p className="muted" style={{ margin: '-8px 0 0', fontSize: 13 }}>{t('Offertes, facturen, mails, sms en de klantenpagina komen in deze taal. Per klant kiest u een andere taal bovenaan de offerte, of de klant kiest zelf op zijn pagina. Uw eigen tekst hierboven en wat u zelf typt, vertaalt AYB niet.')}</p>
 
       </>}
+      {show('weergave') && <ThemePicker />}
       {show('prijzen') && <>
       <div className="lbl">{t('Uw percentages')}</div>
       <p className="muted" style={{ margin: '-8px 0 0' }}>{t('De prijs voor de klant is de prijs van uw leverancier plus deze percentages. De klant ziet nooit uw leveranciers of percentages.')}</p>
@@ -201,4 +204,18 @@ function CrewPins() {
       {max > 0 && <div className="row" style={{ gap: 10 }}><button className="btn small primary" disabled={!Object.values(pins).some((p) => p.length >= 4)} onClick={save}>{t('Pincodes bewaren')}</button>{msg && <span className="muted">{msg}</span>}</div>}
     </div>
   );
+}
+
+/** Licht, donker of zoals het toestel. */
+function ThemePicker() {
+  const [th, setTh] = useState<Theme>(getTheme);
+  const pick = (v: Theme) => { setTheme(v); setTh(v); };
+  const opts: [Theme, string][] = [['auto', t('Automatisch')], ['licht', t('Licht')], ['donker', t('Donker')]];
+  return <>
+    <div className="lbl">{t('Weergave')}</div>
+    <div className="seg" style={{ justifySelf: 'start', flexWrap: 'wrap' }}>
+      {opts.map(([v, l]) => <button key={v} className={th === v ? 'on' : ''} onClick={() => pick(v)}>{l}</button>)}
+    </div>
+    <p className="muted" style={{ margin: '-8px 0 0', fontSize: 13 }}>{t("Automatisch volgt uw iPhone of iPad: overdag licht, 's avonds donker als u dat zo instelde. Licht leest beter buiten in de zon. Dit geldt alleen op dit toestel.")}</p>
+  </>;
 }

@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { DateField } from '../components/DateField';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { useStore, euro, type Customer } from '../store';
 import { buildLines, totals } from '../lib/quote';
@@ -6,7 +7,9 @@ import { RoofFacesCard } from '../components/RoofSketch';
 import { ClientLink } from '../components/ClientLink';
 import { QuoteExtras, premieMail } from '../components/QuoteExtras';
 import { finalInvoice, invoiceMail, KIND_LABEL } from '../lib/invoice';
-import { orders } from './Offerte';
+import { changeOrders, orders, signedChanges } from './Offerte';
+import { CATALOG } from '../data/catalog';
+import { fmtDate } from '../lib/stats';
 import { fmtM } from '../lib/survey';
 import { LANGS, type Lang } from '../lib/i18n';
 import { t as tx, uiLang, uiLocale } from '../lib/ui';
@@ -91,6 +94,7 @@ export function Profiel() {
               </div>
               <Link className="btn primary" to={`/klant/${customer.id}/offerte`}>{tx('Offerte openen')}</Link>
               {!signed && <><div className="lbl" style={{ margin: 0 }}>{tx('Laten tekenen op de telefoon van de klant')}</div><ClientLink account={account} c={customer} /></>}
+              {(customer.changes ?? []).length > 0 && <ChangeHistory c={customer} trade={account.trade} />}
               <div className="row" style={{ gap: 8, flexWrap: 'wrap' }}>
                 {!signed && <Link className="btn small" to={`/klant/${customer.id}/wensen`}>{tx('Wensen aanpassen')}</Link>}
                 {signed && <Link className="btn small" to={`/meerwerk?klant=${customer.id}`}>{tx('Meerwerk{v}', { v: (customer.extras ?? []).length ? ` (${customer.extras!.length})` : '' })}</Link>}
@@ -111,6 +115,18 @@ export function Profiel() {
               : <p className="muted" style={{ margin: 0 }}>{tx('Geen materiaal om te bestellen.')}</p>)
               : <p className="muted" style={{ margin: 0 }}>{tx('De bestelling bij de leverancier staat hier klaar zodra de klant getekend heeft.')}</p>}
             {signed && <span className="muted" style={{ fontSize: 13 }}>{tx('De mail opent in uw eigen mailprogramma, klaar om te versturen.')}</span>}
+            {signedChanges(customer).map((ch) => {
+              const co = changeOrders(account, customer, ch);
+              if (!co.length) return null;
+              return (
+                <div key={ch.id} className="change-order">
+                  <div className="lbl" style={{ margin: 0 }}>{tx('Aangepaste bestelling')}</div>
+                  <small className="muted">{tx('De klant paste de werken aan op {d}: {w}', { d: fmtDate(ch.at), w: changeText(account.trade, ch.wishes, ch.before) })}</small>
+                  {ch.orderSentAt && <span className="tag st-getekend" style={{ justifySelf: 'start' }}>{tx('Gemaild op {v}', { v: fmtDate(ch.orderSentAt) })}</span>}
+                  {co.some((o) => !o.to) && <div className="note-warn">{tx('Het e-mailadres van uw leverancier ontbreekt nog.')}{' '}<Link to="/leveranciers">{tx('Invullen bij Leveranciers')}</Link></div>}
+                  {co.map((o) => <a key={o.key} className={'btn' + (ch.orderSentAt ? '' : ' primary')} href={o.href} onClick={() => update(customer.id, { changes: customer.changes!.map((x) => (x.id === ch.id ? { ...x, orderSentAt: x.orderSentAt ?? Date.now() } : x)) })}>{tx('Mail aanpassing{v} ({count})', { v: o.name ? tx(' aan {name}', { name: o.name }) : '', count: o.count })}</a>)}
+                </div>);
+            })}
           </div>)}
 
         {map === 'premies' && (lines.length && tt ? <>
@@ -200,7 +216,7 @@ function StartDate({ c, save, ordered }: { c: Customer; save: (j: Job | undefine
     <div className="card start-card">
       <div className="lbl" style={{ margin: 0 }}>{tx('Wanneer starten de werken?')}</div>
       {ordered && !j && <p className="muted" style={{ margin: 0, fontSize: 13 }}>{tx('De bestelling bij de leverancier staat klaar in uw mail. Kies nu samen met de klant de startdag.')}</p>}
-      <label className="field"><span>{tx('Startdag')}</span><input className="input" type="date" value={toInput(proposal)} min={toInput(Date.now())} onChange={(e) => e.target.value && setStart(addWorkdays(Date.parse(e.target.value) - DAY, 1))} /></label>
+      <label className="field"><span>{tx('Startdag')}</span><DateField value={toInput(proposal)} min={toInput(Date.now())} onChange={(v) => setStart(addWorkdays(Date.parse(v) - DAY, 1))} /></label>
       <div className="grid2">
         <label className="field"><span>{tx('Werkdagen')}</span><input className="input mono" type="number" min={1} value={days} onChange={(e) => setDays(Math.max(1, +e.target.value))} /></label>
         {crews.length > 1 && <label className="field"><span>{tx('Ploeg')}</span><select className="input" value={crewId} onChange={(e) => { setCrew(e.target.value); setStart(null); }}>{crews.map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}</select></label>}
@@ -210,6 +226,37 @@ function StartDate({ c, save, ordered }: { c: Customer; save: (j: Job | undefine
         <button className="btn primary" onClick={() => { save({ start: proposal, days, crewId, smsAt: j && j.start === proposal ? j.smsAt : undefined }); setEdit(false); }}>{tx('Startdatum vastleggen')}</button>
         {j && <button className="btn small" onClick={() => setEdit(false)}>{tx('Annuleren')}</button>}
       </div>
+    </div>
+  );
+}
+
+/** Leesbaar: welke keuzes de klant aanpaste ("Dakbedekking: Keramische pan → Leien"). */
+export function changeText(trade: string, wishes: Record<string, string>, before?: Record<string, string>) {
+  const groups = CATALOG[trade as keyof typeof CATALOG] ?? [];
+  const opt = (g: string, o?: string) => groups.find((x) => x.id === g)?.options.find((x) => x.id === o)?.label;
+  return Object.entries(wishes).map(([g, o]) => {
+    const title = groups.find((x) => x.id === g)?.title ?? g;
+    const was = opt(g, before?.[g]);
+    return `${tx(title)}: ${was ? `${tx(was)} → ` : ''}${tx(opt(g, o) ?? o)}`;
+  }).join(', ');
+}
+
+/** Klantdossier: elke aanpassing die de klant vroeg, met wat ermee gebeurde. */
+function ChangeHistory({ c, trade }: { c: Customer; trade: string }) {
+  const extra = (id?: string) => c.extras?.find((e) => e.id === id);
+  return (
+    <div className="change-hist">
+      <div className="lbl" style={{ margin: 0 }}>{tx('Aanpassingen van de klant')}</div>
+      {[...(c.changes ?? [])].reverse().map((ch) => {
+        const e = extra(ch.extraId);
+        const st = ch.declinedAt ? tx('Afgewezen') : e?.signedAt ? (ch.orderSentAt ? tx('Getekend · leverancier gemaild') : tx('Getekend · leverancier nog mailen')) : e?.declinedAt ? tx('Klant zei nee') : ch.extraId ? tx('Voorstel wacht op de klant') : tx('Nieuw, nog bekijken');
+        return (
+          <div key={ch.id} className="change-row">
+            <div><b>{fmtDate(ch.at)}</b><small>{changeText(trade, ch.wishes, ch.before)}</small>{ch.note && <small>“{ch.note}”</small>}</div>
+            <span className={'tag ' + (e?.signedAt ? 'st-getekend' : ch.declinedAt || e?.declinedAt ? '' : 'st-open')}>{st}</span>
+          </div>);
+      })}
+      {(c.changes ?? []).some((ch) => !ch.extraId && !ch.declinedAt) && <Link className="btn small" to="/meerwerk">{tx('Bekijken bij Meerwerk')}</Link>}
     </div>
   );
 }

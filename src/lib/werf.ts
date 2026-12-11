@@ -35,7 +35,11 @@ export type ReportKind = 'probleem' | 'vertraging' | 'materiaal' | 'meerwerk' | 
 export interface Report { id: string; at: number; crewId: string; kind: ReportKind; text: string; doneAt?: number }
 
 /** Aanvraag van de klant om iets te veranderen na de handtekening. */
-export interface Change { id: string; at: number; wishes: Record<string, string>; note: string; extraId?: string; declinedAt?: number }
+export interface Change {
+  id: string; at: number; wishes: Record<string, string>; note: string; extraId?: string; declinedAt?: number;
+  before?: Record<string, string>; // keuzes van vóór de aanpassing (gezet bij het tekenen), voor de aangepaste bestelling
+  orderSentAt?: number; // aangepaste bestelling naar de leverancier gemaild
+}
 
 export const REPORT_LABEL: Record<ReportKind, string> = { probleem: tx('Probleem'), vertraging: tx('Vertraging'), materiaal: tx('Materiaal'), meerwerk: tx('Meerwerk'), info: tx('Info') };
 
@@ -103,6 +107,8 @@ export function extraMail(account: Account, c: Customer, e: Extra) {
 export function signExtra(c: Customer, id: string, signerName: string, signature: string): Partial<Customer> {
   const extras = (c.extras ?? []).map((e) => (e.id === id ? { ...e, signedAt: Date.now(), signerName, signature } : e));
   const ch = (c.changes ?? []).find((x) => x.extraId === id);
-  return ch ? { extras, wishes: { ...(c.wishes ?? {}), ...ch.wishes } } : { extras };
+  if (!ch) return { extras };
+  const before = Object.fromEntries(Object.keys(ch.wishes).map((g) => [g, c.wishes?.[g] ?? '']));
+  return { extras, wishes: { ...(c.wishes ?? {}), ...ch.wishes }, changes: (c.changes ?? []).map((x) => (x.id === ch.id ? { ...x, before: x.before ?? before } : x)) };
 }
 export const newId = () => Math.random().toString(36).slice(2, 10);

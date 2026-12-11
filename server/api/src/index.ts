@@ -2,11 +2,12 @@
 import type { Account, Customer } from '../../../src/store';
 import { applyEvent, crewCustomer, publicAccount, publicCustomer, type Ev } from '../../../src/sync/events';
 import { demoAccount, demoCustomers } from '../../../src/lib/demo';
-import { crewLimit, effective, planById } from '../../../src/lib/plans';
+import { allows, crewLimit, effective, planById } from '../../../src/lib/plans';
+import { invoiceState } from '../../../src/lib/invoice';
 import { openTasks, setupSteps } from '../../../src/lib/setup';
 import { assist, assistReady, type AssistEnv, type Item, type Msg } from './assistant';
 import { logChanges, readLog } from './changelog';
-import { completionMail } from './afronding';
+import { completionMail, reminderMail } from './afronding';
 import { push, pushCompanies, pushReady, register, type PushEnv } from './push';
 import { BooksError, mock, PROVIDERS, providerById, withEnv, type BooksEnv, type Conn } from './books';
 
@@ -283,6 +284,49 @@ async function closeProjects(env: Env, company: string, origin = '') {
     } catch { await env.STATE.delete(key); }
   }
 }
+/** Automatisch opvolgen: alleen facturen die vanaf deze dag gemaakt zijn (geen oude klanten bestoken). */
+const REMIND_FROM = Date.UTC(2026, 11, 11, 0, 0);
+const mailFrom = (env: Env, a: Account) => `${a.company.replace(/["<>]/g, '').slice(0, 60) || 'AYB'} <${(env.MAIL_FROM || 'AYB <noreply@getayb.io>').match(/<([^>]+)>/)?.[1] ?? 'noreply@getayb.io'}>`;
+/**
+ * Vanaf Pro: te late facturen volgt AYB zelf op. Op werkdagen rond 10 uur gaat de volgende stap (1e herinnering,
+ * 2e herinnering, aanmaning) op de dagen die de vakman koos, via Resend van noreply@getayb.io met antwoorden naar de vakman.
+ * Wie een facturatieprogramma koppelde: dat programma stuurt de herinneringen, AYB niet.
+ */
+export async function chaseLate(env: Env, now = new Date()) {
+  if (!env.RESEND_API_KEY || now.getUTCHours() !== 9 || now.getUTCDay() === 0 || now.getUTCDay() === 6) return;
+  const { results } = await env.DB.prepare('SELECT DISTINCT company FROM users').all<{ company: string }>();
+  const base = (await env.STATE.get('origin')) || '';
+  for (const { company } of results) {
+    try {
+      if (!allows(await planOf(env, company), 'opvolgen')) continue;
+      const s = await current(env, company);
+      if (!s || s.account.autoRemind === false || s.account.books) continue;
+      for (const c of s.customers) {
+        if (!c.email || !emailOk(c.email) || /@(voorbeeld|example)\./i.test(c.email)) continue;
+        for (const inv of c.invoices ?? []) {
+          if (inv.paidAt || inv.via || inv.at < REMIND_FROM) continue;
+          const st = invoiceState(s.account, inv, now.getTime());
+          if (!st.next) continue;
+          const key = `rem:${company}:${inv.nr}:${st.next.step}`;
+          if (await env.STATE.get(key)) continue;
+          await env.STATE.put(key, String(now.getTime()), { expirationTtl: 120 * 86400 });
+          try {
+            const token = (await env.DB.prepare('SELECT token FROM links WHERE company = ? AND customer = ?').bind(company, c.id).first<{ token: string }>())?.token;
+            const m = reminderMail(s.account, c, inv, st.next.step, { logo: base && token && s.account.logo ? `${base}/public/${token}/logo` : undefined, page: base && token ? `${base}/#/k/${token}` : undefined });
+            const r = await fetch('https://api.resend.com/emails', {
+              method: 'POST', headers: { authorization: `Bearer ${env.RESEND_API_KEY}`, 'content-type': 'application/json' },
+              body: JSON.stringify({ from: mailFrom(env, s.account), to: [c.email], reply_to: emailOk(s.account.email ?? '') ? s.account.email : undefined, subject: m.subject, html: m.html, text: m.text }),
+            });
+            if (!r.ok) throw new Error(`mail ${r.status}`);
+            await addEvent(env, company, { t: 'reminder', cid: c.id, nr: inv.nr, at: now.getTime() }, 'server');
+            if (pushReady(env)) await push(env, company, { role: 'owner' }, { title: 'Herinnering verstuurd', body: `${c.name}: ${['1e herinnering', '2e herinnering', 'aanmaning'][st.next.step]} voor factuur ${inv.nr}.`, to: '/betalingen' }).catch(() => {});
+          } catch { await env.STATE.delete(key); }
+        }
+      }
+    } catch { /* volgende keer */ }
+  }
+}
+
 /** Na elke wijziging: facturen naar het programma, en afgeronde projecten afsluiten. */
 async function afterChange(env: Env, company: string, origin = '', checkPaid = false) {
   await syncBooks(env, company, origin, checkPaid);
@@ -294,6 +338,7 @@ async function cron(env: Env) {
   const { results } = await env.DB.prepare('SELECT company FROM books').all<{ company: string }>();
   for (const { company } of results) await afterChange(env, company, '', true);
   await morningPush(env);
+  await chaseLate(env);
 }
 
 /** Werkdagen, eerste ronde van de dag (6 uur UTC = 7 of 8 uur in België): "u heeft X taken open". In Bedrijf met de assistent. */
