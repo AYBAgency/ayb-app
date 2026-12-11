@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { DateField } from '../components/DateField';
 
 /** Aantal weken dat op het scherm past: telefoon 1, tablet rechtop 2, breed 4. Nooit zijwaarts schuiven. */
 function useWeeks() {
@@ -121,7 +122,7 @@ function ToPlan({ c, onPlan }: { c: Customer; onPlan: (j: Job) => void }) {
   return (
     <div className="rr job">
       <div><b>{c.name}</b><small>{tx('getekend {v}', { v: fmtDate(c.quote!.signedAt!) })}</small></div>
-      <label className="hm">{tx('Start')}<input className="input sm" type="date" value={toInput(proposal)} onChange={(e) => e.target.value && setStart(addWorkdays(Date.parse(e.target.value) - DAY, 1))} /></label>
+      <label className="hm">{tx('Start')}<DateField small value={toInput(proposal)} onChange={(v) => setStart(addWorkdays(Date.parse(v) - DAY, 1))} /></label>
       <label className="hm">{tx('Werkdagen')}<input className="input sm mono" style={{ width: 70 }} type="number" min={1} value={days} onChange={(e) => setDays(Math.max(1, +e.target.value))} /></label>
       <div className="row" style={{ gap: 6, justifyContent: 'flex-end', flexWrap: 'wrap' }}>
         {crews.length > 1 && <select className="input sm" value={crewId} onChange={(e) => { setCrew(e.target.value); setStart(null); }}>{crews.map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}</select>}

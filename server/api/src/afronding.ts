@@ -1,5 +1,5 @@
 import type { Account, Customer } from '../../../src/store';
-import { KIND_LABEL } from '../../../src/lib/invoice';
+import { invoiceText, KIND_LABEL, type Invoice } from '../../../src/lib/invoice';
 import { jobEnd } from '../../../src/lib/planning';
 import { signedExtras } from '../../../src/lib/werf';
 import { euro } from '../../../src/lib/format';
@@ -61,4 +61,31 @@ ${invs ? `<tr><td style="padding:24px 32px 0">${lbl(T('Facturen'))}<table role="
     ...(o.page ? [T('Uw afrondingsrapport met een overzicht van de werken en facturen:'), o.page, ''] : []),
     T('Met vriendelijke groeten,'), a.name, a.company, '', 'powered by AYB'].join('\n');
   return { subject, html, text };
+}
+
+/** Herinnering voor een te late factuur, als nette mail met het logo van de vakman. Tekst = dezelfde als in de app. */
+export function reminderMail(a: Account, c: Customer, inv: Invoice, step: number, o: { logo?: string; page?: string }) {
+  const L = c.lang ?? a.lang ?? 'nl', T = translator(L);
+  const { subject, body } = invoiceText(a, c, inv, step);
+  const gold = '#8A6A2E', ink = '#121A2A', soft = '#5b6170', line = '#ece7dc';
+  // body: aanhef, leeg, tekst, leeg, betaalgegevens..., leeg, groet, naam, bedrijf, telefoon
+  const greet = body.indexOf(T('Met vriendelijke groeten,'));
+  const pay = body.slice(4, greet - 1).filter(Boolean);
+  const html = `<!doctype html><html><body style="margin:0;background:#EEEAE0;padding:24px 12px;font-family:Helvetica,Arial,sans-serif;color:${ink}">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr><td align="center">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:600px;background:#FBFAF6;border-collapse:collapse">
+<tr><td style="padding:28px 32px 18px;border-bottom:2px solid ${gold}">
+  ${o.logo ? `<img src="${esc(o.logo)}" alt="${esc(a.company)}" style="display:block;max-width:180px;max-height:80px;margin-bottom:8px">` : `<div style="font:600 24px Georgia,serif">${esc(a.company)}</div>`}
+  <div style="font-size:12px;color:${soft}">${esc([a.street && `${a.street}, ${a.postcode} ${a.city}`, a.phone, a.email].filter(Boolean).join(' · '))}</div>
+</td></tr>
+<tr><td style="padding:24px 32px 0;font-size:15px;line-height:1.6">
+  <p style="margin:0 0 12px">${esc(body[0])}</p>
+  <p style="margin:0 0 16px">${esc(body[2])}</p>
+  <table role="presentation" width="100%" style="background:#F1EDE2;border-left:3px solid ${gold};font-size:14px"><tr><td style="padding:14px 16px">${pay.map((x) => esc(x)).join('<br>')}</td></tr></table>
+  ${o.page ? `<p style="margin:16px 0 0"><a href="${esc(o.page)}" style="color:${gold}">${esc(T('Bekijk uw facturen online'))} &rarr;</a></p>` : ''}
+  <p style="margin:18px 0 0">${esc(T('Met vriendelijke groeten,'))}<br><b>${esc(a.name)}</b><br><span style="font-size:12px;color:${soft}">${esc(a.company)}${a.phone ? ` · ${esc(a.phone)}` : ''}</span></p>
+</td></tr>
+<tr><td style="padding:26px 32px 20px"><div style="border-top:1px solid ${line};padding-top:12px;text-align:center;font-size:10px;letter-spacing:2px;text-transform:uppercase;color:#8b909b">powered by <b style="color:${gold};letter-spacing:4px">AYB</b></div></td></tr>
+</table></td></tr></table></body></html>`;
+  return { subject, html, text: [...body, ...(o.page ? ['', o.page] : [])].join('\n') };
 }

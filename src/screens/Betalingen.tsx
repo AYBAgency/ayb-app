@@ -3,6 +3,8 @@ import { useStore, euro, euro0 } from '../store';
 import { invoiceMail, invoiceState, KIND_LABEL, reminderDays, type Invoice } from '../lib/invoice';
 import { fmtDate } from '../lib/stats';
 import { t as tx } from '../lib/ui';
+import { allows } from '../lib/plans';
+import { usePlan } from '../components/Gate';
 
 export function Betalingen() {
   const account = useStore((s) => s.account)!;
@@ -17,6 +19,9 @@ export function Betalingen() {
   const paid = all.filter((x) => x.inv.paidAt);
   const avg = paid.length ? Math.round(paid.reduce((a, x) => a + (x.inv.paidAt! - x.inv.at) / 86400000, 0) / paid.length) : null;
   const nav = useNavigate();
+  const plan = usePlan();
+  const canAuto = allows(plan, 'opvolgen');
+  const auto = canAuto && !account.books && account.autoRemind !== false;
   const set = (cid: string, nr: string, p: Partial<Invoice>) => {
     const c = customers.find((x) => x.id === cid)!;
     const inv = c.invoices!.find((i) => i.nr === nr)!;
@@ -35,6 +40,16 @@ export function Betalingen() {
         <h1>{tx('Openstaande')}{' '}<em>{tx('betalingen')}</em></h1>
         <p className="muted" style={{ margin: '8px 0 0', maxWidth: 680 }}>{tx('Al uw facturen. Betaalt een klant niet op tijd, dan zet AYB de juiste herinnering voor u klaar. Betalingen zelf gebeuren nooit in de app: de klant schrijft over op uw rekening.')}</p>
       </div>
+      <div className={'auto-card' + (auto ? ' on' : '')}>
+        <div>
+          <b>{account.books ? tx('Herinneringen via {v}', { v: account.books.name }) : canAuto ? tx('Automatisch opvolgen') : tx('Zelf opvolgen')}</b>
+          <small className="muted">{account.books ? tx('Uw facturatieprogramma stuurt de herinneringen. AYB toont hier wat open staat.')
+            : !canAuto ? tx('Vanaf het pakket Pro stuurt AYB de herinneringen zelf. Nu zet AYB ze voor u klaar in uw mailprogramma.')
+            : auto ? tx('AYB stuurt de herinneringen zelf, in de taal van de klant, op de dagen hieronder. Antwoorden komen in uw eigen mailbox en u krijgt een melding.')
+            : tx('Uit: AYB zet de herinneringen klaar en u verstuurt ze zelf.')}</small>
+        </div>
+        {canAuto && !account.books && <label className="switch"><input type="checkbox" checked={account.autoRemind !== false} onChange={(e) => updateAccount({ autoRemind: e.target.checked })} /><i /></label>}
+      </div>
       <div className="kpis" style={{ gridTemplateColumns: 'repeat(3, 1fr)' }}>
         <div className="kpi"><b>{euro0(open.reduce((a, x) => a + x.inv.incl, 0))}</b><span>{tx('Openstaand')}</span><small>{tx('{length} facturen', { length: open.length })}</small></div>
         <div className="kpi"><b>{euro0(late.reduce((a, x) => a + x.inv.incl, 0))}</b><span>{tx('Te laat')}</span><small>{tx('{length} facturen', { length: late.length })}</small></div>
@@ -50,7 +65,8 @@ export function Betalingen() {
               <span className={`tag inv-${st.cls}`}>{st.label}</span>
               <div className="row" style={{ gap: 6, justifyContent: 'flex-end' }}>
                 {(inv.via || (account.books && !inv.sentAt)) && !inv.paidAt && <span className="muted" style={{ fontSize: 12 }}>{tx('Herinneringen via {v}', { v: inv.via ?? account.books!.name })}</span>}
-                {st.next && !inv.via && !(account.books && !inv.sentAt) && <a className="btn small" href={invoiceMail(account, c, inv, st.next.step)} onClick={() => set(c.id, inv.nr, { reminders: [...inv.reminders, Date.now()] })}>{st.next.label}</a>}
+                {st.next && auto && !inv.via && <span className="muted" style={{ fontSize: 12 }}>{tx('AYB stuurt de {v} vanzelf', { v: [tx('1e herinnering'), tx('2e herinnering'), tx('aanmaning')][st.next.step] })}</span>}
+                {st.next && !auto && !inv.via && !(account.books && !inv.sentAt) && <a className="btn small" href={invoiceMail(account, c, inv, st.next.step)} onClick={() => set(c.id, inv.nr, { reminders: [...inv.reminders, Date.now()] })}>{st.next.label}</a>}
                 {!inv.paidAt && <button className="btn small ghost gold" onClick={() => set(c.id, inv.nr, { paidAt: Date.now() })}>{tx('Betaald')}</button>}
               </div>
             </div>))}</div>}

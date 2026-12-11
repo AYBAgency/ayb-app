@@ -47,6 +47,7 @@ export interface Account {
   iban?: string;
   paymentDays?: number; // betaaltermijn
   reminderDays?: [number, number, number]; // herinnering 1, 2 en aanmaning, in dagen te laat
+  autoRemind?: boolean; // vanaf Pro: AYB stuurt de herinneringen zelf (standaard aan)
   crews?: Crew[];
   leadDays?: number; // werkdagen tussen handtekening en start (levertijd)
   aftercareMonths?: number; // nazorg: na hoeveel maanden bellen

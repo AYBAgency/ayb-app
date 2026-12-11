@@ -17,26 +17,26 @@ export const PLANS: Plan[] = [
 export const planById = (id?: string | null) => PLANS.find((p) => p.id === id);
 const rank = (id: PlanId) => PLANS.findIndex((p) => p.id === id);
 
-export type Feature = 'offerte' | 'facturen' | 'premies' | 'klantportaal' | 'leveranciers' | 'meerwerk' | 'nazorg' | 'planning' | 'ploeg' | 'uren';
+export type Feature = 'offerte' | 'facturen' | 'premies' | 'klantportaal' | 'leveranciers' | 'meerwerk' | 'nazorg' | 'planning' | 'ploeg' | 'uren' | 'opvolgen';
 
 /** Vanaf welk pakket een functie erbij zit. Meten (opmeten, grondplan, 3D) zit overal in. */
 export const FEATURE_FROM: Record<Feature, PlanId> = {
   offerte: 'vakman', facturen: 'vakman', premies: 'vakman', klantportaal: 'vakman',
   leveranciers: 'vakman', meerwerk: 'vakman', nazorg: 'vakman',
-  planning: 'pro', ploeg: 'pro', uren: 'pro',
+  planning: 'pro', ploeg: 'pro', uren: 'pro', opvolgen: 'pro',
 };
 
 export const FEATURE_NAME: Record<Feature, string> = {
   offerte: 'Offertes en handtekening', facturen: 'Facturen en betalingen', premies: 'Premies',
   klantportaal: 'Klantenpagina', leveranciers: 'Leveranciers en bestellingen', meerwerk: 'Meerwerk',
-  nazorg: 'Nazorg', planning: 'Planning met sms', ploeg: 'Ploegportaal en ploeglogins', uren: 'Uren en winst',
+  nazorg: 'Nazorg', planning: 'Planning met sms', ploeg: 'Ploegportaal en ploeglogins', uren: 'Uren en winst', opvolgen: 'Te late betalingen automatisch opvolgen',
 };
 
 /** Wat in het pakket zit, in de volgorde van de pakketten (voor het scherm Abonnement). */
 export const PLAN_LINES: Record<PlanId, string[]> = {
   meten: ['Opmeten met laser, scanner of luchtfoto', 'Grondplan en dakvlakken', '3D-maquette van het huis', 'Tot 5 nieuwe klanten per maand'],
   vakman: ['Alles van Meten', 'Wat wil de klant, offertes en handtekening', 'Facturen, betalingen en premies', 'Leveranciers en bestellingen', 'Klantenpagina, meerwerk en nazorg', 'Tot 10 nieuwe klanten per maand'],
-  pro: ['Alles van Vakman', 'Onbeperkt nieuwe klanten', 'Ploegportaal met 1 ploeglogin', 'Planning met sms', 'Uren en winst'],
+  pro: ['Alles van Vakman', 'Onbeperkt nieuwe klanten', 'Ploegportaal met 1 ploeglogin', 'Planning met sms', 'Uren en winst', 'Te late betalingen automatisch opgevolgd'],
   bedrijf: ['Alles van Pro', 'Alles zonder limiet, ook ploeglogins'],
 };
 

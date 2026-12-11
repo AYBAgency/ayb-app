@@ -14,6 +14,7 @@ import { calcDefaults, premie } from '../lib/premies';
 import { signQuote } from '../lib/invoice';
 import { DIAL_CODES, emailOk, nameOk, phoneFull, splitPhone } from '../lib/validate';
 import { t as tx, uiLocale } from '../lib/ui';
+import { signedExtras, type Change } from '../lib/werf';
 
 export function Offerte() {
   const { id } = useParams();
@@ -223,12 +224,55 @@ export function orders(account: Account, customer: Customer, lines: QuoteLine[])
       leverancier: name, offerte: customer.quote!.nr, klant: customer.name, bedrijf: account.company, naam: account.name, telefoon: account.phone ?? '',
       leveradres: `${customer.address}, ${customer.postcode} ${customer.city}`,
       startdatum: customer.job ? new Date(customer.job.start).toLocaleDateString(LOCALE.nl, { day: 'numeric', month: 'long', year: 'numeric' }) : tx('volgt nog'),
-      producten: ls.map((l) => `- ${l.unit === 'stuk' ? l.qty : l.qty.toFixed(2).replace('.', ',')} ${l.unit}  ${l.label}${l.articleCode ? tx('  (art. {articleCode})', { articleCode: l.articleCode }) : ''}`).join('\n'),
+      producten: ls.map(prodLine).join('\n'),
       handtekening: sign,
     };
     const fill = (t: string) => t.replace(/\{(\w+)\}/g, (m, k) => (k in vars ? vars[k] : m)).replace(/^(Beste) ,/m, '$1,');
     const subject = tx('Bestelling {company} – werf {address}, {city} (offerte {nr})', { company: account.company, address: customer.address, city: customer.city, nr: customer.quote!.nr });
     const body = fill(account.orderTemplate?.trim() || ORDER_TEMPLATE());
     return { key: sid || 'vast', name: name || undefined, to, count: ls.length, href: `mailto:${encodeURIComponent(to).replace('%40', '@')}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}` };
+  });
+}
+
+const prodLine = (l: QuoteLine) => `- ${l.unit === 'stuk' ? l.qty : l.qty.toFixed(2).replace('.', ',')} ${l.unit}  ${l.label}${l.articleCode ? tx('  (art. {articleCode})', { articleCode: l.articleCode }) : ''}`;
+
+/** Aanpassingen van de klant die getekend zijn (de nieuwe keuzes gelden). */
+export const signedChanges = (c: Customer) => {
+  const ok = new Set(signedExtras(c).map((e) => e.id));
+  return (c.changes ?? []).filter((ch) => ch.extraId && ok.has(ch.extraId));
+};
+
+/**
+ * Aangepaste bestelling na een getekende aanpassing van de klant: per leverancier wat vervalt en wat in de plaats komt,
+ * als e-mail klaar in het mailprogramma.
+ */
+export function changeOrders(account: Account, customer: Customer, ch: Change) {
+  const groups = Object.keys(ch.wishes);
+  const inG = (id: string) => groups.some((g) => id === g || id.startsWith(g + '-'));
+  const mat = (ls: QuoteLine[]) => ls.filter((l) => inG(l.id) && ((l.purchase ?? 0) > 0 || l.material > 0));
+  // eerste aanpassing aan deze onderdelen: wat in de getekende offerte stond; anders de keuzes van vlak ervoor
+  const earlier = signedChanges(customer).filter((x) => x.at < ch.at && Object.keys(x.wishes).some((g) => groups.includes(g)));
+  const fromQuote = earlier.length ? [] : mat(customer.quote?.lines ?? []);
+  const oldL = fromQuote.length ? fromQuote : mat(buildLines(account, { ...customer, wishes: { ...(customer.wishes ?? {}), ...(ch.before ?? {}) } }));
+  const newL = mat(buildLines(account, { ...customer, wishes: { ...(customer.wishes ?? {}), ...ch.wishes } }));
+  const key = (l: QuoteLine) => (l.supplierId && account.suppliers?.some((x) => x.id === l.supplierId && x.email) ? l.supplierId : '');
+  const same = (a: QuoteLine, b: QuoteLine) => a.id === b.id && a.label === b.label && Math.abs(a.qty - b.qty) < 0.005;
+  const gone = oldL.filter((l) => !newL.some((n) => same(l, n)));
+  const added = newL.filter((l) => !oldL.some((o) => same(l, o)));
+  const sids = [...new Set([...gone, ...added].map(key))];
+  const sign = [...new Set([account.name, account.company].filter(Boolean))].concat(account.phone ? [account.phone] : []).join('\n');
+  return sids.map((sid) => {
+    const s = account.suppliers?.find((x) => x.id === sid);
+    const name = s?.name ?? account.orderName ?? '';
+    const to = s?.email || account.orderEmail || '';
+    const g = gone.filter((l) => key(l) === sid), a = added.filter((l) => key(l) === sid);
+    const nr = customer.quote?.nr ?? '';
+    const subject = tx('Aangepaste bestelling {company} – werf {address}, {city} (offerte {nr})', { company: account.company, address: customer.address, city: customer.city, nr });
+    const body = [name ? tx('Beste {leverancier},', { leverancier: name }) : tx('Beste,'), '',
+      tx('Onze klant heeft de werken aan {a} aangepast. Graag passen we de bestelling voor offerte {nr} aan.', { a: `${customer.address}, ${customer.postcode} ${customer.city}`, nr }), '',
+      ...(g.length ? [tx('Vervalt:'), ...g.map(prodLine), ''] : []),
+      ...(a.length ? [g.length ? tx('In de plaats:') : tx('Erbij:'), ...a.map(prodLine), ''] : []),
+      tx('Graag een bevestiging met de levertermijn.'), '', tx('Met vriendelijke groeten,'), sign].join('\n');
+    return { key: sid || 'vast', name: name || undefined, to, count: g.length + a.length, href: `mailto:${encodeURIComponent(to).replace('%40', '@')}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}` };
   });
 }
