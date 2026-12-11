@@ -8,6 +8,7 @@ import { useStore } from './store';
 import { setBundledSites } from './lib/site';
 import { justSwitchedLang, uiLang } from './lib/ui';
 import { initTheme } from './lib/theme';
+import { inPreview, loadExampleSites } from './lib/preview';
 
 initTheme();
 startLaserDetection();
@@ -18,6 +19,8 @@ if (import.meta.env.VITE_DEMO && !langSwitch) useStore.getState().reset();
 // demo: voor de automatische schermafbeeldingen (scripts/google3d-check.cjs)
 if (import.meta.env.VITE_DEMO) (window as unknown as { __ayb: typeof useStore }).__ayb = useStore;
 if (import.meta.env.VITE_DEMO) setBundledSites(import('./lib/demoSites').then((m) => m.loadDemoSite));
+// oprichter bekijkt een sector met voorbeeldklanten: ook dan alleen de verzonnen voorbeeldhuizen
+else if (inPreview()) loadExampleSites();
 
 function Root() {
   // bij elke start van de app; niet opnieuw bij herladen binnen dezelfde sessie

@@ -4,6 +4,7 @@ import { useStore } from '../store';
 import { call, cloudOn, owner, snapshotOf, ApiError } from '../sync/cloud';
 import type { Ev } from '../sync/events';
 import { t as tx } from '../lib/ui';
+import { inPreview } from '../lib/preview';
 
 /**
  * Houdt de app van de vakman gelijk met de server (alleen als hij online aangemeld is):
@@ -22,7 +23,7 @@ export function CloudSync() {
     let timer = 0;
     const upload = async () => {
       const s = owner.get(); const { account, customers } = useStore.getState();
-      if (!s || !account || busy.current) return;
+      if (!s || !account || busy.current || inPreview()) return; // voorbeeld van een sector: nooit opslaan
       busy.current = true;
       try {
         const r = await call<{ rev: number }>('/state', { method: 'PUT', body: { rev: s.rev, seen: s.seen, ...snapshotOf(account, customers) }, token: s.token });
@@ -36,7 +37,7 @@ export function CloudSync() {
     };
     const pull = async () => {
       const s = owner.get();
-      if (!s) return;
+      if (!s || inPreview()) return; // meldingen wachten tot de oprichter terug in zijn eigen account is
       try {
         const list = await call<{ id: number; ev: Ev }[]>(`/events?since=${s.seen}`, { token: s.token });
         if (!list.length) return;
@@ -50,7 +51,7 @@ export function CloudSync() {
     // pakket van de vakman (wordt op de website gekozen); alleen bewaren als het veranderde
     const pkg = async () => {
       const s = owner.get();
-      if (!s) return;
+      if (!s || inPreview()) return;
       try {
         const r = await call<{ plan: null | { id?: string }; trialEnds?: number }>('/abonnement', { token: s.token });
         const plan = r.plan?.id ?? null, old = useStore.getState().sub;

@@ -4,6 +4,7 @@ import { cloudOn, crewSess, owner } from './sync/cloud';
 import { CrewApp, PublicPortal } from './screens/Remote';
 import { Gate } from './components/Gate';
 import { CloudSync } from './components/CloudSync';
+import { PreviewBar } from './components/SectorPreview';
 import { useStore } from './store';
 import { Welkom } from './screens/Welkom';
 import { Shell } from './components/Shell';
@@ -50,6 +51,7 @@ export default function App() {
     <HashRouter>
       <div className="safe-top" aria-hidden />
       <CloudSync />
+      <PreviewBar />
       <Routes>
         <Route path="ploeg" element={<Gate bare><Ploeg /></Gate>} />
         <Route path="portaal" element={<Gate bare><Portaal /></Gate>} />
