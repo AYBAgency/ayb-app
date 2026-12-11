@@ -869,11 +869,13 @@ async function api(req: Request, env: Env, url: URL, ctx: ExecutionContext): Pro
       return json({
         email: u.email, code: u.code, created: u.created, plan, seen: seen?.at ?? null, devices: seen?.n ?? 0, rev: s?.rev ?? 0,
         profile: a ? { name: a.name, company: a.company, vat: a.vat, email: a.email, phone: a.phone, address: [a.street, [a.postcode, a.city].filter(Boolean).join(' ')].filter(Boolean).join(', '),
-          trade: a.trade, country: a.country, lang: a.lang ?? 'nl', logo: !!a.logo, reviewUrl: a.reviewUrl ?? '', books: a.books?.name ?? '', device: a.deviceId,
+          trade: a.trade, country: a.country, lang: a.lang ?? 'nl', hourly: 0, marginMaterial: 0, marginLabour: 0, deposit: 0, paymentDays: 0, // 0: oudere app-versies verwachten deze velden logo: !!a.logo, reviewUrl: a.reviewUrl ?? '', books: a.books?.name ?? '', device: a.deviceId,
           suppliers: (a.suppliers ?? []).length, articles: (a.suppliers ?? []).reduce((x, p) => x + p.articles.length, 0), orderEmail: a.orderEmail ?? '',
           crews: (a.crews ?? []).map((c) => ({ name: c.name, members: c.members, size: c.size ?? null, pin: pins.some((p) => p.id === c.id) })) } : null,
         stats: { customers: cs.length, measured: cs.filter((c) => c.survey).length, quotes: cs.filter((c) => c.quote).length, signed: cs.filter((c) => c.quote?.signedAt).length,
-          jobs: cs.filter((c) => c.job && !c.job.doneAt).length, done: cs.filter((c) => c.job?.doneAt).length },
+          jobs: cs.filter((c) => c.job && !c.job.doneAt).length, done: cs.filter((c) => c.job?.doneAt).length, invoiced: 0, paid: 0, open: 0, late: 0 },
+        // lege velden voor oudere app-versies (vóór build 69), die ze nog verwachten; er staat niets privé in
+        log: [], events: [],
         setup: a ? setupSteps(a, plan, pins.map((p) => p.id)).map((x) => ({ id: x.id, text: x.text, done: x.done })) : [],
       });
     }
