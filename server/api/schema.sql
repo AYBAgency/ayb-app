@@ -18,3 +18,5 @@ CREATE TABLE IF NOT EXISTS demo_requests (id INTEGER PRIMARY KEY AUTOINCREMENT, 
 
 -- pakket per bedrijf (gekozen en betaald op de website; tot dan zet de oprichter het in Beheer). Geen rij = proefperiode, alles open.
 CREATE TABLE IF NOT EXISTS plans (company TEXT PRIMARY KEY, plan TEXT NOT NULL, since INTEGER NOT NULL);
+CREATE INDEX IF NOT EXISTS attempts_key ON attempts (key, at);
+CREATE INDEX IF NOT EXISTS sessions_company ON sessions (company);

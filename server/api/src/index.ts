@@ -33,7 +33,8 @@ export interface Env extends BooksEnv, PushEnv, AssistEnv {
 interface Snapshot { rev: number; seen: number; account: Account; customers: Customer[] }
 interface Who { company: string; role: 'owner' | 'crew'; crew?: string }
 
-const H = { 'content-type': 'application/json', 'access-control-allow-origin': '*', 'access-control-allow-headers': 'authorization, content-type', 'access-control-allow-methods': 'GET, POST, PUT, DELETE, OPTIONS' };
+const H = { 'content-type': 'application/json', 'access-control-allow-origin': '*', 'access-control-allow-headers': 'authorization, content-type', 'access-control-allow-methods': 'GET, POST, PUT, DELETE, OPTIONS',
+  'x-content-type-options': 'nosniff', 'cache-control': 'no-store', 'referrer-policy': 'no-referrer' };
 const json = (data: unknown, status = 200) => new Response(JSON.stringify(data), { status, headers: H });
 const fail = (msg: string, status = 400) => json({ error: msg }, status);
 
@@ -48,6 +49,14 @@ async function hashPass(pass: string, salt: string) {
   const key = await crypto.subtle.importKey('raw', new TextEncoder().encode(pass), 'PBKDF2', false, ['deriveBits']);
   return b64u(await crypto.subtle.deriveBits({ name: 'PBKDF2', hash: 'SHA-256', salt: new TextEncoder().encode(salt), iterations: 100000 }, key, 256));
 }
+/** Twee hashes vergelijken zonder dat de duur iets verraadt. */
+function same(a: string, b: string) {
+  if (a.length !== b.length) return false;
+  let d = 0;
+  for (let i = 0; i < a.length; i++) d |= a.charCodeAt(i) ^ b.charCodeAt(i);
+  return d === 0;
+}
+const escHtml = (v: unknown) => String(v ?? '').replace(/[&<>"']/g, (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]!));
 /** Oprichter van AYB (beheer). Alleen de hash van het e-mailadres staat hier, niet het adres zelf. */
 const FOUNDERS = new Set(['ctvEFf1j3DvwvwnqkK3IR7utVrrDZC3fqOtLPGTcHjs']);
 async function founder(env: Env, me: Who) {
@@ -64,6 +73,7 @@ async function planOf(env: Env, company: string) {
 const tempPass = () => Array.from(crypto.getRandomValues(new Uint8Array(10)), (x) => 'abcdefghjkmnpqrstuvwxyz23456789'[x % 31]).join('').replace(/^(.{5})/, '$1-');
 const code = () => Array.from(crypto.getRandomValues(new Uint8Array(6)), (x) => 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'[x % 32]).join('');
 
+const SESSION_IDLE = 180 * 86400000;
 async function session(env: Env, company: string, role: Who['role'], crew?: string) {
   const token = random(32);
   await env.DB.prepare('INSERT INTO sessions (token, company, role, crew, created) VALUES (?, ?, ?, ?, ?)').bind(await sha(token), company, role, crew ?? null, Date.now()).run();
@@ -72,8 +82,15 @@ async function session(env: Env, company: string, role: Who['role'], crew?: stri
 async function who(env: Env, req: Request): Promise<Who | null> {
   const t = req.headers.get('authorization')?.replace(/^Bearer /, '');
   if (!t) return null;
-  const r = await env.DB.prepare('SELECT company, role, crew FROM sessions WHERE token = ?').bind(await sha(t)).first<{ company: string; role: Who['role']; crew: string | null }>();
-  return r ? { company: r.company, role: r.role, crew: r.crew ?? undefined } : null;
+  const h = await sha(t);
+  const r = await env.DB.prepare('SELECT company, role, crew, created FROM sessions WHERE token = ?').bind(h).first<{ company: string; role: Who['role']; crew: string | null; created: number }>();
+  if (!r) return null;
+  // Een toestel dat een half jaar niet gebruikt werd, moet opnieuw aanmelden (verloren of gestolen toestellen).
+  // "created" schuift mee met het gebruik (hoogstens één keer per dag bijgewerkt).
+  const now = Date.now();
+  if (now - r.created > SESSION_IDLE) { await env.DB.prepare('DELETE FROM sessions WHERE token = ?').bind(h).run(); return null; }
+  if (now - r.created > 86400000) await env.DB.prepare('UPDATE sessions SET created = ? WHERE token = ?').bind(now, h).run();
+  return { company: r.company, role: r.role, crew: r.crew ?? undefined };
 }
 /** Maximaal 8 pogingen per kwartier per sleutel (tegen raden van wachtwoorden en pincodes). */
 async function tooMany(env: Env, key: string) {
@@ -81,6 +98,15 @@ async function tooMany(env: Env, key: string) {
   await env.DB.prepare('DELETE FROM attempts WHERE at < ?').bind(since).run();
   const n = await env.DB.prepare('SELECT COUNT(*) AS n FROM attempts WHERE key = ?').bind(key).first<{ n: number }>();
   return (n?.n ?? 0) >= 8;
+}
+/** Per internetadres: ruimer, maar houdt wie veel accounts of codes tegelijk probeert tegen. */
+async function ipLimited(env: Env, req: Request, kind: string, max: number) {
+  const key = `ip:${kind}:${req.headers.get('cf-connecting-ip') ?? 'x'}`;
+  const since = Date.now() - 15 * 60000;
+  const n = await env.DB.prepare('SELECT COUNT(*) AS n FROM attempts WHERE key = ? AND at >= ?').bind(key, since).first<{ n: number }>();
+  if ((n?.n ?? 0) >= max) return true;
+  await env.DB.prepare('INSERT INTO attempts (key, at) VALUES (?, ?)').bind(key, Date.now()).run();
+  return false;
 }
 const attempt = (env: Env, key: string) => env.DB.prepare('INSERT INTO attempts (key, at) VALUES (?, ?)').bind(key, Date.now()).run();
 
@@ -420,12 +446,66 @@ async function morningPush(env: Env, now = new Date()) {
 
 const page = (title: string, text: string) => new Response(`<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>AYB</title>
 <body style="margin:0;min-height:100vh;display:grid;place-items:center;background:#080B12;color:#E8EAED;font-family:system-ui,sans-serif;text-align:center">
-<div style="max-width:420px;padding:24px"><div style="font-size:32px;letter-spacing:.2em;margin-bottom:16px">A<span style="color:#C8A56B">Y</span>B</div><h2>${title}</h2><p style="color:#9EA5B0">${text}</p></div></body>`, { headers: { 'content-type': 'text/html; charset=utf-8' } });
+<div style="max-width:420px;padding:24px"><div style="font-size:32px;letter-spacing:.2em;margin-bottom:16px">A<span style="color:#C8A56B">Y</span>B</div><h2>${escHtml(title)}</h2><p style="color:#9EA5B0">${escHtml(text)}</p></div></body>`,
+  { headers: { 'content-type': 'text/html; charset=utf-8', 'x-content-type-options': 'nosniff', 'x-frame-options': 'DENY', 'referrer-policy': 'no-referrer', 'content-security-policy': "default-src 'none'; style-src 'unsafe-inline'" } });
+
+/** Alles van één bedrijf wissen: login, ploegen, klantlinks, gebeurtenissen, koppeling, pakket en de gegevens in KV. */
+async function wipeCompany(env: Env, company: string, email: string) {
+  const q = (sql: string, ...v: unknown[]) => env.DB.prepare(sql).bind(...v);
+  await env.DB.batch([
+    q('DELETE FROM sessions WHERE company = ?', company),
+    q('DELETE FROM crews WHERE company = ?', company),
+    q('DELETE FROM links WHERE company = ?', company),
+    q('DELETE FROM events WHERE company = ?', company),
+    q('DELETE FROM books WHERE company = ?', company),
+    q('DELETE FROM book_refs WHERE company = ?', company),
+    q('DELETE FROM plans WHERE company = ?', company),
+    q('DELETE FROM attempts WHERE key = ? OR key = ?', `u:${email}`, `p:${company}`),
+    q('UPDATE demo_requests SET company = NULL WHERE company = ?', company),
+    q('DELETE FROM users WHERE company = ?', company),
+    q('DELETE FROM companies WHERE id = ?', company),
+  ]);
+  for (const k of [`state:${company}`, `push:${company}`, `log:${company}`]) await env.STATE.delete(k);
+}
+
+const LANGS = ['nl', 'fr', 'en', 'de'];
+/** Wat een klant via zijn link mag insturen, nagekeken en ingekort (nooit vrije velden van de server). */
+function cleanPublic(ev: Ev): Ev | null {
+  if (!ev || typeof ev !== 'object') return null;
+  const sig = (v: unknown) => (typeof v === 'string' && /^data:image\/(png|jpeg|svg\+xml);base64,[\w+/=]+$/.test(v) && v.length < 900000 ? v : null);
+  switch (ev.t) {
+    case 'sign-quote': {
+      const s = sig(ev.sig);
+      if (!s || !clip(ev.name, 120)) return null;
+      return { t: 'sign-quote', cid: '', name: clip(ev.name, 120), sig: s, email: clip(ev.email, 160) || undefined, phone: clip(ev.phone, 40) || undefined };
+    }
+    case 'sign-extra': {
+      const s = sig(ev.sig);
+      if (!s || !clip(ev.name, 120) || !clip(ev.extraId, 80)) return null;
+      return { t: 'sign-extra', cid: '', extraId: clip(ev.extraId, 80), name: clip(ev.name, 120), sig: s };
+    }
+    case 'decline-extra': return clip(ev.extraId, 80) ? { t: 'decline-extra', cid: '', extraId: clip(ev.extraId, 80) } : null;
+    case 'notify': return ['alles', 'belangrijk', 'sms'].includes(ev.notify) ? { t: 'notify', cid: '', notify: ev.notify } : null;
+    case 'lang': return LANGS.includes(ev.lang) ? { t: 'lang', cid: '', lang: ev.lang } : null;
+    case 'change': {
+      const c = ev.change;
+      if (!c || typeof c !== 'object' || !clip(c.id, 80)) return null;
+      // alleen de keuzes en de notitie van de klant; wat de vakman zet (meerwerk, geweigerd, besteld) niet
+      const wishes: Record<string, string> = {};
+      for (const [k, v] of Object.entries(c.wishes && typeof c.wishes === 'object' ? c.wishes : {}).slice(0, 100)) if (typeof v === 'string') wishes[k.slice(0, 80)] = v.slice(0, 200);
+      return { t: 'change', cid: '', change: { id: clip(c.id, 80), at: Date.now(), wishes, note: clip(c.note, 2000) } };
+    }
+    default: return null;
+  }
+}
 
 /* ---------------- routes ---------------- */
 async function api(req: Request, env: Env, url: URL, ctx: ExecutionContext): Promise<Response> {
   const path = url.pathname.replace(/^\/api/, '');
   const body = async <T>() => (req.method === 'GET' ? ({} as T) : ((await req.json().catch(() => ({}))) as T));
+  // Grote berichten alleen voor de back-up van de vakman; al de rest is klein.
+  const size = Number(req.headers.get('content-length') ?? 0);
+  if (size > (path === '/state' ? 24 * 1024 * 1024 : 1024 * 1024)) return fail('Te groot.', 413);
 
   // --- kaartdiensten van Wallonië en Brussel doorgeven (sommige laten de app niet rechtstreeks toe)
   if (path === '/geo' && req.method === 'GET') {
@@ -446,6 +526,7 @@ async function api(req: Request, env: Env, url: URL, ctx: ExecutionContext): Pro
     if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) return fail('Geef een geldig e-mailadres.');
     if (await env.DB.prepare('SELECT 1 FROM users WHERE email = ?').bind(email).first()) return fail('Er bestaat al een account met dit e-mailadres. Meld u aan.', 409);
     if (!env.RESEND_API_KEY) return json({ needed: false });
+    if (await ipLimited(env, req, 'mail', 10)) return fail('Te veel codes gevraagd. Probeer het over een kwartier opnieuw.', 429);
     if (await tooMany(env, `m:${email}`)) return fail('Te veel codes gevraagd. Probeer het over een kwartier opnieuw.', 429);
     await attempt(env, `m:${email}`);
     const c = Array.from(crypto.getRandomValues(new Uint32Array(1)), (x) => String(x % 1000000).padStart(6, '0'))[0];
@@ -458,10 +539,11 @@ async function api(req: Request, env: Env, url: URL, ctx: ExecutionContext): Pro
     const b = await body<{ email: string; code: string }>();
     const email = (b.email ?? '').trim().toLowerCase();
     if (!env.RESEND_API_KEY) return json({ ok: true });
+    if (await ipLimited(env, req, 'check', 30)) return fail('Te veel pogingen. Probeer het over een kwartier opnieuw.', 429);
     const k = await vkey(email);
     const p = await env.STATE.get<Pending>(k, 'json');
     if (!p || p.n >= 5) return fail('Deze code is verlopen. Vraag een nieuwe code.', 410);
-    if (p.h !== (await sha(`${email}:${String(b.code ?? '').replace(/\D/g, '')}`))) {
+    if (!same(p.h, await sha(`${email}:${String(b.code ?? '').replace(/\D/g, '')}`))) {
       await env.STATE.put(k, JSON.stringify({ ...p, n: p.n + 1 }), { expirationTtl: VERIFY_TTL });
       return fail('Deze code klopt niet.', 401);
     }
@@ -471,6 +553,7 @@ async function api(req: Request, env: Env, url: URL, ctx: ExecutionContext): Pro
   if (path === '/register' && req.method === 'POST') {
     const b = await body<{ email: string; password: string; name?: string }>();
     const email = (b.email ?? '').trim().toLowerCase();
+    if (await ipLimited(env, req, 'register', 10)) return fail('Te veel nieuwe accounts. Probeer het later opnieuw.', 429);
     if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email) || (b.password ?? '').length < 8) return fail('Geef een geldig e-mailadres en een wachtwoord van minstens 8 tekens.');
     if (env.RESEND_API_KEY && !(await env.STATE.get<Pending>(await vkey(email), 'json'))?.ok) return fail('Bevestig eerst uw e-mailadres met de code uit de mail.', 403);
     const u = await createUser(env, email, b.password, b.name ?? '');
@@ -481,9 +564,9 @@ async function api(req: Request, env: Env, url: URL, ctx: ExecutionContext): Pro
   if (path === '/login' && req.method === 'POST') {
     const b = await body<{ email: string; password: string }>();
     const email = (b.email ?? '').trim().toLowerCase();
-    if (await tooMany(env, `u:${email}`)) return fail('Te veel pogingen. Probeer het over een kwartier opnieuw.', 429);
+    if (await tooMany(env, `u:${email}`) || await ipLimited(env, req, 'login', 40)) return fail('Te veel pogingen. Probeer het over een kwartier opnieuw.', 429);
     const u = await env.DB.prepare('SELECT u.company, u.pass, u.salt, c.code FROM users u JOIN companies c ON c.id = u.company WHERE u.email = ?').bind(email).first<{ company: string; pass: string; salt: string; code: string }>();
-    if (!u || (await hashPass(b.password ?? '', u.salt)) !== u.pass) { await attempt(env, `u:${email}`); return fail('E-mailadres of wachtwoord klopt niet.', 401); }
+    if (!u || !same(await hashPass(String(b.password ?? ''), u.salt), u.pass)) { await attempt(env, `u:${email}`); return fail('E-mailadres of wachtwoord klopt niet.', 401); }
     return json({ token: await session(env, u.company, 'owner'), code: u.code });
   }
 
@@ -507,11 +590,11 @@ async function api(req: Request, env: Env, url: URL, ctx: ExecutionContext): Pro
   if (path === '/crew/login' && req.method === 'POST') {
     const b = await body<{ code: string; pin: string }>();
     const cc = (b.code ?? '').trim().toUpperCase();
-    if (await tooMany(env, `c:${cc}`)) return fail('Te veel pogingen. Probeer het over een kwartier opnieuw.', 429);
+    if (await tooMany(env, `c:${cc}`) || await ipLimited(env, req, 'crew', 30)) return fail('Te veel pogingen. Probeer het over een kwartier opnieuw.', 429);
     const comp = await env.DB.prepare('SELECT id FROM companies WHERE code = ?').bind(cc).first<{ id: string }>();
     if (comp) {
       const { results } = await env.DB.prepare('SELECT id, pin, salt FROM crews WHERE company = ?').bind(comp.id).all<{ id: string; pin: string; salt: string }>();
-      for (const r of results) if ((await hashPass(String(b.pin ?? ''), r.salt)) === r.pin) {
+      for (const r of results) if (same(await hashPass(String(b.pin ?? ''), r.salt), r.pin)) {
         if (crewLimit(await planOf(env, comp.id)) === 0) return fail('Het ploegportaal staat niet aan voor dit bedrijf. Vraag het aan uw werkgever.', 403);
         return json({ token: await session(env, comp.id, 'crew', r.id), crew: r.id });
       }
@@ -535,8 +618,9 @@ async function api(req: Request, env: Env, url: URL, ctx: ExecutionContext): Pro
       return new Response(Uint8Array.from(atob(m[2]), (ch) => ch.charCodeAt(0)), { headers: { 'content-type': m[1], 'cache-control': 'public, max-age=86400' } });
     }
     if (req.method !== 'POST') return fail('Niet toegelaten.', 405);
-    const ev = await body<Ev>();
-    if (!['sign-quote', 'sign-extra', 'decline-extra', 'change', 'notify', 'lang'].includes(ev.t)) return fail('Niet toegelaten.', 403);
+    if (await ipLimited(env, req, 'klant', 120)) return fail('Te veel aanvragen. Probeer het over een kwartier opnieuw.', 429);
+    const ev = cleanPublic(await body<Ev>());
+    if (!ev) return fail('Niet toegelaten.', 403);
     ev.cid = l.customer; // een klant kan alleen zijn eigen werf aanpassen
     await addEvent(env, l.company, ev, 'klant');
     if (ev.t === 'sign-quote') await syncBooks(env, l.company, url.origin); // voorschotfactuur meteen via het eigen programma
@@ -594,7 +678,9 @@ async function api(req: Request, env: Env, url: URL, ctx: ExecutionContext): Pro
       if (ev.t !== 'shift' && ev.t !== 'report') return fail('Niet toegelaten.', 403);
       const c = s?.customers.find((x) => x.id === ev.cid);
       if (!c || c.job?.crewId !== me.crew) return fail('Deze werf is niet van uw ploeg.', 403);
-      if (ev.t === 'shift') ev.shift.crewId = me.crew!; else ev.report.crewId = me.crew!;
+      if (ev.t === 'shift' && (!ev.shift || typeof ev.shift !== 'object')) return fail('Ongeldige gegevens.');
+      if (ev.t === 'report' && (!ev.report || typeof ev.report !== 'object' || typeof ev.report.text !== 'string')) return fail('Ongeldige gegevens.');
+      if (ev.t === 'shift') ev.shift.crewId = me.crew!; else { ev.report.crewId = me.crew!; ev.report.text = ev.report.text.slice(0, 2000); }
       await addEvent(env, me.company, ev, 'ploeg');
       return json({ ok: true });
     }
@@ -634,7 +720,11 @@ async function api(req: Request, env: Env, url: URL, ctx: ExecutionContext): Pro
       if (!c.pin) continue;
       if (!/^\d{4,8}$/.test(c.pin)) return fail('Een pincode is 4 tot 8 cijfers.');
       const salt = random(16);
-      await env.DB.prepare('INSERT INTO crews (company, id, pin, salt) VALUES (?, ?, ?, ?) ON CONFLICT (company, id) DO UPDATE SET pin = excluded.pin, salt = excluded.salt').bind(me.company, c.id, await hashPass(c.pin, salt), salt).run();
+      await env.DB.batch([
+        env.DB.prepare('INSERT INTO crews (company, id, pin, salt) VALUES (?, ?, ?, ?) ON CONFLICT (company, id) DO UPDATE SET pin = excluded.pin, salt = excluded.salt').bind(me.company, c.id, await hashPass(c.pin, salt), salt),
+        // nieuwe pincode: toestellen met de oude pincode moeten opnieuw aanmelden
+        env.DB.prepare("DELETE FROM sessions WHERE company = ? AND role = 'crew' AND crew = ?").bind(me.company, c.id),
+      ]);
     }
     const { results } = await env.DB.prepare('SELECT id FROM crews WHERE company = ?').bind(me.company).all<{ id: string }>();
     return json({ withPin: results.map((r) => r.id) });
@@ -698,7 +788,7 @@ async function api(req: Request, env: Env, url: URL, ctx: ExecutionContext): Pro
     const b = await body<{ old: string; new: string }>();
     if (await tooMany(env, `p:${me.company}`)) return fail('Te veel pogingen. Probeer het over een kwartier opnieuw.', 429);
     const u = await env.DB.prepare('SELECT email, pass, salt FROM users WHERE company = ?').bind(me.company).first<{ email: string; pass: string; salt: string }>();
-    if (!u || (await hashPass(b.old ?? '', u.salt)) !== u.pass) { await attempt(env, `p:${me.company}`); return fail('Uw huidige wachtwoord klopt niet.', 401); }
+    if (!u || !same(await hashPass(String(b.old ?? ''), u.salt), u.pass)) { await attempt(env, `p:${me.company}`); return fail('Uw huidige wachtwoord klopt niet.', 401); }
     if ((b.new ?? '').length < 8) return fail('Het nieuwe wachtwoord moet minstens 8 tekens hebben.');
     const salt = random(16);
     const t = req.headers.get('authorization')!.replace(/^Bearer /, '');
@@ -844,6 +934,15 @@ async function api(req: Request, env: Env, url: URL, ctx: ExecutionContext): Pro
     }
     return fail('Onbekend adres.', 404);
   }
+  // --- account volledig verwijderen (Apple 5.1.1(v), Google Play, GDPR): alles van dit bedrijf wordt gewist
+  if (path === '/account' && req.method === 'DELETE') {
+    const b = await body<{ password?: string }>();
+    if (await tooMany(env, `p:${me.company}`)) return fail('Te veel pogingen. Probeer het over een kwartier opnieuw.', 429);
+    const u = await env.DB.prepare('SELECT email, pass, salt FROM users WHERE company = ?').bind(me.company).first<{ email: string; pass: string; salt: string }>();
+    if (!u || !same(await hashPass(String(b.password ?? ''), u.salt), u.pass)) { await attempt(env, `p:${me.company}`); return fail('Uw wachtwoord klopt niet.', 401); }
+    await wipeCompany(env, me.company, u.email);
+    return json({ ok: true });
+  }
   if (path === '/logout' && req.method === 'POST') {
     const t = req.headers.get('authorization')!.replace(/^Bearer /, '');
     await env.DB.prepare('DELETE FROM sessions WHERE token = ?').bind(await sha(t)).run();
@@ -858,7 +957,11 @@ export default {
     mock.base = env.BOOKS_MOCK ?? '';
     if (req.method === 'OPTIONS') return new Response(null, { headers: H });
     if (url.pathname.startsWith('/api/')) {
-      try { return await api(req, env, url, ctx); } catch (e) { return e instanceof BooksError ? fail(e.message, e.status) : fail(`Serverfout: ${(e as Error).message}`, 500); }
+      try { return await api(req, env, url, ctx); } catch (e) {
+        if (e instanceof BooksError) return fail(e.message, e.status);
+        console.error(e); // in de logs van Cloudflare, niet naar buiten
+        return fail('Er ging iets mis op de server. Probeer het zo meteen opnieuw.', 500);
+      }
     }
     return env.ASSETS ? env.ASSETS.fetch(req) : new Response('AYB', { status: 200 });
   },
