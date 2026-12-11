@@ -20,7 +20,7 @@ id = "00000000000000000000000000000000"
 
 # Om de 3 uur overdag: nakijken in het facturatieprogramma wat betaald is.
 [triggers]
-crons = ["0 6-18/3 * * *"]
+crons = ["0 3-19 * * *"]
 
 # Prijslijsten inlezen gebeurt alleen in de app.
 [alias]

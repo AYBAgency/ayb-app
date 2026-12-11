@@ -28,6 +28,7 @@ export const SECTIONS: { id: string; label: string; sub: string; to?: string }[]
   { id: 'klantportaal', label: t('Klantenpagina bekijken'), sub: t('Zo ziet uw klant zijn pagina'), to: '/portaal' },
   { id: 'planning', label: t('Planning en opvolging'), sub: t('Levertijd, loonkost, nazorg') },
   { id: 'taal', label: t('Taal'), sub: t('App en klanten') },
+  { id: 'meldingen', label: t('Meldingen'), sub: t('Ochtendmelding en wat u krijgt') },
   { id: 'weergave', label: t('Weergave'), sub: t('Licht of donker') },
 ];
 
@@ -82,7 +83,6 @@ export function Instellingen() {
         <label className="field"><span>{t('Telefoon')}</span><input className="input" type="tel" value={account.phone} onChange={txt('phone')} /></label>
         <label className="field"><span>{t('Link voor reviews')}</span><input className="input" type="url" inputMode="url" value={account.reviewUrl ?? ''} onChange={(e) => set({ reviewUrl: e.target.value.trim() || undefined })} placeholder="https://g.page/r/..." />
           <small className="muted">{t('Bv. uw Google-reviewlink. Na betaling van de eindfactuur krijgt de klant een afrondingsmail met deze link, en ziet hij een knop op zijn pagina.')}</small></label>
-        <label className="row" style={{ gap: 10 }}><input type="checkbox" checked={account.morning !== false} onChange={(e) => set({ morning: e.target.checked })} />{t('Elke werkdag om 7 uur een melding met wat u die dag te wachten staat')}</label>
       </div>
 
       </>}
@@ -97,6 +97,17 @@ export function Instellingen() {
       </div>
       <p className="muted" style={{ margin: '-8px 0 0', fontSize: 13 }}>{t('Offertes, facturen, mails, sms en de klantenpagina komen in deze taal. Per klant kiest u een andere taal bovenaan de offerte, of de klant kiest zelf op zijn pagina. Uw eigen tekst hierboven en wat u zelf typt, vertaalt AYB niet.')}</p>
 
+      </>}
+      {show('meldingen') && <>
+      <div className="lbl">{t('Ochtendmelding')}</div>
+      <label className="row" style={{ gap: 10 }}><input type="checkbox" checked={account.morning !== false} onChange={(e) => set({ morning: e.target.checked })} />{t('Elke werkdag een melding met wat u die dag te wachten staat')}</label>
+      {account.morning !== false && <div className="seg" style={{ justifySelf: 'start', flexWrap: 'wrap' }}>
+        {[5, 6, 7, 8, 9, 10].map((h) => <button key={h} className={(account.morningHour ?? 7) === h ? 'on' : ''} onClick={() => set({ morningHour: h })}>{h}:00</button>)}
+      </div>}
+      <div className="lbl">{t('U krijgt ook een melding als')}</div>
+      <ul className="muted" style={{ margin: 0, paddingLeft: 18, display: 'grid', gap: 4, fontSize: 14 }}>
+        {['een klant de offerte of meerwerk tekent, of nee zegt', 'een klant iets wil aanpassen', 'een ploeg start, klaar is of iets meldt', 'een ploeg om 19 uur nog ingeklokt is', 'een factuur betaald is of net te laat is', 'AYB een herinnering stuurde (vanaf Pro)'].map((x) => <li key={x}>{t(x)}</li>)}
+      </ul>
       </>}
       {show('weergave') && <ThemePicker />}
       {show('prijzen') && <>

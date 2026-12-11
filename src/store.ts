@@ -16,7 +16,8 @@ export type Country = 'BE' | 'NL';
 export interface Account {
   name: string;
   company: string;
-  morning?: boolean; // ochtendmelding om 7 uur met de dag (standaard aan)
+  morning?: boolean; // ochtendmelding met de dag (standaard aan)
+  morningHour?: number; // uur van de ochtendmelding, 5 tot 10 (standaard 7)
   reviewUrl?: string; // link waar klanten een review achterlaten (bv. Google), in de afrondingsmail
   logo?: string; // eigen bedrijfslogo (klein data-URL-beeld), op offertes en tijdens het laden
   vat: string;

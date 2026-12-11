@@ -1,6 +1,7 @@
 /// <reference types="@cloudflare/workers-types" />
 import type { Account, Customer } from '../../../src/store';
 import { applyEvent, crewCustomer, publicAccount, publicCustomer, type Ev } from '../../../src/sync/events';
+import { jobDays, jobEnd } from '../../../src/lib/planning';
 import { demoAccount, demoCustomers } from '../../../src/lib/demo';
 import { allows, crewLimit, effective, planById } from '../../../src/lib/plans';
 import { invoiceState } from '../../../src/lib/invoice';
@@ -8,6 +9,7 @@ import { openTasks, setupSteps } from '../../../src/lib/setup';
 import { assist, assistReady, type AssistEnv, type Item, type Msg } from './assistant';
 import { logChanges, readLog } from './changelog';
 import { completionMail, reminderMail } from './afronding';
+import { shiftMsg } from './alerts';
 import { push, pushCompanies, pushReady, register, type PushEnv } from './push';
 import { BooksError, mock, PROVIDERS, providerById, withEnv, type BooksEnv, type Conn } from './books';
 
@@ -156,9 +158,41 @@ async function notify(env: Env, company: string, ev: Ev) {
     : ev.t === 'decline-extra' ? { title: 'Meerwerk geweigerd', body: `${name} wil het meerwerk liever niet.` }
     : ev.t === 'change' ? { title: 'Aanpassing gevraagd', body: `${name} vraagt een aanpassing${ev.change.note ? `: ${ev.change.note}` : '.'}` }
     : ev.t === 'report' ? { title: `Melding van de ploeg · ${name}`, body: ev.report.text }
-    : ev.t === 'paid' ? { title: 'Factuur betaald', body: `${name} betaalde factuur ${ev.nr}.` }
+    : ev.t === 'paid' ? { title: 'Factuur betaald', body: `${name} betaalde factuur ${ev.nr}.`, to: '/betalingen' }
+    : ev.t === 'shift' ? shiftMsg(s?.account, name, ev.shift)
     : null;
   if (msg) await push(env, company, { role: 'owner' }, msg);
+}
+
+/**
+ * Meldingen voor de vakman die uit de klok komen (via de cron, alleen bij wie een toestel registreerde):
+ * 10-11 uur: facturen die net te laat zijn; 19-20 uur: ploegen die vergaten uit te klokken.
+ */
+export async function ownerAlerts(env: Env, now = new Date()) {
+  const h = now.getUTCHours(), wd = now.getUTCDay() > 0 && now.getUTCDay() < 6;
+  if (!pushReady(env) || ![9, 18].includes(h)) return;
+  const t = now.getTime(), DAYMS = 86400000;
+  const once = async (k: string) => { if (await env.STATE.get(k)) return false; await env.STATE.put(k, '1', { expirationTtl: 30 * 86400 }); return true; };
+  for (const company of await pushCompanies(env)) {
+    try {
+      const s = await current(env, company);
+      if (!s) continue;
+      const crew = (id?: string) => s.account.crews?.find((x) => x.id === id)?.name ?? 'Ploeg 1';
+      if (h === 9 && wd) {
+        for (const c of s.customers) for (const i of c.invoices ?? []) {
+          if (i.paidAt || i.due > t || t - i.due > 3 * DAYMS || !(await once(`late:${company}:${i.nr}`))) continue;
+          const auto = allows(await planOf(env, company), 'opvolgen') && s.account.autoRemind !== false && !s.account.books;
+          await push(env, company, { role: 'owner' }, { title: 'Factuur te laat', body: `${c.name} betaalde factuur ${i.nr} nog niet.${auto ? ' AYB volgt het op.' : ' Stuur een herinnering.'}`, to: '/betalingen' });
+        }
+      }
+      if (h === 18) {
+        for (const c of s.customers) for (const sh of c.shifts ?? []) {
+          if (sh.out || t - sh.in > 14 * 3600000 || !(await once(`open:${company}:${sh.id}`))) continue;
+          await push(env, company, { role: 'owner' }, { title: `${crew(sh.crewId)} is nog ingeklokt`, body: `${c.name}: sinds ${new Date(sh.in).toLocaleTimeString('nl-BE', { hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Brussels' })}. Vergeten uit te klokken? U kunt het zelf doen.`, to: '/ploeg' });
+        }
+      }
+    } catch { /* volgende keer */ }
+  }
 }
 
 /** Na een nieuwe versie van de vakman: elke ploeg met een nieuwe of verschoven werf krijgt een melding. */
@@ -335,27 +369,50 @@ async function afterChange(env: Env, company: string, origin = '', checkPaid = f
 
 /** Elke ochtend en elke paar uur: betalingen nakijken bij iedereen die een programma koppelde. */
 async function cron(env: Env) {
-  const { results } = await env.DB.prepare('SELECT company FROM books').all<{ company: string }>();
-  for (const { company } of results) await afterChange(env, company, '', true);
+  // elk uur (voor het gekozen uur van de ochtendmelding); de facturatieprogramma's om de 3 uur
+  if (new Date().getUTCHours() % 3 === 0) {
+    const { results } = await env.DB.prepare('SELECT company FROM books').all<{ company: string }>();
+    for (const { company } of results) await afterChange(env, company, '', true);
+  }
   await morningPush(env);
   await chaseLate(env);
+  await ownerAlerts(env);
 }
 
-/** Werkdagen, eerste ronde van de dag (6 uur UTC = 7 of 8 uur in België): "u heeft X taken open". In Bedrijf met de assistent. */
+/** Uur in België (zomer- en wintertijd). */
+const brusselsHour = (d: Date) => Number(new Intl.DateTimeFormat('en-GB', { hour: '2-digit', hour12: false, timeZone: 'Europe/Brussels' }).format(d)) % 24;
+const brusselsDay = (x: number) => new Date(x).toLocaleDateString('nl-BE', { timeZone: 'Europe/Brussels' });
+/**
+ * Werkdagen, op het uur dat de vakman koos (standaard 7 uur Belgische tijd): de werven van vandaag en de open taken.
+ * In Bedrijf opent een tik de assistent. Draait de server dit, dan plant de app zelf geen ochtendmelding.
+ */
 async function morningPush(env: Env, now = new Date()) {
-  if (!pushReady(env) || now.getUTCHours() !== 6 || now.getUTCDay() === 0 || now.getUTCDay() === 6) return;
+  const wd = new Intl.DateTimeFormat('en-GB', { weekday: 'short', timeZone: 'Europe/Brussels' }).format(now);
+  if (!pushReady(env) || wd === 'Sat' || wd === 'Sun') return;
+  const h = brusselsHour(now);
   for (const company of await pushCompanies(env)) {
     try {
       const s = await current(env, company);
-      if (!s || s.account.morning === false) continue;
+      if (!s || s.account.morning === false || (s.account.morningHour ?? 7) !== h) continue;
+      const key = `morning:${company}:${brusselsDay(now.getTime())}`;
+      if (await env.STATE.get(key)) continue;
+      await env.STATE.put(key, '1', { expirationTtl: 3 * 86400 });
       const plan = await planOf(env, company);
       const n = openTasks(s.account, s.customers, plan, now.getTime());
-      if (!n) continue;
-      const ai = effective(plan) === 'bedrijf';
+      const crew = (id?: string) => s.account.crews?.find((x) => x.id === id)?.name ?? 'Ploeg 1';
+      const today = brusselsDay(now.getTime());
+      const sitesToday = s.customers.filter((c) => c.job && !c.job.doneAt && now.getTime() >= c.job.start - 86400000 && now.getTime() <= jobEnd(c.job) + 86400000 && jobDays(c.job).some((d) => brusselsDay(d) === today));
+      if (!n && !sitesToday.length) continue;
+      const ai = effective(plan) === 'bedrijf' && n > 0;
+      const lines = [
+        ...sitesToday.slice(0, 3).map((c) => `${crew(c.job!.crewId)}: ${c.address}, ${c.city}${brusselsDay(c.job!.start) === today ? ' (start)' : ''}`),
+        ...(n ? [n === 1 ? '1 taak open' : `${n} taken open`] : []),
+        ...(ai ? ['Tik hier en laat de AYB-assistent alles in orde zetten.'] : []),
+      ];
       await push(env, company, { role: 'owner' }, {
-        title: n === 1 ? 'U heeft 1 taak open' : `U heeft ${n} taken open`,
-        body: ai ? 'Tik hier en laat de AYB-assistent alles in orde zetten.' : 'Bekijk ze op het startscherm van AYB.',
-        to: ai ? '/?assistent=1' : '/',
+        title: sitesToday.length ? `Vandaag: ${sitesToday.length} ${sitesToday.length === 1 ? 'werf' : 'werven'}` : 'Uw dag bij AYB',
+        body: lines.join(' · '),
+        to: ai ? '/?assistent=1' : sitesToday.length ? '/planning' : '/',
       });
     } catch { /* volgende keer */ }
   }
