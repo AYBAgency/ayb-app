@@ -1,5 +1,5 @@
-import { useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useEffect, useRef, useState } from 'react';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import { useStore, type Account } from '../store';
 import { effective } from '../lib/plans';
 import { setupSteps } from '../lib/setup';
@@ -44,7 +44,17 @@ export function Assistant({ todo }: { todo: Todo[] }) {
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState('');
   const [used, setUsed] = useState<Set<string>>(new Set());
-  if (effective(plan) !== 'bedrijf') return null;
+  const [params, setParams] = useSearchParams();
+  const box = useRef<HTMLElement>(null);
+  const on = effective(plan) === 'bedrijf';
+  // geopend vanuit de ochtendmelding: meteen alles laten klaarzetten
+  useEffect(() => {
+    if (!on || params.get('assistent') !== '1') return;
+    setParams({}, { replace: true });
+    setTimeout(() => box.current?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 300);
+    if (!msgs.length) ask(t('Zet mijn to-do\'s en mijn account in orde.'));
+  }, [params]); // eslint-disable-line react-hooks/exhaustive-deps
+  if (!on) return null;
   const sess = cloudOn ? owner.get() : null;
 
   const known = new Set([...customers.map((c) => c.email), account.orderEmail, account.accountantEmail].filter(Boolean).map((e) => e!.toLowerCase()));
@@ -76,7 +86,7 @@ export function Assistant({ todo }: { todo: Todo[] }) {
   };
 
   return (
-    <section className="card assistant">
+    <section className="card assistant" ref={box}>
       <div className="row" style={{ justifyContent: 'space-between', gap: 10, flexWrap: 'wrap' }}>
         <div><div className="lbl" style={{ margin: 0 }}>{t('AYB-assistent')}</div>
           <small className="muted">{t('Zet uw to-do\'s en uw account in orde. U tikt zelf op elke actie: niets vertrekt vanzelf.')}</small></div>

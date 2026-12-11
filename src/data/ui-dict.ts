@@ -1338,4 +1338,6 @@ export const UI: Record<string, [string, string]> = {
   "{w} kans op regen bij {p}. Geen verf, crepi of voegen meer aanbrengen en vers werk afdekken.": ["{w} risque de pluie à {p}. Plus de peinture, crépi ou joints, et couvrir le travail frais.", "{w} chance of rain at {p}. No more paint, render or pointing, and cover fresh work."],
   "{w} kans op regen bij {p}. Elektrische aansluitingen droog houden en glas niet op een natte ondergrond plaatsen.": ["{w} risque de pluie à {p}. Garder les raccordements électriques au sec et ne pas poser le verre sur un sol mouillé.", "{w} chance of rain at {p}. Keep electrical connections dry and don't set glass on wet ground."],
   "{w} kans op regen bij {p}. Sleuven en putten beveiligen tegen instorten en de werf modderveilig maken.": ["{w} risque de pluie à {p}. Sécuriser tranchées et fouilles contre l'effondrement et protéger le chantier de la boue.", "{w} chance of rain at {p}. Secure trenches and pits against collapse and keep the site safe from mud."],
+  "• {n} stappen om uw account in orde te zetten": ["• {n} étapes pour mettre votre compte en ordre", "• {n} steps to get your account in order"],
+  "Tik hier en laat de AYB-assistent alles in orde zetten.": ["Touchez ici et laissez l'assistant AYB tout mettre en ordre.", "Tap here and let the AYB assistant put everything in order."],
 };

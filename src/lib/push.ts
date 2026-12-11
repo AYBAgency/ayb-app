@@ -16,6 +16,7 @@ export async function registerPush(sessionToken: string) {
     if (perm.receive !== 'granted') return;
     await PushNotifications.removeAllListeners();
     await PushNotifications.addListener('registration', (t) => { call('/push/register', { body: { token: t.value }, token: sessionToken }).catch(() => {}); });
+    await PushNotifications.addListener('pushNotificationActionPerformed', (a) => { const to = (a.notification.data as { to?: string } | undefined)?.to; if (to?.startsWith('/')) location.hash = `#${to}`; });
     await PushNotifications.register();
   } catch { done = ''; }
 }

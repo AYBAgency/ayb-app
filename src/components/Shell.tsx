@@ -69,7 +69,8 @@ export function Shell() {
   const account = useStore((s) => s.account)!;
   const customers = useStore((s) => s.customers);
   // ochtendmelding om 7 uur: opnieuw plannen als de planning verandert (even wachten, niet bij elke toets)
-  useEffect(() => { const id = setTimeout(() => scheduleMorning(account, customers), 4000); return () => clearTimeout(id); }, [account, customers]);
+  const subPlan = useStore((s) => s.sub?.plan ?? null);
+  useEffect(() => { const id = setTimeout(() => scheduleMorning(account, customers, subPlan), 4000); return () => clearTimeout(id); }, [account, customers, subPlan]);
   const nav = useNavigate();
   const isTab = TABS.includes(pathname);
   const back = () => { const idx = (history.state as { idx?: number } | null)?.idx ?? 0; if (idx > 0) nav(-1); else nav(parentOf(pathname)); };
