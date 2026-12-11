@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
+import { registerPush } from '../lib/push';
 import { useStore, type Account, type Customer } from '../store';
 import { applyEvent, type Ev } from '../sync/events';
 import { call, crewQueue, crewSess, flushCrew, owner, ApiError } from '../sync/cloud';
@@ -38,6 +39,7 @@ export function CrewApp({ onLogout }: { onLogout: () => void }) {
       try { localStorage.setItem('ayb-crew-data', JSON.stringify(st)); } catch { /* */ }
     } catch (e) { if ((e as ApiError).status === 401) { crewSess.set(null); onLogout(); } else setOffline(true); }
   }, [s.token, onLogout]);
+  useEffect(() => { registerPush(s.token); }, [s.token]);
   useEffect(() => { load(); const id = setInterval(load, 60000); addEventListener('online', load); return () => { clearInterval(id); removeEventListener('online', load); }; }, [load]);
   const send = (ev: Ev) => {
     setData((d) => { const st = d && applyEvent(d, ev); try { localStorage.setItem('ayb-crew-data', JSON.stringify(st)); } catch { /* */ } return st; });

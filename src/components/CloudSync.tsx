@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { registerPush } from '../lib/push';
 import { useStore } from '../store';
 import { call, cloudOn, owner, snapshotOf, ApiError } from '../sync/cloud';
 import type { Ev } from '../sync/events';
@@ -60,6 +61,7 @@ export function CloudSync() {
     document.addEventListener('visibilitychange', vis);
     addEventListener('online', pull);
     pull(); upload(); pkg();
+    { const s = owner.get(); if (s) registerPush(s.token); } // pushmeldingen op dit toestel
     return () => { unsub(); clearInterval(poll); clearTimeout(timer); document.removeEventListener('visibilitychange', vis); removeEventListener('online', pull); };
   }, []);
 
