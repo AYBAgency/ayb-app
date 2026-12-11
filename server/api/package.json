@@ -8,5 +8,11 @@
     "db:local": "wrangler d1 execute ayb --local --file=schema.sql",
     "db:remote": "wrangler d1 execute ayb --remote --file=schema.sql"
   },
-  "devDependencies": { "wrangler": "4.50.0", "@cloudflare/workers-types": "4.20251128.0" }
+  "devDependencies": {
+    "@cloudflare/workers-types": "4.20251128.0",
+    "wrangler": "4.50.0"
+  },
+  "dependencies": {
+    "@anthropic-ai/sdk": "1.14.0"
+  }
 }

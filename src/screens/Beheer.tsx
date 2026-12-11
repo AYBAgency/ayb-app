@@ -5,7 +5,7 @@ import { call, owner, type ApiError } from '../sync/cloud';
 import { PLANS } from '../lib/plans';
 import { useStore } from '../store';
 
-interface Row { email: string; name: string; company: string; phone: string; trade: string; country: string; code: string; created: number; seen?: number; crews: number; customers: number; demo?: boolean; plan?: string | null }
+interface Row { email: string; name: string; company: string; phone: string; trade: string; country: string; code: string; created: number; seen?: number; crews: number; customers: number; demo?: boolean; plan?: string | null; setup?: { done: number; total: number } }
 interface Req { id: number; naam: string; email: string; telefoon: string; bedrijf?: string; vak?: string; land?: string; bericht?: string; ref?: string; bron?: string; status: 'nieuw' | 'goedgekeurd' | 'afgewezen'; created: number; decided?: number }
 
 /** Is dit account de oprichter van AYB? Alleen die ziet "Beheer". */
@@ -32,6 +32,7 @@ export function Beheer() {
   const [busy, setBusy] = useState(false);
   const [reqs, setReqs] = useState<Req[]>([]);
   const [oldReqs, setOldReqs] = useState(false);
+  const [prof, setProf] = useState<string | null>(null);
   const [newDemo, setNewDemo] = useState<{ open: boolean; email: string; naam: string }>({ open: false, email: '', naam: '' });
 
   const load = () => {
@@ -116,6 +117,7 @@ export function Beheer() {
           </div>
         )}
         <div className="lbl" style={{ margin: '10px 0 0' }}>Accounts</div>
+        <Kpis rows={rows} />
       </>}
       {rows && <div className="row" style={{ gap: 10, flexWrap: 'wrap' }}>
         <input className="input" style={{ maxWidth: 360 }} placeholder="Zoek op naam, bedrijf, e-mail of telefoon" value={q} onChange={(e) => setQ(e.target.value)} />
@@ -131,7 +133,7 @@ export function Beheer() {
                 <span className="muted" style={{ fontSize: 13 }}>
                   {[r.trade ? tradeById(r.trade as TradeId)?.name : '', r.country === 'BE' ? 'België' : r.country === 'NL' ? 'Nederland' : '', `${r.customers} klanten`, r.crews ? `${r.crews} ploegen` : '', `bedrijfscode ${r.code}`].filter(Boolean).join(' · ')}
                 </span>
-                <span className="muted" style={{ fontSize: 12 }}>Sinds {day(r.created)} · laatst aangemeld {day(r.seen)}</span>
+                <span className="muted" style={{ fontSize: 12 }}>Sinds {day(r.created)} · laatst aangemeld {day(r.seen)}{r.setup ? ` · startlijst ${r.setup.done}/${r.setup.total}` : ''}</span>
                 <label className="row" style={{ gap: 8, fontSize: 13 }}>
                   <span className="muted">Pakket</span>
                   <select className="input" style={{ maxWidth: 220, padding: '4px 8px' }} disabled={busy} value={r.plan ?? ''} onChange={async (e) => {
@@ -142,6 +144,8 @@ export function Beheer() {
                     {PLANS.map((p) => <option key={p.id} value={p.id}>{p.name} · €{p.price}/maand</option>)}
                   </select>
                 </label>
+                <button className="linkbtn" style={{ justifySelf: 'start', fontSize: 13 }} onClick={() => setProf(prof === r.email ? null : r.email)}>{prof === r.email ? 'Profiel sluiten' : 'Profiel bekijken'}</button>
+                {prof === r.email && <Profiel email={r.email} token={s.token} />}
               </div>
               {ask?.email === r.email
                 ? <div className="row" style={{ gap: 6, flexWrap: 'wrap', justifyContent: 'end' }}>
@@ -155,5 +159,81 @@ export function Beheer() {
         </div>
       )}
     </>
+  );
+}
+
+/** Cijfers bovenaan: hoeveel vakmannen, per pakket, actief, nieuw. Demo-accounts tellen apart. */
+function Kpis({ rows }: { rows: Row[] }) {
+  const real = rows.filter((r) => !r.demo);
+  const now = Date.now(), m = new Date(); m.setDate(1); m.setHours(0, 0, 0, 0);
+  const per = (id: string) => real.filter((r) => (r.plan ?? '') === id).length;
+  const k: [string, number, string][] = [
+    ['Vakmannen', real.length, `${rows.length - real.length} demo-accounts`],
+    ['Actief', real.filter((r) => r.seen && now - r.seen < 7 * 86400000).length, 'laatste 7 dagen aangemeld'],
+    ['Nieuw', real.filter((r) => r.created >= m.getTime()).length, 'deze maand'],
+    ['Account in orde', real.filter((r) => r.setup && r.setup.done === r.setup.total).length, 'startlijst helemaal klaar'],
+  ];
+  return (
+    <>
+      <div className="kpis">{k.map(([l, v, sub]) => <div key={l} className="kpi"><b>{v}</b><span>{l}</span><small>{sub}</small></div>)}</div>
+      <div className="row" style={{ gap: 6, flexWrap: 'wrap' }}>
+        <span className="tag">Proefperiode {per('')}</span>
+        {PLANS.map((p) => <span key={p.id} className="tag">{p.name} {per(p.id)}</span>)}
+        <span className="tag">Omzet €{real.reduce((a, r) => a + (PLANS.find((p) => p.id === r.plan)?.price ?? 0), 0)}/maand</span>
+      </div>
+    </>
+  );
+}
+
+interface Detail {
+  email: string; code: string; created: number; plan: string | null; seen: number | null; devices: number;
+  profile: null | { name: string; company: string; vat: string; email: string; phone: string; address: string; trade: string; country: string; lang: string; logo: boolean; reviewUrl: string; books: string; device: string;
+    hourly: number; marginMaterial: number; marginLabour: number; deposit: number; paymentDays: number; suppliers: number; articles: number; orderEmail: string; crews: { name: string; members: string; size: number | null; pin: boolean }[] };
+  stats: { customers: number; measured: number; quotes: number; signed: number; jobs: number; done: number; invoiced: number; paid: number; open: number; late: number };
+  setup: { id: string; text: string; done: boolean }[];
+  log: { at: number; what: string }[];
+  events: { t: string; who: string; at: number; name: string }[];
+}
+const EV: Record<string, string> = { 'sign-quote': 'Klant tekende de offerte', 'sign-extra': 'Klant tekende meerwerk', 'decline-extra': 'Klant weigerde meerwerk', change: 'Klant vroeg een wijziging',
+  notify: 'Klant koos meldingen', lang: 'Klant koos een taal', shift: 'Ploeg klokte in of uit', report: 'Ploeg stuurde een melding', reminder: 'Herinnering verstuurd', sent: 'Factuur verstuurd',
+  paid: 'Factuur betaald', crew: 'Ploeg paste haar samenstelling aan', closed: 'Afrondingsrapport gemaild' };
+const when = (ms: number) => new Date(ms).toLocaleString('nl-BE', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
+const eur = (n: number) => `€${n.toLocaleString('nl-BE')}`;
+
+/** Profiel van één vakman, alleen lezen: gegevens, cijfers, startlijst en wat er recent veranderde. */
+function Profiel({ email, token }: { email: string; token: string }) {
+  const [d, setD] = useState<Detail | null>(null);
+  const [err, setErr] = useState('');
+  useEffect(() => { call<Detail>(`/admin/account?email=${encodeURIComponent(email)}`, { token }).then(setD, (e: ApiError) => setErr(e.message)); }, [email, token]);
+  if (err) return <div className="err">{err}</div>;
+  if (!d) return <p className="muted" style={{ margin: 0 }}>Even geduld…</p>;
+  const p = d.profile, st = d.stats;
+  const line = (l: string, v: React.ReactNode) => <div className="prof-row"><span className="muted">{l}</span><span>{v || '—'}</span></div>;
+  const feed = [...d.log.map((x) => ({ at: x.at, what: x.what, who: 'vakman' })), ...d.events.map((x) => ({ at: x.at, what: `${EV[x.t] ?? x.t}${x.name ? `: ${x.name}` : ''}`, who: x.who }))]
+    .sort((a, b) => b.at - a.at).slice(0, 25);
+  return (
+    <div className="prof">
+      <div className="lbl" style={{ margin: 0 }}>Gegevens</div>
+      {p ? <div className="prof-grid">
+        {line('Bedrijf', p.company)}{line('Naam', p.name)}{line('Btw', p.vat)}{line('E-mail', p.email)}{line('Telefoon', p.phone)}{line('Adres', p.address)}
+        {line('Vak', tradeById(p.trade as TradeId)?.name ?? p.trade)}{line('Taal klanten', p.lang.toUpperCase())}{line('Logo', p.logo ? 'ja' : 'nee')}{line('Reviewlink', p.reviewUrl)}
+        {line('Facturatieprogramma', p.books)}{line('Meettoestel', p.device)}{line('Uurloon', eur(p.hourly))}{line('Marges', `${p.marginMaterial}% materiaal · ${p.marginLabour}% arbeid`)}
+        {line('Voorschot', `${p.deposit}%`)}{line('Betaaltermijn', `${p.paymentDays} dagen`)}{line('Prijslijsten', `${p.suppliers} (${p.articles} artikels)`)}{line('Bestelmail', p.orderEmail)}
+        {line('Ploegen', p.crews.map((c) => `${c.name}${c.size ? ` (${c.size} man)` : ''}${c.pin ? ' · pincode' : ''}`).join(', '))}
+        {line('Toestellen aangemeld', d.devices)}
+      </div> : <p className="muted" style={{ margin: 0 }}>Nog geen gegevens bewaard (nooit online gegaan).</p>}
+      <div className="lbl" style={{ margin: '8px 0 0' }}>Cijfers</div>
+      <div className="prof-grid">
+        {line('Klanten', `${st.customers} (${st.measured} opgemeten)`)}{line('Offertes', `${st.quotes} (${st.signed} getekend)`)}{line('Werven', `${st.jobs} bezig · ${st.done} klaar`)}
+        {line('Gefactureerd', eur(st.invoiced))}{line('Betaald', eur(st.paid))}{line('Staat open', `${eur(st.open)}${st.late ? ` · ${st.late} te laat` : ''}`)}
+      </div>
+      {!!d.setup.length && <>
+        <div className="lbl" style={{ margin: '8px 0 0' }}>Startlijst ({d.setup.filter((x) => x.done).length}/{d.setup.length})</div>
+        <ul className="prof-setup">{d.setup.map((x) => <li key={x.id} className={x.done ? 'done' : ''}>{x.done ? '✓' : '○'} {x.text}</li>)}</ul>
+      </>}
+      <div className="lbl" style={{ margin: '8px 0 0' }}>Aanpassingen</div>
+      {feed.length ? <ul className="prof-feed">{feed.map((x, i) => <li key={i}><span className="muted">{when(x.at)}</span><span>{x.what}</span><span className="muted">{x.who}</span></li>)}</ul>
+        : <p className="muted" style={{ margin: 0 }}>Nog geen aanpassingen.</p>}
+    </div>
   );
 }

@@ -55,6 +55,7 @@ export interface Account {
   accountantEmail?: string;
   books?: { id: string; name: string }; // gekoppeld facturatieprogramma: facturen en herinneringen vertrekken daaruit
   pricesSetAt?: number; // prijzen nagekeken bij Instellingen
+  setupSkip?: string[]; // startlijst: stappen die de vakman niet nodig heeft (bv. geen logo)
   costHour?: number; // loonkost per uur (voor uren en winst)
   createdAt: number;
 }

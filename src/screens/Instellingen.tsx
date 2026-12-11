@@ -39,8 +39,10 @@ export function Instellingen() {
   const [devices, setDevices] = useState(!!sec && sec === 'toestellen');
   const flash = () => { setSaved(true); setTimeout(() => setSaved(false), 1400); };
   const plan = usePlan(), maxCrews = Math.max(1, crewLimit(plan)); // aantal ploegen volgens het pakket (proefperiode: onbeperkt)
-  const set = (p: Partial<Account>) => { update({ ...p, pricesSetAt: account.pricesSetAt ?? Date.now() }); flash(); };
-  useEffect(() => { if (!account.pricesSetAt) update({ pricesSetAt: Date.now() }); }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  // prijzen gelden als nagekeken zodra de vakman de prijzen open had (startlijst)
+  const prices = !sec || sec === 'prijzen';
+  const set = (p: Partial<Account>) => { update(prices ? { ...p, pricesSetAt: account.pricesSetAt ?? Date.now() } : p); flash(); };
+  useEffect(() => { if (prices && !account.pricesSetAt) update({ pricesSetAt: Date.now() }); }, [prices]); // eslint-disable-line react-hooks/exhaustive-deps
   const num = (k: 'hourly' | 'marginMaterial' | 'marginLabour' | 'deposit' | 'travel' | 'paymentDays') =>
     (e: React.ChangeEvent<HTMLInputElement>) => set({ [k]: +e.target.value });
   const txt = (k: 'name' | 'company' | 'vat' | 'street' | 'postcode' | 'city' | 'iban' | 'email' | 'phone' | 'service') =>

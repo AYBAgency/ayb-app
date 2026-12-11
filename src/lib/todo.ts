@@ -13,7 +13,6 @@ const DAY = 86400000;
 export function todos(account: Account, customers: Customer[], cloud: boolean, now = Date.now()) {
   const open: Todo[] = [], done: Todo[] = [];
   const recent = (at?: number) => !!at && now - at < 3 * DAY;
-  let missingSupplier = false;
   for (const c of customers) {
     const p = `/klant/${c.id}/profiel`;
     const q = c.quote;
@@ -25,7 +24,6 @@ export function todos(account: Account, customers: Customer[], cloud: boolean, n
       else if (recent(c.linkSentAt)) done.push({ id: `link-${c.id}`, text: t('Klantenpagina gestuurd'), sub: c.name, to: `/klant/${c.id}/offerte`, doneAt: c.linkSentAt });
     }
     const ords = orders(account, c, quoteLines(account, c));
-    if (ords.some((o) => !o.to)) missingSupplier = true;
     const orderDone = c.orderSentAt ?? (c.orderedAt && ords.every((o) => o.to) ? c.orderedAt : undefined);
     if (ords.length && !orderDone && !c.job?.doneAt && fresh) open.push({ id: `best-${c.id}`, text: t('Bestelling naar de leverancier mailen'), sub: c.name, to: `${p}?map=leverancier` });
     else if (recent(orderDone)) done.push({ id: `best-${c.id}`, text: t('Bestelling gemaild'), sub: c.name, to: `${p}?map=leverancier`, doneAt: orderDone });
@@ -37,6 +35,5 @@ export function todos(account: Account, customers: Customer[], cloud: boolean, n
     for (const i of c.invoices ?? []) if (!i.paidAt && i.due < now) open.push({ id: `late-${i.nr}`, text: t('Herinnering sturen'), sub: t('{n} · {nr} · {d} dagen te laat', { n: c.name, nr: i.nr, d: Math.floor((now - i.due) / DAY) }), to: '/betalingen' });
     if (recent(c.closedMailAt)) done.push({ id: `afr-${c.id}`, text: t('Afrondingsrapport gemaild'), sub: c.name, to: `/afronding/${c.id}`, doneAt: c.closedMailAt });
   }
-  if (missingSupplier && !account.orderEmail) open.unshift({ id: 'lev-mail', text: t('E-mailadres van uw leverancier invullen'), sub: t('Nodig om bestellingen te mailen'), to: '/leveranciers' });
   return { open, done: done.sort((a, b) => b.doneAt! - a.doneAt!) };
 }
