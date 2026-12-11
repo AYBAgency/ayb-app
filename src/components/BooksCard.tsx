@@ -43,7 +43,7 @@ export function BooksCard() {
 
   const start = async (p: Provider) => {
     setErr('');
-    if (p.kind === 'key') { setForm(p); return; }
+    if (p.kind === 'key') { setForm(p); setKf({ url: '', db: '', key: '', login: p.id === 'robaws' ? '' : a.email }); return; }
     try {
       const { url } = await call<{ url: string }>(`/books/${p.id}/start`, { method: 'POST', token: s!.token });
       window.open(url, '_blank');
@@ -78,6 +78,24 @@ export function BooksCard() {
           <p className="muted" style={{ margin: 0 }}>{t('Koppel het programma waarmee u nu factureert. Dan maakt AYB de facturen daarin aan, en vertrekken de factuur en de herinneringen uit uw eigen programma, met uw eigen naam en nummering.')}</p>
           {form ? <div style={{ display: 'grid', gap: 10 }}>
             <b>{t('{name} koppelen', { name: form.name })}</b>
+            {form.id === 'robaws' ? <>
+              <ol className="muted" style={{ margin: 0, paddingLeft: 18, fontSize: 14, lineHeight: 1.6 }}>
+                <li>{t('Maak in Robaws een nieuwe gebruiker "AYB" met een rol die klanten en verkoopfacturen mag beheren, en vink')}{' '}<i>{t('API-only')}</i>{' '}{t('aan (zo een gebruiker is gratis).')}</li>
+                <li>{t('Open het profiel van die gebruiker, zet de API-toegang aan en klik op')}{' '}<i>{t('Nieuwe access key')}</i>.</li>
+                <li>{t('Kopieer de access key en de secret (die ziet u maar één keer) en plak ze hieronder.')}</li>
+              </ol>
+              <div className="grid2">
+                <label className="field"><span>{t('Access key')}</span><input className="input mono" value={kf.login} onChange={(e) => setKf({ ...kf, login: e.target.value })} autoComplete="off" /></label>
+                <label className="field"><span>{t('Secret')}</span><input className="input mono" value={kf.key} onChange={(e) => setKf({ ...kf, key: e.target.value })} autoComplete="off" /></label>
+              </div>
+            </> : form.id === 'octopus' ? <>
+              <p className="muted" style={{ margin: 0, fontSize: 14 }}>{t('Meld u aan met uw Octopus-login. Tip: maak in Octopus een aparte gebruiker voor AYB, dan kan u die later gewoon uitschakelen. Uw wachtwoord wordt versleuteld bewaard.')}</p>
+              <div className="grid2">
+                <label className="field"><span>{t('E-mail in Octopus')}</span><input className="input" type="email" value={kf.login} onChange={(e) => setKf({ ...kf, login: e.target.value })} /></label>
+                <label className="field"><span>{t('Wachtwoord')}</span><input className="input" type="password" value={kf.key} onChange={(e) => setKf({ ...kf, key: e.target.value })} autoComplete="off" /></label>
+                <label className="field"><span>{t('Dossiernummer (alleen als u er meer dan één hebt)')}</span><input className="input" value={kf.db} onChange={(e) => setKf({ ...kf, db: e.target.value })} /></label>
+              </div>
+            </> : <>
             <ol className="muted" style={{ margin: 0, paddingLeft: 18, fontSize: 14, lineHeight: 1.6 }}>
               <li>{t('Open Odoo en klik rechtsboven op uw naam, dan')}{' '}<i>{t('Mijn profiel')}</i>{' '}{t('(of')}{' '}<i>{t('Voorkeuren')}</i>).</li>
               <li>{t('Tabblad')}{' '}<i>{t('Accountbeveiliging')}</i>{t(', knop')}{' '}<i>{t('Nieuwe API-sleutel')}</i>{t('. Geef als naam "AYB" en kies de langste duur.')}</li>
@@ -90,7 +108,8 @@ export function BooksCard() {
               <label className="field"><span>{t('Database (alleen als u die kent)')}</span><input className="input" value={kf.db} onChange={(e) => setKf({ ...kf, db: e.target.value })} /></label>
             </div>
             <p className="muted" style={{ margin: 0, fontSize: 13 }}>{t('Odoo laat koppelen alleen toe met het abonnement "Custom", niet met "Standard" of de gratis versie.')}</p>
-            <div className="row" style={{ gap: 8 }}><button className="btn primary" disabled={!kf.url || !kf.key || !kf.login || busy} onClick={sendKey}>{busy ? t('Even geduld…') : t('Koppelen')}</button><button className="btn" onClick={() => setForm(null)}>{t('Terug')}</button></div>
+            </>}
+            <div className="row" style={{ gap: 8 }}><button className="btn primary" disabled={(form.id === 'odoo' && !kf.url) || !kf.key || !kf.login || busy} onClick={sendKey}>{busy ? t('Even geduld…') : t('Koppelen')}</button><button className="btn" onClick={() => setForm(null)}>{t('Terug')}</button></div>
           </div>
           : <div className="grid2">{list.map((p) => (
             <button key={p.id} className="choice" disabled={!p.ready || !!wait} onClick={() => start(p)}>

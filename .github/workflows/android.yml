@@ -38,6 +38,11 @@ jobs:
           BILLIT_SANDBOX: ${{ secrets.BILLIT_SANDBOX }}
           MONEYBIRD_ID: ${{ secrets.MONEYBIRD_ID }}
           MONEYBIRD_SECRET: ${{ secrets.MONEYBIRD_SECRET }}
+          EXACT_BE_ID: ${{ secrets.EXACT_BE_ID }}
+          EXACT_BE_SECRET: ${{ secrets.EXACT_BE_SECRET }}
+          EXACT_NL_ID: ${{ secrets.EXACT_NL_ID }}
+          EXACT_NL_SECRET: ${{ secrets.EXACT_NL_SECRET }}
+          OCTOPUS_SOFTWARE_HOUSE: ${{ secrets.OCTOPUS_SOFTWARE_HOUSE }}
           RESEND_API_KEY: ${{ secrets.RESEND_API_KEY }}
           MAIL_FROM: ${{ vars.MAIL_FROM }}
         run: bash server/api/deploy.sh
