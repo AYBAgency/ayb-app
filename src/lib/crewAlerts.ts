@@ -6,11 +6,12 @@ import { t } from './ui';
 export interface CrewAlert { id: number; at: number; title: string; body: string; kind: 'regen' | 'wind' | 'vorst' | 'hitte' | 'onweer' }
 
 /** Dakdekkers en tuin krijgen regen een uur op voorhand (afdekken duurt langer), anderen een halfuur. */
-const RAIN_AHEAD: Record<string, number> = { dak: 60, tuin: 60 };
+const RAIN_AHEAD: Record<string, number> = { dak: 60, tuin: 60, gevel: 60, grond: 60, zonwering: 60, aannemer: 60 };
 
 /** Buitenwerk per vak: daken, ramen en deuren, tuin. Afwerking is binnenwerk: alleen vorst (droogtijden, gevels) en onweer. */
-const OUTDOOR: Record<string, boolean> = { dak: true, ramen: true, tuin: true, afwerking: false };
-const GUST: Record<string, number> = { dak: 50, ramen: 60, tuin: 70, afwerking: 999 }; // km/u: grote ramen en ladders vanaf 60
+const OUTDOOR: Record<string, boolean> = { dak: true, ramen: true, tuin: true, afwerking: false, aannemer: true, renovatie: false, gevel: true, grond: true, schilder: true, vloer: false, zonwering: true };
+// km/u: stellingen en grote panelen vanaf 50, grote ramen en ladders vanaf 60, kraan en graafmachine vanaf 70
+const GUST: Record<string, number> = { dak: 50, ramen: 60, tuin: 70, afwerking: 999, aannemer: 60, renovatie: 999, gevel: 50, grond: 70, schilder: 60, vloer: 999, zonwering: 50 };
 
 /**
  * Welke weermeldingen telt voor deze ploeg (per vak), voor de komende uren.
@@ -31,6 +32,9 @@ export function crewAlerts(w: Weather, trade: string, place: string, now = Date.
     out.push({ id: 102, kind: 'regen', at: before(rain.t, ahead), title: t('Regen rond {h}', { h: hr(rain.t) }), body: trade === 'dak'
       ? t('{w} kans op regen bij {p}. Dek het open dak en de isolatie af.', { w: when, p: place })
       : trade === 'ramen' ? t('{w} kans op regen bij {p}. Sluit open gevelopeningen af en zet de kit niet in de regen.', { w: when, p: place })
+      : trade === 'gevel' || trade === 'schilder' ? t('{w} kans op regen bij {p}. Geen verf, crepi of voegen meer aanbrengen en vers werk afdekken.', { w: when, p: place })
+      : trade === 'zonwering' ? t('{w} kans op regen bij {p}. Elektrische aansluitingen droog houden en glas niet op een natte ondergrond plaatsen.', { w: when, p: place })
+      : trade === 'grond' ? t('{w} kans op regen bij {p}. Sleuven en putten beveiligen tegen instorten en de werf modderveilig maken.', { w: when, p: place })
       : t('{w} kans op regen bij {p}. Dek vers beton, voegen en zand af.', { w: when, p: place }) });
     if (rain.t > now) out.push({ id: 106, kind: 'regen', at: rain.t, title: t('Het begint te regenen'), body: t('Nu regen verwacht bij {p}. Alles afgedekt?', { p: place }) });
   }
@@ -41,7 +45,7 @@ export function crewAlerts(w: Weather, trade: string, place: string, now = Date.
   const frost = fut.find((h) => h.temp <= 1);
   if (frost) out.push({ id: 104, kind: 'vorst', at: before(frost.t), title: t('Vorst rond {h}', { h: hr(frost.t) }), body: trade === 'dak'
     ? t('Rond {h} {v}°. Gladde pannen en ladders: pas op.', { h: hr(frost.t), v: Math.round(frost.temp) })
-    : trade === 'afwerking' ? t('Rond {h} {v}°. Geen pleister, chape of verf aan koude gevels of in onverwarmde ruimtes.', { h: hr(frost.t), v: Math.round(frost.temp) })
+    : ['afwerking', 'renovatie', 'vloer', 'schilder', 'gevel'].includes(trade) ? t('Rond {h} {v}°. Geen pleister, chape of verf aan koude gevels of in onverwarmde ruimtes.', { h: hr(frost.t), v: Math.round(frost.temp) })
     : t('Rond {h} {v}°. Geen beton, mortel of kit verwerken onder 5°.', { h: hr(frost.t), v: Math.round(frost.temp) }) });
   const heat = fut.find((h) => h.temp >= 30);
   if (outdoor && heat) out.push({ id: 105, kind: 'hitte', at: before(heat.t), title: t('Hitte rond {h}', { h: hr(heat.t) }), body: t('{v}° verwacht. Drink genoeg, las pauzes in de schaduw in en vermijd het middaguur op het dak.', { v: Math.round(heat.temp) }) });

@@ -973,3 +973,8 @@ fieldset.pv:disabled button, fieldset.pv:disabled input, fieldset.pv:disabled te
 .prof-setup li.done { color: var(--muted); }
 .prof-feed li { display: grid; grid-template-columns: 110px 1fr auto; gap: 8px; }
 @media (max-width: 560px) { .prof-row { grid-template-columns: 110px 1fr; } .prof-feed li { grid-template-columns: 1fr; gap: 0; } }
+.trade-grid { gap: 10px; }
+.trade-grid .choice { padding: 12px 14px; gap: 4px; }
+.trade-grid .choice h3 { font-size: 19px; margin: 2px 0 0; }
+.trade-grid .choice .muted { font-size: 13px; line-height: 1.35; }
+.trade-grid .choice .tag { font-size: 9px; }

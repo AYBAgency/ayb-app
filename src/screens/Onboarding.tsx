@@ -130,7 +130,7 @@ export function Onboarding({ onBack, signedIn }: { onBack?: () => void; signedIn
           <>
             <div><div className="eyebrow">{tx('Stap 2 van 5')}</div><h1>{tx('Wat is uw vak?')}</h1>
               <p className="muted">{tx('U krijgt enkel wat u nodig hebt. Een dakdekker ziet een 3D-dak, de andere vakken een plattegrond.')}</p></div>
-            <div className="grid2">
+            <div className="grid2 trade-grid">
               {TRADES.map((tr) => (
                 <button key={tr.id} className={'choice' + (trade === tr.id ? ' on' : '')} onClick={() => pickTrade(tr.id)}>
                   <span className="tag gold">{tr.module === '3d-dak' ? tx('3D-dak') : tx('Plattegrond')}</span>

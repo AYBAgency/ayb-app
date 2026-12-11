@@ -49,6 +49,8 @@ export function quantities(s: Survey = emptySurvey()): Record<Basis, number> {
     // nok ≈ de helft van de gootlengte (twee dakvlakken delen één nok)
     nok: dakF.reduce((a, f) => a + f.width, 0) / 2,
     plint: binnen.reduce((a, r) => a + (r.closed ? perimeter(r) : 0), 0),
+    // gevel: getekende gevel (of muren met hoogte) buiten, min ramen en deuren
+    gevel: Math.max(0, s.rooms.filter((r) => r.area === 'buiten').reduce((a, r) => a + (r.height ? wallArea(r) : floorArea(r) - r.openings.reduce((x, o) => x + o.width * o.height, 0)), 0)),
     post: 0,
   };
   q.post = s.roof.length || s.rooms.length ? 1 : 0;

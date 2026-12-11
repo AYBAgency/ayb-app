@@ -23,7 +23,7 @@ export function Werf() {
   const [loaded, setLoaded] = useState({ wide: false, close: false });
   // eerst de draaiende aardbol die naar het adres vliegt, dan de luchtfoto (tik om over te slaan)
   const [globeDone, setGlobeDone] = useState(false);
-  const [area, setArea] = useState<'binnen' | 'buiten' | 'tuin'>(trade.id === 'tuin' ? 'tuin' : 'binnen');
+  const [area, setArea] = useState<'binnen' | 'buiten' | 'tuin'>(trade.area ?? 'binnen');
   const [method, setMethod] = useState(account.deviceId);
   const nav = useNavigate();
   const sk = useRoofSketch(customer ?? ({} as never));
