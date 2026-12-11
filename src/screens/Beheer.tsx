@@ -4,6 +4,7 @@ import { tradeById, type TradeId } from '../data/trades';
 import { call, owner, type ApiError } from '../sync/cloud';
 import { PLANS } from '../lib/plans';
 import { useStore } from '../store';
+import { SectorPicker } from '../components/SectorPreview';
 
 interface Row { email: string; name: string; company: string; phone: string; trade: string; country: string; code: string; created: number; seen?: number; crews: number; customers: number; demo?: boolean; plan?: string | null; setup?: { done: number; total: number } }
 interface Req { id: number; naam: string; email: string; telefoon: string; bedrijf?: string; vak?: string; land?: string; bericht?: string; ref?: string; bron?: string; status: 'nieuw' | 'goedgekeurd' | 'afgewezen'; created: number; decided?: number }
@@ -76,6 +77,7 @@ export function Beheer() {
           <button className="btn small" style={{ justifySelf: 'start' }} onClick={() => setMade(null)}>Sluiten</button>
         </div>
       )}
+      {rows && <SectorPicker />}
       {rows && <>
         <div className="row" style={{ justifyContent: 'space-between', flexWrap: 'wrap', gap: 10, marginTop: 6 }}>
           <div className="lbl" style={{ margin: 0 }}>Demo-aanvragen {open.length ? `(${open.length} nieuw)` : ''}</div>

@@ -134,7 +134,7 @@ export const useStore = create<State>()(
       updateCustomer: (id, p) => set((s) => ({ customers: s.customers.map((c) => (c.id === id ? { ...c, ...p } : c)) })),
       apply: (ev) => set((s) => (s.account ? applyEvent({ account: s.account, customers: s.customers }, ev, quoteLines) : s)),
       replace: (account, customers) => set({ account, customers }),
-      reset: () => set({ account: null, customers: [], sub: undefined }),
+      reset: () => { try { localStorage.removeItem('ayb-voorbeeld'); } catch { /* geen opslag */ } set({ account: null, customers: [], sub: undefined }); },
     }),
     {
       name: 'ayb-app',

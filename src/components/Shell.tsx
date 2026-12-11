@@ -9,6 +9,7 @@ import { ViewAs } from './ViewAs';
 import { t } from '../lib/ui';
 import { Gate, Lock, usePlan } from './Gate';
 import { allows, featureOf } from '../lib/plans';
+import { inPreview } from '../lib/preview';
 
 type Item = { to: string; label: string; icon: () => React.JSX.Element; count?: 'open' | 'late' | 'plan' | 'call' | 'extra' | 'rep' };
 const NAV: { group: string; items: Item[] }[] = [
@@ -70,7 +71,7 @@ export function Shell() {
   const customers = useStore((s) => s.customers);
   // ochtendmelding om 7 uur: opnieuw plannen als de planning verandert (even wachten, niet bij elke toets)
   const subPlan = useStore((s) => s.sub?.plan ?? null);
-  useEffect(() => { const id = setTimeout(() => scheduleMorning(account, customers, subPlan), 4000); return () => clearTimeout(id); }, [account, customers, subPlan]);
+  useEffect(() => { if (inPreview()) return; const id = setTimeout(() => scheduleMorning(account, customers, subPlan), 4000); return () => clearTimeout(id); }, [account, customers, subPlan]);
   const nav = useNavigate();
   const isTab = TABS.includes(pathname);
   const back = () => { const idx = (history.state as { idx?: number } | null)?.idx ?? 0; if (idx > 0) nav(-1); else nav(parentOf(pathname)); };
