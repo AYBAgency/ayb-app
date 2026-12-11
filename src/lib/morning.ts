@@ -7,7 +7,7 @@ import { effective } from './plans';
 
 const DAY = 86400000;
 
-/** Volgende werkdag om 7:00 (vandaag als het nog geen 7 uur is). */
+/** Volgende werkdag op het gekozen uur (standaard 7:00; vandaag als dat uur nog moet komen). */
 export function nextMorning(now = Date.now(), hour = 7) {
   let d = new Date(now); d.setHours(hour, 0, 0, 0);
   if (d.getTime() <= now) d = new Date(d.getTime() + DAY);
@@ -46,9 +46,10 @@ export async function scheduleMorning(account: Account, customers: Customer[], p
     if (!tapped) { tapped = true; await LocalNotifications.addListener('localNotificationActionPerformed', (a) => { const to = (a.notification.extra as { to?: string } | undefined)?.to; if (to?.startsWith('/')) location.hash = `#${to}`; }); }
     await LocalNotifications.cancel({ notifications: [{ id: 201 }] });
     if (account.morning === false) return;
+    try { if (localStorage.getItem('ayb-push-actief')) return; } catch { /* geen opslag */ } // de server stuurt ze
     const perm = await LocalNotifications.checkPermissions();
     if (perm.display !== 'granted' && (await LocalNotifications.requestPermissions()).display !== 'granted') return;
-    const at = nextMorning();
+    const at = nextMorning(Date.now(), account.morningHour ?? 7);
     const b = morningBrief(account, customers, at, plan);
     await LocalNotifications.schedule({ notifications: [{ id: 201, title: b.title, body: b.body, largeBody: b.body, schedule: { at: new Date(at), allowWhileIdle: true }, extra: { to: b.to } }] });
   } catch { /* geen meldingen mogelijk */ }

@@ -15,7 +15,12 @@ export async function registerPush(sessionToken: string) {
     if (perm.receive === 'prompt' || perm.receive === 'prompt-with-rationale') perm = await PushNotifications.requestPermissions();
     if (perm.receive !== 'granted') return;
     await PushNotifications.removeAllListeners();
-    await PushNotifications.addListener('registration', (t) => { call('/push/register', { body: { token: t.value }, token: sessionToken }).catch(() => {}); });
+    await PushNotifications.addListener('registration', (t) => {
+      call<{ ready?: boolean }>('/push/register', { body: { token: t.value }, token: sessionToken }).then((r) => {
+        // stuurt de server zelf de ochtendmelding, dan plant de app geen tweede
+        try { if (r.ready) localStorage.setItem('ayb-push-actief', '1'); else localStorage.removeItem('ayb-push-actief'); } catch { /* geen opslag */ }
+      }, () => {});
+    });
     await PushNotifications.addListener('pushNotificationActionPerformed', (a) => { const to = (a.notification.data as { to?: string } | undefined)?.to; if (to?.startsWith('/')) location.hash = `#${to}`; });
     await PushNotifications.register();
   } catch { done = ''; }
