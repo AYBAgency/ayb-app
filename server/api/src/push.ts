@@ -1,5 +1,5 @@
 /**
- * Pushmeldingen naar iPhones via Apple (APNs), alleen als de sleutel er is (GitHub-secrets APNS_KEY_P8 + APNS_KEY_ID).
+ * Pushmeldingen naar iPhones via Apple (APNs). Sleutel "AYB push" staat sinds 11/12/2026 in de GitHub-secrets APNS_KEY_P8 + APNS_KEY_ID.
  * De sleutel maakt de oprichter zelf aan in zijn Apple Developer-account; hij staat nooit in de code.
  */
 export interface PushEnv { APNS_KEY_P8?: string; APNS_KEY_ID?: string; APNS_TEAM_ID?: string; STATE: KVNamespace }
