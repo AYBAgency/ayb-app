@@ -466,6 +466,15 @@ async function wipeCompany(env: Env, company: string, email: string) {
     q('DELETE FROM companies WHERE id = ?', company),
   ]);
   for (const k of [`state:${company}`, `push:${company}`, `log:${company}`]) await env.STATE.delete(k);
+  // merktekens van herinneringen, te-laat- en ploegmeldingen en de ochtendmelding (company:...)
+  for (const pre of ['rem', 'late', 'open', 'morning']) {
+    let cursor: string | undefined;
+    do {
+      const r: KVNamespaceListResult<unknown> = await env.STATE.list({ prefix: `${pre}:${company}:`, cursor });
+      for (const k of r.keys) await env.STATE.delete(k.name);
+      cursor = r.list_complete ? undefined : r.cursor;
+    } while (cursor);
+  }
 }
 
 const LANGS = ['nl', 'fr', 'en', 'de'];
