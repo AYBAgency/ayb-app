@@ -107,7 +107,7 @@ export function Profiel() {
             {signed && customer.orderedAt && ords.length > 0 && <span className="tag st-getekend" style={{ justifySelf: 'start' }}>{tx('Bestelling klaargezet op {v}', { v: new Date(customer.orderedAt).toLocaleDateString(uiLocale(), { dateStyle: 'long' }) })}</span>}
             {signed && ords.some((o) => !o.to) && <div className="note-warn">{tx('Het e-mailadres van uw leverancier ontbreekt nog.')}{' '}<Link to="/leveranciers">{tx('Invullen bij Leveranciers')}</Link></div>}
             {signed ? (ords.length ? ords.map((o) => (
-              <a key={o.key} className="btn" href={o.href}>{tx('Mail bestelling{v} ({count})', { v: o.name ? tx(' aan {name}', { name: o.name }) : '', count: o.count })}</a>))
+              <a key={o.key} className="btn" href={o.href} onClick={() => update(customer.id, { orderSentAt: Date.now() })}>{tx('Mail bestelling{v} ({count})', { v: o.name ? tx(' aan {name}', { name: o.name }) : '', count: o.count })}</a>))
               : <p className="muted" style={{ margin: 0 }}>{tx('Geen materiaal om te bestellen.')}</p>)
               : <p className="muted" style={{ margin: 0 }}>{tx('De bestelling bij de leverancier staat hier klaar zodra de klant getekend heeft.')}</p>}
             {signed && <span className="muted" style={{ fontSize: 13 }}>{tx('De mail opent in uw eigen mailprogramma, klaar om te versturen.')}</span>}

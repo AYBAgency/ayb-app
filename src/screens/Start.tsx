@@ -8,6 +8,9 @@ import { DAY } from '../lib/planning';
 import { fmtHM } from '../lib/werf';
 import { t } from '../lib/ui';
 import { needsClosing } from '../lib/invoice';
+import { todos } from '../lib/todo';
+import { cloudOn, owner } from '../sync/cloud';
+import { useState } from 'react';
 
 export function Start() {
   const account = useStore((s) => s.account)!;
@@ -26,6 +29,8 @@ export function Start() {
   const repMin = repTime ? weekReport(account, customers, repMon).reduce((a, c) => a + c.min, 0) : 0;
   const closing = needsClosing(customers);
   const cash = money(customers);
+  const todo = todos(account, customers, cloudOn && !!owner.get());
+  const [all, setAll] = useState(false);
   const noPrices = !(account.suppliers ?? []).some((s) => s.articles.length);
 
   return (
@@ -45,6 +50,16 @@ export function Start() {
         <div className="kpi"><b>{customers.length}</b><span>{t('Klanten')}</span><small>{t('{length} opgemeten', { length: customers.filter((c) => c.survey).length })}</small></div>
         <div className="kpi"><b>{customers.filter((c) => c.survey).length}</b><span>{t('3D-maquettes')}</span><small>{t('bij elke opmeting')}</small></div>
       </div>
+
+      {(todo.open.length > 0 || todo.done.length > 0) && <section className="todo-card">
+        <div className="lbl" style={{ margin: 0 }}>{t('Nog te doen')} {todo.open.length > 0 && <em className="cnt">{todo.open.length}</em>}</div>
+        <ul className="todo-list">
+          {(all ? todo.open : todo.open.slice(0, 6)).map((x) => <li key={x.id}><Link to={x.to}><i className="box" /><span><b>{x.text}</b>{x.sub && <small>{x.sub}</small>}</span><em>→</em></Link></li>)}
+          {todo.done.slice(0, 4).map((x) => <li key={x.id} className="done"><Link to={x.to}><i className="box">✓</i><span><b>{x.text}</b>{x.sub && <small>{x.sub}</small>}</span></Link></li>)}
+        </ul>
+        {todo.open.length > 6 && <button className="btn small ghost" style={{ justifySelf: 'start' }} onClick={() => setAll(!all)}>{all ? t('Minder tonen') : t('Alles tonen ({n})', { n: todo.open.length })}</button>}
+        {!todo.open.length && <small className="muted">{t('Alles gedaan. Goed bezig!')}</small>}
+      </section>}
 
       <Link to="/betalingen" className="money" style={{ textDecoration: 'none', color: 'inherit' }}>
         <div className="lbl" style={{ margin: 0 }}>{t('Uw geld')}</div>

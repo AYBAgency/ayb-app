@@ -83,8 +83,10 @@ export interface Customer {
   calc?: CalcInput; // premie, besparing en lening
   job?: Job; // planning van de werf
   ridge?: RidgeAnswer; // nok en dakvorm bevestigd of aangepast door de vakman (per dakdeel)
+  linkSentAt?: number; // klantlink gedeeld (mail, sms, delen of gekopieerd)
   closedMailTo?: string; // naar dit adres automatisch gemaild
   closedMailAt?: number; // afrondingsmail (met reviewlink) klaargezet na betaling van de eindfactuur
+  orderSentAt?: number; // bestelmail geopend door de vakman (knop in het profiel)
   orderedAt?: number; // bestelling bij de leverancier klaargezet (na het tekenen)
   callAt?: number; // nazorg: wanneer bellen voor onderhoud
   lang?: Lang; // taal van de klant
